@@ -152,9 +152,10 @@ export function browserEnv(): LogoEnv {
 /** Desliga tudo ao ser chamada; `setPaused` é o botão: em pausa a logo fica montada e parada. */
 export type LogoHandle = (() => void) & { setPaused(paused: boolean): void };
 
-/** Liga a animação num canvas. */
-export function mountLogoLight(canvas: HTMLCanvasElement, env: LogoEnv = browserEnv()): LogoHandle {
-  const ctx = canvas.getContext("2d"); if (!ctx) return Object.assign(() => {}, { setPaused: () => {} });
+/** Liga a animação num canvas. `onFail`: o navegador não conseguiu desenhar (no 1º quadro ou depois) — o motor já se desligou e
+ *  quem chamou mostra outra coisa no lugar. */
+export function mountLogoLight(canvas: HTMLCanvasElement, env: LogoEnv = browserEnv(), onFail: () => void = () => {}): LogoHandle {
+  const ctx = canvas.getContext("2d"); if (!ctx) { onFail(); return Object.assign(() => {}, { setPaused: () => {} }); }
   let lay = layoutFor(PANEL_H);
   const mqReduce = env.matchMedia("(prefers-reduced-motion: reduce)"), mqDark = env.matchMedia("(prefers-color-scheme: dark)");
   const mqSlow = env.matchMedia("(max-width: 1023px), (pointer: coarse)");
@@ -164,12 +165,16 @@ export function mountLogoLight(canvas: HTMLCanvasElement, env: LogoEnv = browser
   const theme = (): LogoTheme => (mqDark.matches ? "dark" : "light");
   const parked = () => mqReduce.matches || paused;                  // logo montada, sem movimento
   const state = () => (parked() ? STILL_POSE : logoPose(t));
+  let release = () => {};                                           // solta os ouvintes; definida quando todos estão ligados
   const render = () => {
-    const pose = state(), lean = parked() ? { yaw: 0, pitch: 0 } : tilt;
-    const k = canvas.width / LOGO_W;
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.setTransform(k, 0, 0, k, 0, 0);
-    drawLogoFrame(ctx, pose, theme(), lay, lean, k);
-    drawn = key(pose, lean);
+    if (stopped) return;
+    try {
+      const pose = state(), lean = parked() ? { yaw: 0, pitch: 0 } : tilt;
+      const k = canvas.width / LOGO_W;
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.setTransform(k, 0, 0, k, 0, 0);
+      drawLogoFrame(ctx, pose, theme(), lay, lean, k);
+      drawn = key(pose, lean);
+    } catch { stop(); onFail(); }                                   // erro de desenho: desliga de vez, sem repetir a cada quadro
   };
   const key = (p: LogoPose, l: LogoTilt) => [p.open, p.flash, p.shine, l.yaw, l.pitch].map((v) => v.toFixed(4)).join();
   /** o formato do quadro vem do CSS (painel 440×300 ou faixa baixa no celular); a altura lógica acompanha */
@@ -181,6 +186,7 @@ export function mountLogoLight(canvas: HTMLCanvasElement, env: LogoEnv = browser
   /** só anima com a aba à mostra, o canvas na tela, sem pausa e sem "reduzir movimento"; fora disso o laço PARA (sem rAF agendado) */
   const canRun = () => !stopped && !parked() && visible && !env.isHidden();
   const halt = () => { if (raf) env.cancelAnimationFrame(raf); raf = 0; };
+  function stop() { if (stopped) return; stopped = true; halt(); release(); }
   const loop = (now: number) => {
     if (!canRun()) { raf = 0; return; }
     raf = env.requestAnimationFrame(loop);
@@ -203,12 +209,11 @@ export function mountLogoLight(canvas: HTMLCanvasElement, env: LogoEnv = browser
   const offPointer = env.onPointer?.(canvas, (p) => { target = p ? { yaw: p.x * 0.28, pitch: p.y * 0.2 } : { yaw: 0, pitch: 0 }; });
   const vis = env.observeVisible?.(canvas, (v) => { visible = v; sync(); });
   const size = env.observeSize?.(canvas, resize);                    // o ResizeObserver já mede e desenha na 1ª observação
-  if (!size) resize();
-  start();
-  const stop = () => {
-    stopped = true; halt();
+  release = () => {
     mqReduce.removeEventListener?.("change", onReduce); mqDark.removeEventListener?.("change", onTheme); mqDpr.removeEventListener?.("change", onDpr);
     offVis(); offPointer?.(); vis?.disconnect(); size?.disconnect();
   };
-  return Object.assign(stop, { setPaused: (v: boolean) => { if (stopped || paused === v) return; paused = v; render(); sync(); } });
+  if (!size) resize();
+  start();
+  return Object.assign(() => stop(), { setPaused: (v: boolean) => { if (stopped || paused === v) return; paused = v; render(); sync(); } });
 }
