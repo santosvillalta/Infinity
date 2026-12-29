@@ -736,3 +736,6 @@ PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 
 
 - Adicionar, comprar agora e mudar a quantidade ganham um limite de alterações seguidas (por carrinho e por IP confiável), conferido na server action antes de qualquer transação. Valores em `config/checkout.ts`.
 - Mudar a quantidade de um item que já saiu do carrinho passa a explicar o que fazer. Sem migration.
+
+## 29/12/2026 — R-234 parte B (rascunho local do painel)
+Texto longo do painel guardado 12 h no navegador (produto cadastro/editar, políticas, parceiros, guias), oferecido ao voltar, apagado ao salvar/sair/vencer; envio que cai no cadastro de produto mostra mensagem em vez da tela de erro. Detalhes em `docs/03-funcionalidades/RASCUNHO_LOCAL.md`.

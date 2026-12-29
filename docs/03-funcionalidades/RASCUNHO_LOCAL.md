@@ -7,7 +7,7 @@ O texto longo digitado no painel fica guardado **neste navegador** a cada pausa 
 **"Recuperamos o que você digitava às 14:32."** (com "A última vez que você tentou salvar foi às 14:10 e não deu certo." quando se sabe que o envio falhou) e dois botões: **Restaurar meu texto** e **Descartar**.
 Nunca restaura sozinho (poderia apagar uma versão mais nova). Sem internet aparece "Sem internet. Não clique em Salvar agora: o que você digitou está guardado neste computador…" e o **Salvar fica desligado** até a rede voltar.
 
-Onde vale (só aqui; telas com dado de cliente ficam de fora): **produto** (descrição e especificações), **políticas** (uma por política), **parceiros** (textos do visual), **guias** (o guia inteiro).
+Onde vale (só aqui; telas com dado de cliente ficam de fora): **produto** (cadastro e tela de editar; descrição e especificações), **políticas** (uma por política), **parceiros** (textos do visual), **guias** (o guia inteiro).
 
 ## Regras de segurança (decididas pelo dono e testadas)
 - **Nunca** vai ao navegador: senha, código do aplicativo, CPF/CNPJ, telefone, e-mail, endereço, chave de API ou qualquer dado de cliente. Três travas: (1) só `textarea` ou campo marcado `data-draft`, nunca `password/email/tel/hidden/number`; (2) nome do campo sensível é barrado (`isSensitiveName`); (3) o filtro final (`filterDraftFields`) corta de novo antes de gravar. Teste varre o texto guardado atrás de senha/CPF/e-mail/código digitados junto.
@@ -39,3 +39,8 @@ Reverter o PR: os formulários voltam ao comportamento anterior e a tela de erro
 
 ## Testes
 `src/lib/__tests__/draft-store.test.ts` (62 casos: sensível, chave por pessoa, 12 h, apagar, não restaurar sozinho), `src/components/admin/__tests__/rascunho-local.test.ts` (ligação só nos quatro lugares, limpeza ao sair), `tests/e2e/rascunho-local.spec.ts` (computador e celular, navegador de verdade: guardar, oferecer, restaurar, descartar, vencer, outra pessoa, política com código do aplicativo, sem internet, envio que cai, sair). "Falha antes": `docs/evidence/R-234-B/`.
+
+## Verificação (29/12)
+- E2E `tests/e2e/rascunho-local.spec.ts`: 14/14 (computador e celular) contra o build de produção. Dois achados corrigidos nessa rodada: a tela de **editar** produto (formulário próprio) não estava ligada ao rascunho; e sair da página (`pagehide`) regravava o texto e **renovava as 12 horas** quando o navegador devolvia o texto antigo ao recarregar (agora só grava se há digitação pendente; teste trava).
+- Limite conhecido: na tela de **editar** produto o envio é o padrão do Next; se o envio não chegar ao servidor, aparece a tela de erro do painel (com a frase das 12 horas) e o texto é oferecido ao voltar. A mensagem "Não deu para enviar" vale no cadastro de produto.
+- Fotos: `coordenacao/portfolio/2026-12-29-rascunho-local/` (antes-sem-rascunho-*, rascunho-*, semnet-*; computador e celular, claro e escuro).
