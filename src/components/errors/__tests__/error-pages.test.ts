@@ -41,10 +41,11 @@ describe("não dependem do que pode estar quebrado", () => {
       expect(src).not.toBe("ARQUIVO AUSENTE");
       expect(src).not.toMatch(/error\.message|error\.stack|error\.name|String\(error\)|JSON\.stringify\(error/);
     });
-    it(`${p}: não promete guardar o digitado (parte B) nem diz "já foi avisado"`, () => {
+    it(`${p}: só o painel fala do rascunho de 12 horas (parte B); nenhuma diz "já foi avisado"`, () => {
       const src = existsSync(p) ? read(p) : "ARQUIVO AUSENTE";
       expect(src).not.toBe("ARQUIVO AUSENTE");
-      expect(src).not.toMatch(/12 horas|guardado neste computador|[Jj]á foi avisado/);
+      expect(src).not.toMatch(/[Jj]á foi avisado/);
+      if (p !== FILES.admin && p !== FILES.adminView) expect(src).not.toMatch(/12 horas|guardado neste computador/);
     });
   }
   it("global-error só importa React (nada do app) e traz seu próprio <html>/<body> e estilo claro/escuro", () => {

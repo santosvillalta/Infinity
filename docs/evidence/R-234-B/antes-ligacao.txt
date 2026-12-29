@@ -1,6 +1,6 @@
 The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
 
- RUN  v2.1.9 C:/Users/evo/Downloads/infinity/infinity-store-etapa-23D-final/infinity-store/.claude/worktrees/arq43-seo-manutencao-48d665
+ RUN  v2.1.9 <caminho-local>
 
 stdout | src/components/admin/__tests__/rascunho-local.test.ts
 ◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
