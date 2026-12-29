@@ -13,3 +13,6 @@ stdout | tests/db/r227-kit-peca-excluida.test.ts > R-227: kit com peça excluíd
  ✓ tests/db/r227-kit-peca-excluida.test.ts (3 tests) 4128ms
  Test Files  2 passed (2)
       Tests  38 passed (38)
+# ajuste: o primeiro formato da conferência trocava a mensagem do próprio item excluído (casos 38 e 39). Depois do ajuste, os três arquivos:
+ Test Files  3 passed (3)
+      Tests  85 passed (85)

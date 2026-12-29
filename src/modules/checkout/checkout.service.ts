@@ -277,7 +277,8 @@ async function assertKitPartsUnchanged(tx: Prisma.TransactionClient, productIds:
 
 /** R-227: a linha travada inclui as PEÇAS — kit com peça excluída não está mais disponível. Só lê a composição quando há excluído. */
 async function usesDeleted(tx: Prisma.TransactionClient, productId: string, excluidos: ReadonlySet<string>) {
-  return excluidos.size > 0 && [productId, ...(await physicalNeeds(tx, [{ productId, baseUnits: 1 }])).keys()].some((id) => excluidos.has(id));
+  if (excluidos.has(productId)) return true;   // o próprio item: nem lê a composição (de um excluído ela não se lê)
+  return excluidos.size > 0 && [...(await physicalNeeds(tx, [{ productId, baseUnits: 1 }])).keys()].some((id) => excluidos.has(id));
 }
 
 /** `partner` (Arq 51): o parceiro do cookie, conferido por quem chama (`currentPartner`); revalidado aqui sob a trava do cupom. */
