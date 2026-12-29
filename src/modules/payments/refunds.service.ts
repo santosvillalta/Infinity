@@ -395,13 +395,27 @@ async function recordRequestEvidence(orderId: string, target: { id: string; exte
 }
 
 /**
+ * R-230b: o id do estorno só existe na resposta do provedor, e a espera por conexão agora tem fim. Falhou a GRAVAÇÃO: insiste
+ * só nela (a mudança é condicional à linha ainda "processing", então repetir não duplica nada). O provedor nunca é chamado de
+ * novo. Esgotadas as tentativas, a linha segue "processing", reservada, para conferência (R-38).
+ */
+const PERSIST_ATTEMPTS = 4, PERSIST_PAUSE_MS = 1_000;
+async function persistAttempt(refundId: string, attempt: AttemptClass, user: SessionUser, paymentExternalId: string | null): Promise<{ status: RefundOutcome["status"]; moved: boolean }> {
+  for (let n = 1; n < PERSIST_ATTEMPTS; n++) {
+    try { return await saveAttempt(refundId, attempt, user, paymentExternalId); }
+    catch { await new Promise((resolve) => setTimeout(resolve, PERSIST_PAUSE_MS)); }
+  }
+  return saveAttempt(refundId, attempt, user, paymentExternalId);
+}
+
+/**
  * Grava o resultado da tentativa SÓ se o estorno ainda está `processing` (a conciliação pode ter chegado antes). Se o
  * processo cair antes daqui, o estorno fica `processing` — reservado — e a conciliação resolve depois (crash window).
  * R-38 — colisão do id do gateway (índice único `payment_refunds_provider_refund_uq`): o PostgreSQL ABORTA a transação; nada
  * é tentado dentro dela. Numa transação NOVA a linha vira `unknown` (valor continua reservado), sem o id, com a evidência
  * do conflito auditada; a linha que já tinha o id (confirmação concorrente válida) não é tocada.
  */
-async function persistAttempt(refundId: string, attempt: AttemptClass, user: SessionUser, paymentExternalId: string | null): Promise<{ status: RefundOutcome["status"]; moved: boolean }> {
+async function saveAttempt(refundId: string, attempt: AttemptClass, user: SessionUser, paymentExternalId: string | null): Promise<{ status: RefundOutcome["status"]; moved: boolean }> {
   const now = new Date();
   const c = attempt;
   const r0 = await db.paymentRefund.findUniqueOrThrow({ where: { id: refundId }, select: { amountCents: true } });
