@@ -726,3 +726,5 @@ PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 
 - A compra passa a travar o carrinho antes de ler os itens (com sessão, o cadastro antes). `carts.last_order_id` (migration `20261228150000_cart_last_order`, coluna nula) deixa o envio repetido ir para o pedido criado, só quando tela, entrega, cupom e dono conferem, o pedido não foi cancelado nem venceu e tem menos de 30 minutos.
 - No mesmo PR: kit com peça excluída recusado na compra e na conversão de orçamento; três testes da quantidade de produto excluído (R-227).
 - Sem tela nem texto novo. Volta da migration ensaiada em banco de teste.
+
+- **29/12/2026 — R-235 (Arquiteto 43):** peso do frete num lugar só, em gramas, com aviso de mudança de 10× ou mais (`docs/03-funcionalidades/PESO_UM_LUGAR.md`). Sem migration; `offerPackage` e o frete não mudaram.
