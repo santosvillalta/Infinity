@@ -275,6 +275,11 @@ async function assertKitPartsUnchanged(tx: Prisma.TransactionClient, productIds:
     throw new CheckoutBlockedError(["A composição de um kit mudou enquanto o pedido era feito. Tente de novo."]);
 }
 
+/** R-227: a linha travada inclui as PEÇAS — kit com peça excluída não está mais disponível. Só lê a composição quando há excluído. */
+async function usesDeleted(tx: Prisma.TransactionClient, productId: string, excluidos: ReadonlySet<string>) {
+  return excluidos.size > 0 && [productId, ...(await physicalNeeds(tx, [{ productId, baseUnits: 1 }])).keys()].some((id) => excluidos.has(id));
+}
+
 /** `partner` (Arq 51): o parceiro do cookie, conferido por quem chama (`currentPartner`); revalidado aqui sob a trava do cupom. */
 export async function placeOrder(cartToken: string, customerId: string | null, raw: unknown, partner: PartnerContext | null = null): Promise<CheckoutResult> {
   const input = checkoutInputSchema.parse(raw);
@@ -340,7 +345,7 @@ async function orderFromCart(cartToken: string, customerId: string | null, input
       for (const item of cart.items) {
         const { offer } = item; const p = offer.product;
         const label = `${p.name} (${offer.label})`;
-        if (p.status !== "active" || p.deletedAt || excluidos.has(p.id)) throw new CheckoutBlockedError([`${label}: produto não está mais disponível.`]);
+        if (p.status !== "active" || p.deletedAt || (await usesDeleted(tx, p.id, excluidos))) throw new CheckoutBlockedError([`${label}: produto não está mais disponível.`]);
         if (!offer.isActive) throw new CheckoutBlockedError([`${label}: opção de embalagem não está mais disponível.`]);
         if (item.quantity < offer.minQty || (item.quantity - offer.minQty) % offer.qtyStep !== 0) throw new CheckoutBlockedError([`${label}: quantidade inválida para esta opção.`]);
 
@@ -545,7 +550,7 @@ export async function placeOrderFromQuote(quoteId: string, raw: unknown, actor: 
     let subtotalCents = 0;
     for (const qi of quote.items) {
       const offer = qi.offer!; const p = offer.product; const label = `${p.name} (${offer.label})`;
-      if (p.status !== "active" || p.deletedAt || excluidos.has(p.id)) throw new CheckoutBlockedError([`${label}: produto não está mais disponível.`]);
+      if (p.status !== "active" || p.deletedAt || (await usesDeleted(tx, p.id, excluidos))) throw new CheckoutBlockedError([`${label}: produto não está mais disponível.`]);
       if (!offer.isActive) throw new CheckoutBlockedError([`${label}: opção de embalagem não está mais disponível.`]);
       const baseUnits = qi.quantity * offer.packQty;
       // RG-3/RG-5 (revisão do #184, A-1): a MESMA trava do carrinho — preço negociado ≤ 0 ou linha acima dos tetos não vira pedido (orçamento antigo incluído)

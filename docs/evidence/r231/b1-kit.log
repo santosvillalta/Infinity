@@ -1,0 +1,15 @@
+# kit com peça excluída (B-1). Antes da correção:
+   × R-227: kit com peça excluída > a compra recusa o kit e não reserva a peça 652ms
+     → promise resolved "{ …(4) }" instead of rejecting
+   × R-227: kit com peça excluída > a conversão de orçamento aceito recusa o kit e não reserva a peça 535ms
+     → promise resolved "{ …(4) }" instead of rejecting
+   ✓ R-227: kit com peça excluída > controle: com a peça viva o mesmo kit vira pedido e reserva a peça 477ms
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+# depois (com o teste do R-231):
+stdout | tests/db/r227-kit-peca-excluida.test.ts
+stdout | tests/db/r227-kit-peca-excluida.test.ts > R-227: kit com peça excluída > a conversão de orçamento aceito recusa o kit e não reserva a peça
+stdout | tests/db/r227-kit-peca-excluida.test.ts > R-227: kit com peça excluída > controle: com a peça viva o mesmo kit vira pedido e reserva a peça
+ ✓ tests/db/r227-kit-peca-excluida.test.ts (3 tests) 4128ms
+ Test Files  2 passed (2)
+      Tests  38 passed (38)
