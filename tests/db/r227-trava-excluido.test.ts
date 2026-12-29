@@ -267,6 +267,23 @@ describe("R-227 B1: o carrinho não segura o produto e a compra confere de novo"
     await expect(placeOrder(t, await customer(`sobra${n}@x.com`), pedido)).rejects.toThrow(INDISPONIVEL);
     expect((await db.cartItem.findFirstOrThrow({ where: { productId: p.id } })).quantity).toBe(1);
   });
+  // revisão do #267 (B-2): a condição "não excluído" vai na própria gravação da quantidade — sem ela, a exclusão no meio da conferência passaria
+  it.each([
+    ["41 mudar a quantidade", (t: string, o: string) => Cart.setQuantity(t, o, 7)],
+    ["42 somar ao item que já está", (t: string, o: string) => Cart.addItem(t, null, o, 1)],
+    ["43 comprar agora com o item no carrinho", (t: string, o: string) => Cart.setItemForBuyNow(t, null, o, 7)],
+  ] as const)("%s: excluído no meio da conferência não muda a quantidade", async (_nome, escreve) => {
+    const p = await produto(); const t = Cart.newCartToken(); await Cart.addItem(t, null, p.o1, 2);
+    let escrita!: Promise<string>;
+    await db.$transaction(async (tx) => {
+      await tx.$executeRaw`LOCK TABLE channel_prices IN ACCESS EXCLUSIVE MODE`;   // a conferência para na leitura do preço
+      escrita = escreve(t, p.o1).then(() => "gravou", (e) => String((e as Error).message));
+      await new Promise((r) => setTimeout(r, 500));
+      await db.product.update({ where: { id: p.id }, data: { deletedAt: new Date() } });
+    }, { timeout: 20_000, maxWait: 10_000 });
+    expect(await escrita).toMatch(INDISPONIVEL);
+    expect((await db.cartItem.findFirstOrThrow({ where: { productId: p.id } })).quantity).toBe(2);
+  });
 });
 
 describe("R-227 B1: Mercado Livre e planilha", () => {

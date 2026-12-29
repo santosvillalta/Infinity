@@ -27,5 +27,16 @@ Ler o carrinho, remover item, aplicar e retirar cupom (o cupom já tem o limite 
 
 Não protege sozinho contra quem troca de carrinho e de IP ao mesmo tempo.
 
+## O que a tela manda (medido no navegador, loja de teste)
+| Gesto | Gravações |
+|---|---|
+| Um clique em + ou − no carrinho | 1 (o botão trava até a resposta) |
+| Digitar a quantidade e dar Enter, ou sair do campo | 1 |
+| Segurar Enter no botão + | 1 (o foco sai do botão quando ele trava) |
+| Muitos cliques sem esperar a resposta | 1 ou 2 |
+| + e − na página do produto | 0 (só consulta o preço) |
+
+Onde a recusa aparece: embaixo do item, no carrinho; e embaixo dos botões, na página do produto.
+
 ## Volta
 Reverter o PR. Nada é gravado no banco.

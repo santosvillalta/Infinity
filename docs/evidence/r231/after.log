@@ -1,0 +1,39 @@
+ ✓ tests/db/r231-pedido-repetido.test.ts (37 tests) 24709ms
+   ✓ R-231 — um envio, um pedido > duas abas (chaves diferentes) ao mesmo tempo: um pedido, uma reserva, as duas vão para ele 714ms
+   ✓ R-231 — um envio, um pedido > quatro envios sem chave ao mesmo tempo: um pedido 667ms
+   ✓ R-231 — um envio, um pedido > mesma chave ao mesmo tempo: um pedido (como antes) 610ms
+   ✓ R-231 — um envio, um pedido > o segundo envio chega depois do primeiro: vai para o mesmo pedido 550ms
+   ✓ R-231 — um envio, um pedido > com conta: as duas abas vão para o mesmo pedido, sem permissão de visitante 501ms
+   ✓ R-231 — um envio, um pedido > o primeiro falha no meio: nada fica gravado por ele e o segundo cria o pedido 673ms
+   ✓ R-231 — um envio, um pedido > "Comprar agora" e duas abas: um pedido 621ms
+   ✓ R-231 — um envio, um pedido > estoque para um só pedido: o segundo envio vai para o pedido, não recebe "sem estoque" 588ms
+   ✓ R-231 — um envio, um pedido > cupom conta um uso só 722ms
+   ✓ R-231 — um envio, um pedido > link de parceiro: um pedido marcado, um uso do cupom do parceiro 609ms
+   ✓ R-231 — um envio, um pedido > comprar os mesmos itens de novo depois continua criando pedido novo 997ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: número do endereço 531ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: CEP 533ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: complemento 560ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: quem recebe 542ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: serviço de frete com o mesmo preço 535ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: cupom 542ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: total 563ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: quantidade 544ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: e-mail 545ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: telefone 566ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: observação 588ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outra tela: sem os valores revisados 574ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > pedido cancelado 491ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > pedido estornado 523ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > reserva vencida 567ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > reserva solta 532ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > pedido de 31 minutos atrás 506ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > cupom digitado depois 508ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > pedido já pago dentro do prazo: devolve 530ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > pedido de conta: sem sessão ou com a sessão de outra pessoa não devolve 527ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > pedido de visitante: com sessão aberta depois não devolve 503ms
+   ✓ R-231 — quando o pedido já criado NÃO é devolvido (fica a resposta de hoje) > outro carrinho nunca recebe o pedido 486ms
+   ✓ R-231 — o carrinho fica travado durante a compra > item adicionado durante a compra continua no carrinho e não entra no pedido 1666ms
+   ✓ R-231 — o carrinho fica travado durante a compra > compra com conta enquanto o cadastro é excluído: sem travar uma na outra, sem pedido 948ms
+   ✓ R-231 — o resgate do envio repetido é só para recusa da loja > falha que não é recusa (banco fora, por exemplo) sai como veio, sem consultar o pedido de novo 480ms
+ Test Files  1 passed (1)
+      Tests  37 passed (37)

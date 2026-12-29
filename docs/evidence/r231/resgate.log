@@ -1,0 +1,8 @@
+# resgate só em recusa da loja: sem a proteção o caso falha; com ela passa
+   × R-231 — o resgate do envio repetido é só para recusa da loja > falha que não é recusa (banco fora, por exemplo) sai como veio, sem consultar o pedido de novo 534ms
+     → promise resolved "{ …(5) }" instead of rejecting
+ Test Files  1 failed (1)
+      Tests  1 failed | 36 passed (37)
+# com a proteção
+ Test Files  1 passed (1)
+      Tests  37 passed (37)

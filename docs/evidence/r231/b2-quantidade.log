@@ -1,0 +1,12 @@
+# B-2: sem a condição "não excluído" na gravação da quantidade (sabotagem de propósito)
+   × R-227 B1: o carrinho não segura o produto e a compra confere de novo > 41 mudar a quantidade: excluído no meio da conferência não muda a quantidade 883ms
+     → expected 'gravou' to match /não (está )?(mais )?dispon|não encon…/i
+   × R-227 B1: o carrinho não segura o produto e a compra confere de novo > 42 somar ao item que já está: excluído no meio da conferência não muda a quantidade 744ms
+     → expected 'gravou' to match /não (está )?(mais )?dispon|não encon…/i
+   × R-227 B1: o carrinho não segura o produto e a compra confere de novo > 43 comprar agora com o item no carrinho: excluído no meio da conferência não muda a quantidade 776ms
+     → expected 'gravou' to match /não (está )?(mais )?dispon|não encon…/i
+ Test Files  1 failed (1)
+      Tests  3 failed | 44 skipped (47)
+# com a condição (arquivo inteiro, junto do kit e do R-231)
+ Test Files  3 passed (3)
+      Tests  85 passed (85)
