@@ -87,9 +87,11 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
         await expect(page.getByText("1 produto está indisponível e não vai para o carrinho.")).toBeVisible();
         await page.waitForLoadState("networkidle");
         await colocar(page).click();
-        await page.waitForURL(/\/carrinho$/, { timeout: 90_000 });
+        await page.waitForURL(/\/carrinho\?indisponiveis=1$/, { timeout: 90_000 });
+        await expect(page.getByText("1 produto não entrou no carrinho, porque ficou indisponível.")).toBeVisible();
         await expect(item(page, pacote)).toHaveCount(1);
         await expect(item(page, unidade)).toHaveCount(0);
+        await semRolagemLateral(page);
         await page.context().close();
       } finally { fx("reativar", unidade.sku); }
     });

@@ -30,3 +30,14 @@ e o registro da migração saíram) e migrações reaplicadas sem erro.
 
 Repetida com links, imagens e um carrinho de cliente já gravados (`volta-com-dados.log`): só os links se perdem; produtos, carrinhos,
 usuários e auditoria ficam, e a estrutura do banco fica idêntica à de um banco montado só com as migrações da `main`.
+
+## Acertos da revisão independente (29/12)
+
+Cada teste abaixo falhou no código anterior e passa depois.
+
+- R-245, ordem de atualização igual à da compra: `tests/db/r232-ordem-da-compra.test.ts`.
+- Itens lidos em lote, sem segunda regra: `tests/db/r232-lote.test.ts` (compara item a item) e `tests/db/r232-consultas.test.ts`
+  (o número de consultas não cresce com os itens).
+- Lista completa, teto por linha, limite por IP e aviso do que ficou de fora: `tests/db/r232-acertos.test.ts`.
+- Imagem sem busca fora e com prazo: `tests/db/r232-imagem-e-rotas.test.ts`.
+- A lista de tarefas automáticas de `tests/db/ops.test.ts` inclui `shared-cart-cards`.

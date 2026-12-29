@@ -17,8 +17,10 @@ Fora desta versão: desconto, editar um link já enviado, envio automático de m
 - "Colocar no meu carrinho": primeiro a conferência de cada item (só leitura), depois uma gravação curta, numa transação com a trava do
   carrinho; os produtos são tomados de uma vez, na mesma ordem da compra (R-245). Fica a **maior** quantidade entre a do carrinho e a do
   link: clicar duas vezes ou reenviar não dobra. O que já estava no carrinho fica.
-- Item indisponível (excluído, desativado, sem preço, sem estoque para a quantidade, ou sem lugar no carrinho): fica de fora com aviso;
-  o resto entra. A quantidade nunca muda sozinha.
+- Item indisponível (excluído, desativado, sem preço, sem estoque para a quantidade) ou sem lugar no carrinho: fica de fora, o resto
+  entra e o carrinho diz quantos ficaram de fora, separando os dois motivos (textos aprovados pelo dono). A quantidade nunca muda sozinha.
+- Quantidade por linha: o mesmo teto do carrinho da loja. "Duplicar" diz quantos produtos saíram da loja e não foram copiados.
+- A lista do painel mostra todos os links que valem e, depois, os vencidos e desligados mais recentes.
 - Link vencido, desligado ou inexistente: a mesma resposta.
 - O botão conta como **uma** alteração no limite de alterações seguidas do carrinho (R-236).
 
@@ -28,7 +30,10 @@ Fora desta versão: desconto, editar um link já enviado, envio automático de m
 - Nome interno: nunca sai do painel. A tela pede para não escrever dado pessoal.
 - Endereço com o código: a estatística da loja não guarda caminho de página; a etiqueta do Google não carrega nesta página (lista fechada);
   a página sai com `referrer: no-referrer` e `noindex`, fora do sitemap.
-- Limite por IP folgado na página e na imagem (vários clientes e o robô do WhatsApp dividem IP); apertado no código errado e no botão.
+- Limite por IP folgado na página e na imagem (vários clientes e o robô do WhatsApp dividem IP); apertado no código que nunca existiu
+  (abrir de novo um link vencido ou desligado não conta; a resposta é a mesma nos três casos) e no botão.
+- A página e o botão leem os itens em lote, com as mesmas regras de preço e estoque de um item (um teste compara item a item); o número de
+  consultas não cresce com os itens nem com os links. O endereço da imagem pronta lê só o registro guardado.
 
 ## A imagem de prévia
 Requisito do dono: **o que aparece na prévia do painel é o que o WhatsApp recebe, também depois de reiniciar a loja.**
@@ -40,7 +45,9 @@ Requisito do dono: **o que aparece na prévia do painel é o que o WhatsApp rece
   cartão da marca com nomes e quantidades; por último, a imagem fixa `public/brand/separado-reserva.jpg`.
 - A imagem fixa usada por demora **não é guardada**: a montagem termina sozinha e guarda a certa. Se a montagem falhar de vez, a fixa é
   guardada e a tela do link tenta de novo ao abrir. Há o botão "Montar imagem de novo". A tela não mostra aviso de erro.
-- Peso: uma montagem por link de cada vez, duas ao mesmo tempo no total, 8 segundos de prazo; visita comum só lê o registro.
+- Peso: uma montagem por link de cada vez, duas ao mesmo tempo no total. Quem pede espera até 8 segundos; a montagem que passa de 30
+  segundos desiste e libera a vaga. Visita comum só lê o registro.
+- A montagem não busca nada fora: o sinal que a fonte embutida não tem é trocado (ex.: "Ω" por "ohm") ou omitido.
 - Limpeza: apagada ao desligar o link; a de link vencido sai no job de hora em hora (`shared-cart-cards`), também ao criar e ao listar.
 - Tetos: 300 KB por imagem (acima disso comprime mais; ainda acima, entra a reserva seguinte; o banco recusa) e **100 links valendo ao
   mesmo tempo**. Pior caso: 100 × 300 KB = **30 MB** no banco.
@@ -58,7 +65,9 @@ Requisito do dono: **o que aparece na prévia do painel é o que o WhatsApp rece
 
 ## Volta
 Reverter o PR. `docs/rollback/` tem o SQL que apaga as três tabelas e a permissão (perdem-se só os links). Com as tabelas paradas, o código
-antigo as ignora.
+antigo as ignora. A versão antiga também não conhece a tarefa `shared-cart-cards`: com ela no ar, as imagens de links vencidos apenas
+ficam guardadas (até o teto de 30 MB) e saem na primeira rodada depois de voltar a versão nova. O alerta de tarefa parada é do executor
+inteiro e o de tarefa com erro usa o nome dela: nenhum dos dois precisa de ajuste.
 
 ## Não coberto por teste local
 A prévia no WhatsApp de verdade (só depois de instalar). Com a indexação fechada o `robots.txt` bloqueia tudo: conferir na instalação se o

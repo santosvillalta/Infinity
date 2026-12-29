@@ -367,3 +367,4 @@ PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 
 - Pedido do dono (28/12): montar um carrinho para o cliente e mandar o link. Aprovados em 28 e 29/12: desenho, telas, regras, textos, reservas da imagem e o teto de 100 links.
 - Recusado pelo dono: o aviso de "a imagem não pôde ser montada"; no lugar, a imagem nunca falta.
 - O backup não muda (decisão da coordenação): a tabela da imagem entra como as outras.
+- 29/12, depois da revisão: ordem de atualização igual à da compra (R-245), itens lidos em lote, lista com todos os links que valem, aviso do que ficou de fora do carrinho, teto por linha, imagem sem busca fora e com prazo, `noindex` também no cabeçalho da página, e testes de navegador do caminho inteiro.
