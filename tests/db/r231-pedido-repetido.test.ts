@@ -6,6 +6,14 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const falha = vi.hoisted(() => ({ noRegistroDoPedido: false }));
+const queda = vi.hoisted(() => ({ ligada: false }));
+vi.mock("@/modules/cart/cart.service", async (orig) => {
+  const m = await orig<typeof import("@/modules/cart/cart.service")>();
+  return { ...m, getCart: async (...a: Parameters<typeof m.getCart>) => {
+    if (queda.ligada) { queda.ligada = false; throw new Error("sem conexão (ensaio)"); }
+    return m.getCart(...a);
+  } };
+});
 vi.mock("@/modules/audit/audit.service", async (orig) => {
   const m = await orig<typeof import("@/modules/audit/audit.service")>();
   return { ...m, audit: async (...a: Parameters<typeof m.audit>) => {
@@ -288,5 +296,14 @@ describe("R-231 — a tela manda o cupom mostrado e o servidor o recebe", () => 
       address: { ...endereco, complement: "", recipient: "" }, shippingOptionId: SHIP, paymentMethod: null, notes: "", idempotencyKey: randomUUID(),
       expected: { totalCents: 1000, shippingCents: 0, lines: [], couponCode: null } });
     expect(checkoutInputSchema.parse(toCheckoutInput(pedido)).expected).toMatchObject({ couponCode: null });
+  });
+});
+
+describe("R-231 — o resgate do envio repetido é só para recusa da loja", () => {
+  it("falha que não é recusa (banco fora, por exemplo) sai como veio, sem consultar o pedido de novo", async () => {
+    const token = await carrinho(); const input = await tela(token);
+    await placeOrder(token, null, input);
+    queda.ligada = true;
+    await expect(placeOrder(token, null, outraAba(input))).rejects.toThrow("sem conexão (ensaio)");
   });
 });

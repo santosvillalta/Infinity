@@ -34,6 +34,7 @@ continua criando pedido novo, porque o carrinho volta a ter itens.
 | Resposta do primeiro perdida | o reenvio leva ao pedido |
 | Duas abas, chaves diferentes ou sem chave | um pedido |
 | Outra pessoa, outra entrega, outro cupom | resposta de hoje |
+| Banco fora ou sem conexão livre | o erro sai como veio; não há segunda consulta (só as recusas da própria loja procuram o pedido) |
 
 ## Volta
 A migration só acrescenta a coluna, sem índice, sem chave estrangeira e sem preencher o passado. Reverter o código num commit novo que

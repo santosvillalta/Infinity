@@ -11,7 +11,7 @@
 import { z } from "zod";
 import { hasControlChars } from "@/lib/text";
 import { db, Prisma, type Db } from "@/lib/db";
-import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
+import { ConflictError, DomainError, NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
 import { discountView, getCart } from "@/modules/cart/cart.service";
 import { belowOrderMinimum, minimumBasis, type MinimumInput } from "@/modules/cart/order-minimum";
@@ -294,7 +294,8 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
     return await orderFromCart(cartToken, customerId, input, partner);
   } catch (e) {
     // R-231: o envio que chega depois de o primeiro esvaziar o carrinho falha em qualquer passo; sendo o mesmo envio, vai para o pedido
-    const made = await orderFromEmptiedCart(db, cartToken, customerId, input).catch(() => null);
+    // só nas recusas da loja: falha de banco sai como veio, sem pedir outra conexão (a espera já tem fim, R-230b)
+    const made = e instanceof DomainError ? await orderFromEmptiedCart(db, cartToken, customerId, input).catch(() => null) : null;
     if (made) return made;
     throw e;
   }
