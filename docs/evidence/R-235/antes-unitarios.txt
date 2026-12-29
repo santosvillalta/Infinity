@@ -1,0 +1,8 @@
+ FAIL  src/components/admin/__tests__/peso-um-lugar.test.ts [ src/components/admin/__tests__/peso-um-lugar.test.ts ]
+Error: ENOENT: no such file or directory, open '<projeto>/src/components/admin/product-freight-section.tsx'
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/modules/products/__tests__/weight-input.test.ts > unitWeightGramsFromGrams (aba Frete e medidas) > inteiro em gramas vira o mesmo número; vazio vira null (peso em branco)
+TypeError: unitWeightGramsFromGrams is not a function
+ FAIL  src/modules/products/__tests__/weight-input.test.ts > unitWeightGramsFromGrams (aba Frete e medidas) > o que o dono digitava em kg (0,250) é recusado com texto que diz 'gramas' — nunca vira 0 ou 250 sem aviso
+TypeError: unitWeightGramsFromGrams is not a function
+ FAIL  src/modules/products/__tests__/weight-input.test.ts > unitWeightGramsFromGrams (aba Frete e medidas) > zero, negativo, letra e unidade escrita são recusados

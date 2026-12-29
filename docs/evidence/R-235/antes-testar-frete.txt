@@ -1,0 +1,7 @@
+   × Testar frete (/admin/frete) em gramas — o resultado é o MESMO de antes para o mesmo peso > 250 g dá o mesmo que 0,25 kg dava (serviço de antes, em kg) — e co
+   × Testar frete (/admin/frete) em gramas — o resultado é o MESMO de antes para o mesmo peso > vários pesos: 1 g, 333 g, 1.500 g e 30.000 g batem com o serviço em 
+   × Testar frete (/admin/frete) em gramas — o resultado é o MESMO de antes para o mesmo peso > página aberta ANTES da instalação (campo em kg, sem weightG): recus
+   × Testar frete (/admin/frete) em gramas — o resultado é o MESMO de antes para o mesmo peso > decimal em gramas (0,25) é recusado com o mesmo texto da aba do produ
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  4 failed | 7 passed (11)

@@ -20,7 +20,8 @@ import { stepUpView, type StepUpView } from "@/modules/auth/step-up";
 import { ImageDropzone } from "@/components/admin/image-dropzone";
 import { ProductVideosSection } from "@/components/admin/product-videos";
 import { listVideosForAdmin } from "@/modules/product-videos/product-videos.service";
-import { offerPackage } from "@/modules/shipping/offer-package";
+import { ProductFreightSection } from "@/components/admin/product-freight-section";
+import { offerFreightText } from "@/components/admin/offer-freight-text";
 import * as A from "../actions";
 import { getProductAnalytics, analyticsInput } from "@/modules/analytics/analytics.service";
 import { resolveRange } from "@/modules/insights/insights.service";
@@ -36,10 +37,7 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 const brl = (c?: number | null) => (c == null ? "" : (c / 100).toFixed(2).replace(".", ","));
-const num = (v: number | null | undefined, div: number) => (v == null ? "" : String(v / div).replace(".", ","));
-const PESO_ALTO_G = 30_000;
 /** R-216: peso legível — 90 g, 1,5 kg, 90 kg */
-const pesoTexto = (g: number) => (g >= 1000 ? `${(g / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 3 })} kg` : `${g.toLocaleString("pt-BR")} g`);
 
 export default async function ProductPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; msg?: string; erro?: string; ok?: string; periodo?: string; de?: string; ate?: string }> }) {
   const user = await requireCurrentUser();
@@ -160,18 +158,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
     </Section>
     {canWrite && <ProductVideosSection productId={p.id} videos={videos} canWrite={canWrite} H={H} />}</>}
 
-    {tab === "medidas" && <Section title="Frete e medidas" description="Medidas do produto já embalado, por unidade vendida. Usadas para calcular o frete. Peça muito leve vendida em pacote (menos de 1 g por unidade): deixe o peso em branco e preencha o peso e as medidas do pacote na aba Venda.">
-      <form action={A.updateProductAction} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"><H />
-        {canWrite && p.status === "active" && <div className="sm:col-span-2 lg:col-span-4"><ImpactPanel action="product.edit_live" compact /></div>}
-        <FieldLabel label="Peso (kg)" hint="Ex.: 0,250 para 250 g"><Input name="weightKg" inputMode="decimal" defaultValue={num(p.weightGrams, 1000)} disabled={!canWrite} /></FieldLabel>
-        <FieldLabel label="Altura (cm)"><Input name="heightCm" inputMode="decimal" defaultValue={num(p.heightMm, 10)} disabled={!canWrite} /></FieldLabel>
-        <FieldLabel label="Largura (cm)"><Input name="widthCm" inputMode="decimal" defaultValue={num(p.widthMm, 10)} disabled={!canWrite} /></FieldLabel>
-        <FieldLabel label="Comprimento (cm)"><Input name="lengthCm" inputMode="decimal" defaultValue={num(p.lengthMm, 10)} disabled={!canWrite} /></FieldLabel>
-        <FieldLabel label="Prazo para despachar (dias úteis)" hint="Vazio = prazo padrão da loja"><Input name="leadTimeDays" type="number" min={1} defaultValue={p.leadTimeDays ?? ""} disabled={!canWrite} /></FieldLabel>
-        {canWrite && <div className="flex items-end sm:col-span-2 lg:col-span-3"><Button type="submit">Salvar medidas</Button></div>}
-      </form>
-      <p className="mt-3 text-xs text-slate-500">Para conferir o valor do frete com essas medidas, use <Link href="/admin/frete#testar" className="underline">Frete → Testar frete</Link>.</p>
-    </Section>}
+    {tab === "medidas" && <ProductFreightSection p={p} canWrite={canWrite} H={H} updateAction={A.updateProductAction} packageAction={A.setOfferPackageAction} />}
 
     {tab === "seo" && <>
       <Section title="Como aparece no Google" description="Opcional. Sem preenchimento, usamos o nome e o resumo do produto.">
@@ -239,6 +226,7 @@ async function VendaTab({ p, canWrite, H, su }: { p: Prod; canWrite: boolean; H:
                 <p className="mt-1 text-ad-muted"><b>Esta opção vende {o.packQty.toLocaleString("pt-BR")} {o.packQty === 1 ? "unidade" : "unidades"} por pacote.</b> O nome é o que o cliente lê como quantidade: se citar outro número, é recusado. Preço, unidades e estoque ficam como estão.</p></details>}
               {abre?.id === o.id && <span className="ml-1.5"><Badge tone="info">Aparece primeiro</Badge></span>}
               {abre?.id === o.id && <span className="block text-xs text-slate-500">A página do produto abre nesta opção e é ela que vai para o Google.</span>}
+              {(() => { const t = offerFreightText(o, p); return <span className="block text-xs text-slate-600 dark:text-slate-400">Frete usa: <b>{t.weight}</b> ({t.from}) · <Link href={`/admin/produtos/${p.id}?aba=medidas#opcao-${o.id}`} className="ui-link">mudar em Frete e medidas</Link></span>; })()}
             </TD>
             <TD label="Unidades">{o.packQty}</TD>
             <TD label="Mín. por pedido">{o.minQty}{o.qtyStep > 1 && <span className="text-xs text-slate-500"> (de {o.qtyStep} em {o.qtyStep})</span>}</TD>
@@ -263,24 +251,6 @@ async function VendaTab({ p, canWrite, H, su }: { p: Prod; canWrite: boolean; H:
         <FieldLabel label="Mín. por pedido"><Input name="minQty" type="number" min={1} defaultValue={1} className="w-24" /></FieldLabel>
         <Button type="submit" variant="secondary">Criar opção</Button></form>}
     </Section>
-    {/* R-216 (PESO_DO_PACOTE.md): peça muito leve vendida em pacote — o frete usa o peso e as medidas do pacote inteiro, quando preenchidos */}
-    {p.offers.length > 0 && <Section title="Peso e medidas do pacote (opcional)" description="Para peça muito leve vendida em pacote (ex.: 1.000 pixels = 90 g). Informe o pacote inteiro, como vai na caixa. Em branco, o frete usa o peso da unidade (aba Frete e medidas) vezes o tamanho do pacote.">
-      {canWrite && <div className="mb-3"><ImpactPanel action="offer.package" compact /></div>}
-      <ul className="grid gap-3">{p.offers.map((o) => { const v = offerPackage({ ...o, product: p });
-        const usa = !v ? "sem peso e medidas: o frete desta opção não é calculado" : v.source === "package" ? `o peso do pacote, ${pesoTexto(v.weightGrams)}` : `o peso da unidade × ${o.packQty.toLocaleString("pt-BR")} = ${pesoTexto(v.weightGrams)}`;
-        return (<li key={o.id} className="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
-          <p className="text-sm font-medium">{o.label}{!o.isActive && <span className="ml-1.5 text-xs font-normal text-slate-500">(desativada)</span>}</p>
-          {/* r224 B-6c: peso acima de 30 kg (limite usual das transportadoras) pede conferência — costuma ser o peso da unidade × um pacote grande */}
-          <p className={`mt-0.5 text-xs ${v && v.weightGrams <= PESO_ALTO_G ? "text-slate-600 dark:text-slate-400" : "text-amber-800 dark:text-amber-300"}`}>Hoje o frete usa: {usa}.{v && v.weightGrams > PESO_ALTO_G && <> Peso alto: confira o peso da unidade ou preencha o pacote abaixo.</>}</p>
-          {canWrite ? <form action={A.setOfferPackageAction} className="mt-2 grid grid-cols-2 items-end gap-2 sm:grid-cols-5"><H /><input type="hidden" name="offerId" value={o.id} />
-            <FieldLabel label="Peso do pacote (g)"><Input name="packageWeightGrams" inputMode="numeric" defaultValue={o.packageWeightGrams ?? ""} /></FieldLabel>
-            <FieldLabel label="Altura (cm)"><Input name="packageHeightCm" inputMode="decimal" defaultValue={num(o.packageHeightMm, 10)} /></FieldLabel>
-            <FieldLabel label="Largura (cm)"><Input name="packageWidthCm" inputMode="decimal" defaultValue={num(o.packageWidthMm, 10)} /></FieldLabel>
-            <FieldLabel label="Comprimento (cm)"><Input name="packageLengthCm" inputMode="decimal" defaultValue={num(o.packageLengthMm, 10)} /></FieldLabel>
-            <Button type="submit" variant="secondary" aria-label={`Salvar o pacote de “${o.label}”`}>Salvar</Button></form>
-            : o.packageWeightGrams != null && <p className="mt-1 text-xs">Pacote: {pesoTexto(o.packageWeightGrams)}, {num(o.packageHeightMm, 10)} × {num(o.packageWidthMm, 10)} × {num(o.packageLengthMm, 10)} cm</p>}
-        </li>); })}</ul>
-    </Section>}
     {p.kind === "bundle" && <Section title="Composição do kit" description="Quais peças formam o kit e quantas de cada. Informe somente quando a composição estiver confirmada.">
       {p.bundleItems.length === 0 && <EmptyState title="Composição ainda não informada" description="Sem ela o kit não pode ser publicado nem ter custo calculado." />}
       <ul className="mb-3 space-y-1 text-sm">{p.bundleItems.map((b) => (

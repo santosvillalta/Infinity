@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { offerPackage, offerShippingWeightGrams, productHasShippingData } from "../offer-package";
-import { UNIT_WEIGHT_TOO_SMALL, unitWeightGramsFromKg } from "@/modules/products/weight-input";
+import { unitWeightGramsFromGrams } from "@/modules/products/weight-input";
 
 /** R-216 (docs/03-funcionalidades/PESO_DO_PACOTE.md): a regra única do volume da opção de venda para o frete. */
 const unidade = { weightGrams: 90, heightMm: 5, widthMm: 5, lengthMm: 5 };
@@ -35,15 +35,11 @@ describe("offerPackage", () => {
   });
 });
 
-describe("unitWeightGramsFromKg (aba Frete e medidas)", () => {
-  it("menos de meio grama por unidade é recusado com texto claro (antes: 'weightGrams: Number must be greater than 0')", () => {
-    expect(unitWeightGramsFromKg("0,00009")).toEqual({ error: UNIT_WEIGHT_TOO_SMALL });
-    expect(UNIT_WEIGHT_TOO_SMALL).toMatch(/peso e as medidas do pacote.*aba Venda/);
-  });
-  it("valores normais e vazio continuam como antes", () => {
-    expect(unitWeightGramsFromKg("0,250")).toEqual({ grams: 250 });
-    expect(unitWeightGramsFromKg("0.0005")).toEqual({ grams: 1 });
-    expect(unitWeightGramsFromKg("")).toEqual({ grams: null });
-    expect(unitWeightGramsFromKg("abc")).toHaveProperty("error");
+describe("unitWeightGramsFromGrams (aba Frete e medidas — R-235: em gramas; testes completos em products/__tests__/weight-input.test.ts)", () => {
+  it("gramas inteiros e vazio, como antes (só a unidade mudou de kg para g)", () => {
+    expect(unitWeightGramsFromGrams("250")).toEqual({ grams: 250 });
+    expect(unitWeightGramsFromGrams("1")).toEqual({ grams: 1 });
+    expect(unitWeightGramsFromGrams("")).toEqual({ grams: null });
+    expect(unitWeightGramsFromGrams("abc")).toHaveProperty("error");
   });
 });
