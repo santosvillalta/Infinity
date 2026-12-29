@@ -730,3 +730,7 @@ PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 
 ## 29/12/2026 — R-234 parte A: telas de erro (Arq 43)
 - Quatro telas de erro em português, sem banco e sem texto técnico: último recurso (`global-error`), falha de layout (`app/error`), loja e painel. Páginas de compra e pagamento dizem "não pague de novo". O painel ainda NÃO promete guardar o digitado (parte B). Rotas de teste `/dev/forcar-erro` e `/admin/dev-forcar-erro` dão 404 em produção.
 - Sem migration, sem dado. Desfazer = reverter o PR.
+## R-236 e R-238 parte 1 — carrinho (Arq 56, 29/12)
+
+- Adicionar, comprar agora e mudar a quantidade ganham um limite de alterações seguidas (por carrinho e por IP confiável), conferido na server action antes de qualquer transação. Valores em `config/checkout.ts`.
+- Mudar a quantidade de um item que já saiu do carrinho passa a explicar o que fazer. Sem migration.

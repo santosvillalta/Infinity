@@ -11,6 +11,7 @@ import { recordServerEvent } from "@/modules/analytics/collect";
 import { db } from "@/lib/db";
 import { currentCustomer } from "@/lib/customer-session";
 import { trustedRequestIp } from "@/lib/request-ip";
+import { assertCartWrite } from "@/modules/cart/write-limit";
 
 export type CartActionState = { error?: string; ok?: boolean };
 
@@ -27,7 +28,8 @@ async function run(fn: () => Promise<void>): Promise<CartActionState> {
 /** Da página do produto: o cliente envia só a oferta e a quantidade. */
 export async function addToCartAction(_prev: CartActionState, fd: FormData): Promise<CartActionState> {
   const token = await ensureCartToken();
-  const r = await run(async () => { await Cart.addItem(token, null, fd.get("offerId"), Number(fd.get("quantity"))); });
+  const ip = await trustedRequestIp();   // R-236: limite de alterações seguidas, conferido antes de qualquer transação
+  const r = await run(async () => { assertCartWrite(token, ip); await Cart.addItem(token, null, fd.get("offerId"), Number(fd.get("quantity"))); });
   if (r.ok) await trackCart("add_to_cart", String(fd.get("offerId") ?? ""), Number(fd.get("quantity")));
   return r;
 }
@@ -39,7 +41,8 @@ export async function addToCartAction(_prev: CartActionState, fd: FormData): Pro
 export async function buyNowAction(_prev: CartActionState, fd: FormData): Promise<CartActionState> {
   const token = await ensureCartToken();
   const done: { previousQuantity: number; quantity: number }[] = [];
-  const r = await run(async () => { done.push(await Cart.setItemForBuyNow(token, null, fd.get("offerId"), Number(fd.get("quantity")))); });
+  const ip = await trustedRequestIp();
+  const r = await run(async () => { assertCartWrite(token, ip); done.push(await Cart.setItemForBuyNow(token, null, fd.get("offerId"), Number(fd.get("quantity")))); });
   if (!r.ok || !done[0]) return r;
   // funil: conta só o AUMENTO da linha (o clique repetido não vira outro "adicionou"); o analítico nunca impede a compra
   const { previousQuantity, quantity } = done[0];
@@ -59,7 +62,8 @@ async function trackCart(type: "add_to_cart" | "remove_from_cart", offerId: stri
 export async function updateCartQuantityAction(offerId: string, quantity: number): Promise<CartActionState> {
   const token = await readCartToken(); if (!token) return { error: "Seu carrinho expirou. Adicione os itens novamente." };
   if (!Number.isInteger(quantity) || quantity < 1) return { error: "Quantidade inválida." };
-  return run(async () => { await Cart.setQuantity(token, offerId, quantity); });
+  const ip = await trustedRequestIp();
+  return run(async () => { assertCartWrite(token, ip); await Cart.setQuantity(token, offerId, quantity); });
 }
 export async function removeCartLineAction(offerId: string): Promise<CartActionState> {
   const token = await readCartToken(); if (!token) return { ok: true };

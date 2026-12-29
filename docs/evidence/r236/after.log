@@ -1,0 +1,15 @@
+ ✓ tests/db/r236-limite-carrinho.test.ts (13 tests) 78975ms
+   ✓ R-236 — por carrinho > dentro do limite grava; a gravação seguinte é recusada com o texto aprovado, sem abrir transação nem mudar nada 1760ms
+   ✓ R-236 — por carrinho > adicionar, comprar agora e mudar a quantidade contam juntos 1960ms
+   ✓ R-236 — por carrinho > passado o minuto, volta a gravar 1590ms
+   ✓ R-236 — por carrinho > outro carrinho não é afetado; remover e ler continuam livres 3531ms
+   ✓ R-236 — por carrinho > rajada ao mesmo tempo no mesmo carrinho: passam só as do limite 2253ms
+   ✓ R-236 — por carrinho > cookie fora do formato que a loja emite divide um só limite (trocar o valor não zera) 1827ms
+   ✓ R-236 — por IP confiável > mesmo IP em muitos carrinhos: recusa ao passar do limite, e a recusa não gasta o limite do carrinho 14949ms
+   ✓ R-236 — por IP confiável > IPv6: endereços da mesma /64 contam juntos 14425ms
+   ✓ R-236 — por IP confiável > sem política de IP: vale só o limite do carrinho 16211ms
+   ✓ R-236 — por IP confiável > sem IP utilizável no cabeçalho: vale só o limite do carrinho 15972ms
+   ✓ R-238 parte 1 — produto que saiu do carrinho > removido no meio da conferência: o mesmo texto 783ms
+   ✓ R-238 parte 1 — produto que saiu do carrinho > produto EXCLUÍDO no meio da conferência: segue no carrinho, então o texto é o de indisponível 889ms
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
