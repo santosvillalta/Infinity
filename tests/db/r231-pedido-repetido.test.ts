@@ -279,3 +279,14 @@ describe("R-231 — o carrinho fica travado durante a compra", () => {
     expect(await pedidosDe(mail)).toBe(0);
   });
 });
+
+describe("R-231 — a tela manda o cupom mostrado e o servidor o recebe", () => {
+  it("o formato da requisição da tela passa pelos dois esquemas sem perder o campo", async () => {
+    const { checkoutRequestSchema, toCheckoutInput } = await import("@/modules/checkout/checkout-request");
+    const { checkoutInputSchema } = await import("@/modules/checkout/checkout.service");
+    const pedido = checkoutRequestSchema.parse({ contact: { name: "Cliente Teste", email: "tela.r231@exemplo.com", phone: "11999990000", document: "" },
+      address: { ...endereco, complement: "", recipient: "" }, shippingOptionId: SHIP, paymentMethod: null, notes: "", idempotencyKey: randomUUID(),
+      expected: { totalCents: 1000, shippingCents: 0, lines: [], couponCode: null } });
+    expect(checkoutInputSchema.parse(toCheckoutInput(pedido)).expected).toMatchObject({ couponCode: null });
+  });
+});

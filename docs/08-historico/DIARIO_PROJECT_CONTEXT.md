@@ -716,3 +716,9 @@ Pendente naquele momento (fechado depois — ver 11w): demais itens da especific
 - 27/12, Arq 56 (R-227 B1): nova regra de arquitetura — escrita ligada a produto trava a linha dele na transação (`src/modules/products/live-product.ts`; `FOR KEY SHARE` para quem só referencia, por isso a exclusão tem de usar `FOR UPDATE`, `FOR NO KEY UPDATE` para quem muda o produto; ordem orçamento/importação → produtos → carrinho).
 - 28/12, Arq 56 (R-227 B1, ajuste da revisão): a trava de produto excluído passa a valer **na hora de gravar** — a tela do cliente não segura a linha do produto durante conferências; item que já está no carrinho usa a condição na própria gravação; a compra lê o excluído no mesmo comando que trava. Ligação nova com produto no schema precisa de decisão (`config/__tests__/product-references.test.ts`).
 - 28/12: produção passou a `46c4e12b` (#265 aba Arquivados, #266 tela Guias, #268 conferências do carrinho e da compra na própria transação); sem migration.
+
+## R-231 — um envio do carrinho vira um pedido (Arq 56, 29/12)
+
+- A compra passa a travar o carrinho antes de ler os itens (com sessão, o cadastro antes). `carts.last_order_id` (migration `20261228150000_cart_last_order`, coluna nula) deixa o envio repetido ir para o pedido criado, só quando tela, entrega, cupom e dono conferem, o pedido não foi cancelado nem venceu e tem menos de 30 minutos.
+- No mesmo PR: kit com peça excluída recusado na compra e na conversão de orçamento; três testes da quantidade de produto excluído (R-227).
+- Sem tela nem texto novo. Volta da migration ensaiada em banco de teste.

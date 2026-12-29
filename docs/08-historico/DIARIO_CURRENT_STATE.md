@@ -345,3 +345,9 @@ Pedido do dono: "da uma olhada tambem no painel do adm se tem muitas opççoes e
 - 28/12, Arq 56: R-230 — carrinho e criação do pedido passam a conferir tudo pela própria transação; rastro da recusa sem conta sai de dentro dela; regra estática nova. PR em rascunho, sem migration.
 - 28/12, Arq 56: B1 (PR da trava do produto excluído) ajustado depois da revisão e com a main `46c4e12b`; a regra estática do R-230 passou a ver corpos entregues a ajudantes e funções de import dinâmico.
 - 28/12, 18h22: **produção = `46c4e12b`** (#265, #266 e #268 no ar; 69 migrations; volta simples para `faf59139`). Informado pela Coordenação 15.
+
+## R-231 — um envio do carrinho vira um pedido (Arq 56, 29/12)
+
+- A compra passa a travar o carrinho antes de ler os itens (com sessão, o cadastro antes). `carts.last_order_id` (migration `20261228150000_cart_last_order`, coluna nula) deixa o envio repetido ir para o pedido criado, só quando tela, entrega, cupom e dono conferem, o pedido não foi cancelado nem venceu e tem menos de 30 minutos.
+- No mesmo PR: kit com peça excluída recusado na compra e na conversão de orçamento; três testes da quantidade de produto excluído (R-227).
+- Sem tela nem texto novo. Volta da migration ensaiada em banco de teste.
