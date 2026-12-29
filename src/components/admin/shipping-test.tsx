@@ -25,9 +25,9 @@ export function ShippingTest({ action, offers }: { action: (s: QuoteTestState, f
         <FieldLabel label="Valor do pedido (R$)" hint="Para testar frete grátis. Exemplo: 350,00."><Input name="subtotal" inputMode="decimal" placeholder="350,00" /></FieldLabel>
       </div>
       <details className="text-sm"><summary className="cursor-pointer">Ou informe o pacote manualmente</summary>
-        <p className="mt-2 text-xs text-ad-muted">Exemplo: uma caixa de 0,5 kg, com 10 cm de altura, 15 de largura e 20 de comprimento.</p>
+        <p className="mt-2 text-xs text-ad-muted">Exemplo: uma caixa de 500 g, com 10 cm de altura, 15 de largura e 20 de comprimento.</p>
         <div className="mt-2 grid gap-3 sm:grid-cols-4">
-          <FieldLabel label="Peso (kg)"><Input name="weightKg" inputMode="decimal" placeholder="0,5" /></FieldLabel>
+          <FieldLabel label="Peso (g)" hint="Em gramas, número inteiro. Ex.: 250 para 250 g (1 kg = 1000)"><Input name="weightG" inputMode="numeric" autoComplete="off" placeholder="500" /></FieldLabel>
           <FieldLabel label="Altura (cm)"><Input name="heightCm" inputMode="decimal" placeholder="10" /></FieldLabel>
           <FieldLabel label="Largura (cm)"><Input name="widthCm" inputMode="decimal" placeholder="15" /></FieldLabel>
           <FieldLabel label="Comprimento (cm)"><Input name="lengthCm" inputMode="decimal" placeholder="20" /></FieldLabel>

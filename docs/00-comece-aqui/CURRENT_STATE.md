@@ -17,8 +17,7 @@
 > [`RESERVAS.md`](../06-riscos-e-bugs/RESERVAS.md) (o resumo dos riscos abertos sai de `pnpm risk:summary`).
 
 ## 1. No ar hoje
-- **Produção = `46c4e12b`** (`46c4e12ba67b0673d3e555f912b5ca3784a61b58`; 28/12/2026, 18h22; #265 aba "Arquivados", #266 tela "Guias" e #268
-  conferências do carrinho e da compra na própria transação; 69 migrations, nenhuma nova). **Voltar para `faf59139` é simples (sem banco).**
+- **Produção = `1960d2ff`** (`1960d2ff46d0d771736d97fb1c40c70113b1f0df`; no ar desde 29/12/2026, 11h21; entraram #267 [só as travas internas de excluir produto; **sem botão Excluir**], #269, #270 e #271; **70 migrations** — nova: `20261228150000_cart_last_order`). Antes dela, a `46c4e12b` (`46c4e12ba67b0673d3e555f912b5ca3784a61b58`; 28/12, 18h22; #265 aba "Arquivados", #266 tela "Guias" e #268 conferências do carrinho e da compra na própria transação; 69 migrations). A migration nova tem `.down.sql` em `docs/rollback` (`20261228150000_cart_last_order.down.sql`).
   Antes dela, a `faf59139` (`faf59139ea5742f2a7bb11a7687c5daef6b4f58f`; 27/12, 07h41; #261 guias, #262 Projetos, #263 importar vendas do ML e
   #264 Manutenção no celular; **2 migrations**). **Rollback para `603da42a` (com banco):** cópia do banco → exportar os guias e anotar as
   importações com custo estimado → parar `app`, `worker` e `backup` → rodar os DOIS `.down.sql` de `docs/rollback`, **primeiro
