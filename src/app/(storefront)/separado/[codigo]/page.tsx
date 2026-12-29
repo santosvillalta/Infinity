@@ -6,7 +6,7 @@ import { openPublicLink } from "@/modules/shared-cart/public-access";
 import { CARD_HEIGHT, CARD_TYPE, CARD_WIDTH } from "@/modules/shared-cart/share-card";
 import { storedCardVersion } from "@/modules/shared-cart/card-store";
 import { AddSharedCartButton } from "@/components/store/shared-cart/add-button";
-import { quantityText, physicalText } from "@/components/store/cart/cart-model";
+import { offerText } from "@/components/store/cart/cart-model";
 import { storeContact } from "@/modules/settings/store-contact";
 import { absoluteUrl } from "@/modules/seo/seo.service";
 import { trustedRequestIp } from "@/lib/request-ip";
@@ -57,15 +57,15 @@ export default async function SharedCartPage({ params }: { params: Promise<{ cod
       <p className="mt-2 text-st-muted">Confira os itens e coloque no carrinho.</p>
       <ul className="mt-6 grid gap-3">
         {items.map((i) => (
-          <li key={i.offerId} className={`flex gap-4 rounded-2xl border border-st-line bg-st-surface p-4 ${i.unavailable ? "opacity-60" : ""}`}>
-            <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-st-soft">
+          <li key={i.offerId} className="flex gap-4 rounded-2xl border border-st-line bg-st-surface p-4">
+            <div className={`flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-st-soft ${i.unavailable ? "opacity-50" : ""}`}>
               {i.imageUrl ? <img src={i.imageUrl} alt="" className="h-full w-full object-contain" /> : <ImageOff className="h-6 w-6 text-st-muted" aria-hidden />}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="font-medium">{i.productName}</p>
-              <p className="text-sm text-st-muted">{quantityText(i)}{i.packQty > 1 ? ` de ${i.offerLabel} · ${physicalText(i)}` : ""}</p>
+              <p className={`font-medium ${i.unavailable ? "text-st-muted" : ""}`}>{i.productName}</p>
+              <p className="text-sm text-st-muted">{offerText(i)}</p>
               {i.unavailable
-                ? <p className="mt-1 text-sm text-amber-700 dark:text-amber-300">{i.unavailable}</p>
+                ? <p className="mt-1 text-sm font-semibold text-amber-800 dark:text-amber-300">{i.unavailable}</p>
                 : <p className="mt-1 font-semibold tabular-nums">{formatBRL(i.lineTotalCents)}</p>}
             </div>
           </li>

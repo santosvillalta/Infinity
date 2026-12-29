@@ -17,3 +17,8 @@
 ## "Comprar agora" com contador próprio (ajuste do R-236)
 
 - Antes: `before-comprar-agora.log` (os quatro testes novos falham). Depois: `after-comprar-agora.log`.
+
+## Acertos na página do cliente (pedido da coordenação)
+
+- Com 1 pacote, o total de unidades não é mais repetido (`before-linha-pacote.log` / `after-linha-pacote.log`).
+- Item indisponível: só a foto e o nome ficam apagados; o aviso tem cor cheia.
