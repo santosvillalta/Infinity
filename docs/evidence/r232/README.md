@@ -1,0 +1,15 @@
+# R-232 — provas
+
+- Recurso novo: antes deste PR não havia tela, rota nem tabela, então não há "antes" para os testes dele.
+- `before-excluido.log`: o caso em que o teste falhou de verdade (criar o link enquanto o produto era excluído), antes da trava.
+- `after.log`: os testes depois.
+- Sabotagens feitas uma a uma no código, todas pegas pelos testes: sem permissão ao criar; vencido ou desligado continuando a valer;
+  quantidade somando em vez de ficar a maior; sem o limite de código errado; remontando a imagem a cada visita; sem apagar a imagem ao
+  desligar; duas visitas montando duas vezes; guardando a imagem usada por demora; teto de links sem a trava.
+
+## Achados ao fotografar as telas (corrigidos antes do envio)
+
+- A lista do painel falhava assim que existia um link valendo: a tela do servidor chamava uma função de um arquivo do navegador.
+  Teste novo (`src/modules/shared-cart/__tests__/server-client.test.ts`), que falhou antes (`before-lista-quebrada.log`) e passa depois.
+- Na imagem com fotos, o quadro dos produtos passava por cima do título: medidas ajustadas e conferidas com 1, 2 e 5 produtos.
+- Na montagem, o total aparecia como zero enquanto carregava: agora aparece um traço.

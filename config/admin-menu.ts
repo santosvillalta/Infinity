@@ -22,6 +22,8 @@ export const adminNav: AdminMenuGroup[] = [
   ] },
   { group: "Orçamentos", items: [
     { label: "Orçamentos", href: "/admin/orcamentos", permission: "quotes.write", description: "Pedidos de orçamento e conversão em venda", keywords: "orcamento proposta", stage: 16 },
+    // R-232 (docs/03-funcionalidades/R-232_CARRINHO_POR_LINK.md): a loja monta o carrinho e manda por link — só o Administrador
+    { label: "Carrinho para cliente", href: "/admin/carrinhos", permission: "shared_carts.write", description: "Montar um carrinho e enviar por link no WhatsApp", keywords: "carrinho link whatsapp zap montar pedido separado", stage: 31 },
   ] },
   { group: "Mensagens", items: [
     { label: "Conversas", href: "/admin/atendimento", permission: "support.read", description: "Conversas com clientes: fila, respostas e notas internas", keywords: "atendimento suporte chat", stage: 26 },
@@ -122,6 +124,7 @@ export const routePermissions: { href: string; permission: Permission }[] = [
   { href: "/admin/atencao", permission: "finance.read" },
   { href: "/admin/canais", permission: "finance.read" },
   { href: "/admin/orcamentos", permission: "quotes.write" },
+  { href: "/admin/carrinhos", permission: "shared_carts.write" },
   { href: "/admin/financeiro", permission: "finance.read" },
   { href: "/admin/frete", permission: "settings.write" },
   { href: "/admin/status", permission: "settings.write" },

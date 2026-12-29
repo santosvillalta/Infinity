@@ -11,7 +11,7 @@
  */
 import { z } from "zod";
 import { db, Prisma, type Db } from "@/lib/db";
-import { NotFoundError, ValidationError } from "@/lib/errors";
+import { DomainError, NotFoundError, ValidationError } from "@/lib/errors";
 import { createRateLimiter } from "@/lib/rate-limit";
 import { checkoutConfig } from "@config/checkout";
 import { resolveUnitPrice, PriceUnavailableError } from "@/modules/pricing/pricing.service";
@@ -181,7 +181,7 @@ export async function getCart(token: string, customerId: string | null = null, p
  * Valida a intenção antes de gravar. Não reserva estoque — só confere o que é possível hoje.
  * R-230: quem está numa transação passa a dela em `client`; TODA leitura daqui usa esse cliente (uma conexão por pedido).
  */
-async function assertAddable(offerId: string, quantity: number, client: Tx | Db = db) {
+export async function assertAddable(offerId: string, quantity: number, client: Tx | Db = db) {
   const offer = await client.productOffer.findUnique({ where: { id: offerId }, include: { product: { select: { status: true, deletedAt: true, saleMode: true, id: true } } } });
   if (!offer) throw new NotFoundError("Opção de compra");
   if (offer.product.deletedAt || offer.product.status !== "active") throw new ValidationError("Este produto não está disponível na loja.", "product");
@@ -215,19 +215,43 @@ async function writeLine(token: string, customerId: string | null, rawOfferId: u
     // serializa gravações concorrentes no MESMO carrinho: a segunda lê a quantidade já gravada pela primeira
     await tx.$queryRaw`SELECT id FROM carts WHERE id = ${cart.id}::uuid FOR UPDATE`;
     const existing = await tx.cartItem.findUnique({ where: { cartId_offerId: { cartId: cart.id, offerId } } });
-    const previousQuantity = existing?.quantity ?? 0;
-    const target = combine(previousQuantity, quantity);
-    const offer = await assertAddable(offerId, target, tx);
-    if (await tx.cartItem.count({ where: { cartId: cart.id } }) >= checkoutConfig.maxItemsPerCart && !existing) throw new ValidationError("Carrinho cheio. Finalize ou remova itens antes de adicionar outros.");
-    // R-227: a linha do produto NÃO fica presa durante a conferência (a compra esperaria). Item que já está: a condição vai na própria gravação,
-    // sem trava. Item novo: trava só no instante de gravar (a mesma que o banco já toma ao inserir a linha filha) e recusa o excluído.
-    const atualizada = existing && (await tx.cartItem.updateMany({ where: { cartId: cart.id, offerId, product: { deletedAt: null } }, data: { quantity: target } })).count;
-    if (!atualizada) {
-      if ((await deletedProductIds(tx, [offer.productId])).size) throw new ValidationError("Este produto não está disponível na loja.", "product");
-      await tx.cartItem.upsert({ where: { cartId_offerId: { cartId: cart.id, offerId } }, update: { quantity: target }, create: { cartId: cart.id, offerId, productId: offer.productId, quantity: target } });
-    }
-    return { previousQuantity, quantity: target };
+    return writeLocked(tx, cart.id, offerId, existing?.quantity ?? null, combine(existing?.quantity ?? 0, quantity));
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+}
+
+/** Com o carrinho JÁ travado: confere e grava `target` na linha da oferta (`atual` = quantidade que já está, ou null). Recusa sem gravar nada. */
+async function writeLocked(tx: Tx, cartId: string, offerId: string, atual: number | null, target: number) {
+  const offer = await assertAddable(offerId, target, tx);
+  if (atual === null && await tx.cartItem.count({ where: { cartId } }) >= checkoutConfig.maxItemsPerCart) throw new ValidationError("Carrinho cheio. Finalize ou remova itens antes de adicionar outros.");
+  // R-227: a linha do produto NÃO fica presa durante a conferência (a compra esperaria). Item que já está: a condição vai na própria gravação,
+  // sem trava. Item novo: trava só no instante de gravar (a mesma que o banco já toma ao inserir a linha filha) e recusa o excluído.
+  const atualizada = atual !== null && (await tx.cartItem.updateMany({ where: { cartId, offerId, product: { deletedAt: null } }, data: { quantity: target } })).count;
+  if (!atualizada) {
+    if ((await deletedProductIds(tx, [offer.productId])).size) throw new ValidationError("Este produto não está disponível na loja.", "product");
+    await tx.cartItem.upsert({ where: { cartId_offerId: { cartId, offerId } }, update: { quantity: target }, create: { cartId, offerId, productId: offer.productId, quantity: target } });
+  }
+  return { previousQuantity: atual ?? 0, quantity: target };
+}
+
+/**
+ * R-232: as linhas de um carrinho enviado por link, numa transação só e com a trava do carrinho. Fica a MAIOR quantidade entre a que
+ * já está e a do link (como em `mergeGuestCart`): clicar de novo não dobra e quem já tinha mais não perde. O que a loja não vende hoje
+ * fica de fora (`skipped`); as recusas saem antes de qualquer gravação da linha.
+ */
+export async function addLinesKeepingLargest(token: string, customerId: string | null, lines: { offerId: string; quantity: number }[]) {
+  const linhas = lines.map((l) => ({ offerId: offerIdSchema.parse(l.offerId), quantity: quantitySchema.parse(l.quantity) }));
+  return db.$transaction(async (tx) => {
+    const cart = await findOrCreate(token, customerId, tx);
+    await tx.$queryRaw`SELECT id FROM carts WHERE id = ${cart.id}::uuid FOR UPDATE`;
+    let added = 0, skipped = 0;
+    for (const { offerId, quantity } of linhas) {
+      const atual = (await tx.cartItem.findUnique({ where: { cartId_offerId: { cartId: cart.id, offerId } } }))?.quantity ?? null;
+      if (atual !== null && atual >= quantity) { added++; continue; }   // já está no carrinho com isso ou mais: nada a gravar
+      try { await writeLocked(tx, cart.id, offerId, atual, quantity); added++; }
+      catch (e) { if (!(e instanceof DomainError)) throw e; skipped++; }
+    }
+    return { added, skipped };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, timeout: 20_000 });
 }
 
 /** Adiciona (ou soma, se já houver a mesma oferta — item 15). Só oferta + quantidade vêm do cliente. */

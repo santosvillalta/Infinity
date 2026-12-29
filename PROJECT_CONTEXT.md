@@ -72,6 +72,7 @@ Integrações (todas atrás de interfaces): Mercado Pago (pagamento), Melhor Env
 18. **Dentro de `$transaction`, use só o `tx`** (R-230): nada de `db` global, direto ou por função que o usa por padrão; rastro que tem de sobreviver ao rollback é gravado depois da transação. `config/__tests__/transaction-client.test.ts` confere.
 19. **A espera por conexão tem fim** (R-230b, 8 s): a gravação que guarda uma resposta externa sem outra forma de recuperar (ex.: id de estorno) repete **só a gravação**, condicional ao estado; o provedor não é chamado de novo.
 20. **Um envio do carrinho vira um pedido** (R-231): a compra trava o cadastro (leve, só com sessão) e depois o carrinho, e só então lê os itens. O envio repetido vai para o pedido já criado só quando tela, entrega, cupom e dono conferem; na dúvida, "carrinho vazio". Ver `docs/03-funcionalidades/R-231_CARRINHO_ENVIADO_DUAS_VEZES.md`.
+21. **Carrinho por link** (R-232): o link guarda só oferta e quantidade; preço, estoque e regras são os da loja na hora; abrir (pessoa, robô, prévia) não grava nada, só o botão. A imagem de prévia é a guardada: o que o painel mostra é o que o WhatsApp recebe.
 
 ## 6. Como fazer tarefas comuns
 

@@ -1,0 +1,64 @@
+# R-232 — carrinho montado pela loja e enviado por link
+
+Desenho aprovado pelo dono em 28/12; imagem de prévia, telas e regras aprovadas em 29/12. Escrito antes do código.
+
+## O que é
+1. **Painel** (aba "Carrinho para cliente", em Orçamentos; permissão `shared_carts.write`, só Administrador): montar, dar um nome interno,
+   escolher a validade (1, 3, 7, 15 ou 30 dias; padrão 7), copiar o link, abrir o WhatsApp com a mensagem pronta, duplicar e desligar.
+2. **Página** `/separado/<código>`: itens, total de hoje e o botão "Colocar no meu carrinho".
+3. **Imagem de prévia** `/separado/<código>/imagem/<versão>`: 1200×630, sem preço, sem total e sem nome.
+
+Fora desta versão: desconto, editar um link já enviado, envio automático de mensagem.
+
+## Regras
+- Abrir o link (GET, robô, prévia) **não grava nada**. Só o botão, por server action.
+- Preço, estoque e regras são sempre os da loja na hora. O link guarda só oferta e quantidade. Não reserva estoque.
+- Ao montar, valem o mínimo, o passo, o pacote, o estoque e o teto de linhas da loja.
+- "Colocar no meu carrinho": uma transação, com a trava do carrinho e todas as leituras pelo cliente da transação. Fica a **maior**
+  quantidade entre a do carrinho e a do link: clicar duas vezes ou reenviar não dobra. O que já estava no carrinho fica.
+- Item indisponível (excluído, desativado, sem preço, sem estoque para a quantidade, ou sem lugar no carrinho): fica de fora com aviso;
+  o resto entra. A quantidade nunca muda sozinha.
+- Link vencido, desligado ou inexistente: a mesma resposta.
+- O botão conta como **uma** alteração no limite de alterações seguidas do carrinho (R-236).
+
+## Dados e acesso
+- Tabelas `shared_carts`, `shared_cart_items` e `shared_cart_cards` (migration aditiva) e a permissão nova.
+- Código: 128 bits aleatórios. É guardado como está, para poder ser copiado de novo; atrás dele há só produtos e quantidades.
+- Nome interno: nunca sai do painel. A tela pede para não escrever dado pessoal.
+- Endereço com o código: a estatística da loja não guarda caminho de página; a etiqueta do Google não carrega nesta página (lista fechada);
+  a página sai com `referrer: no-referrer` e `noindex`, fora do sitemap.
+- Limite por IP folgado na página e na imagem (vários clientes e o robô do WhatsApp dividem IP); apertado no código errado e no botão.
+
+## A imagem de prévia
+Requisito do dono: **o que aparece na prévia do painel é o que o WhatsApp recebe, também depois de reiniciar a loja.**
+
+- A imagem nasce com o link e fica **guardada pronta** (`shared_cart_cards`, JPEG abaixo de 300 KB). O painel e o endereço público leem
+  o mesmo registro. O endereço leva a versão da imagem (resumo dos bytes): imagem nova, endereço novo.
+- Só na memória não garantia o requisito: depois de reiniciar, uma foto trocada ou apagada geraria outra imagem.
+- Reservas, na ordem (aprovadas pelo dono): foto tentada duas vezes e, sem ela, outro produto do link com foto boa; sem nenhuma foto,
+  cartão da marca com nomes e quantidades; por último, a imagem fixa `public/brand/separado-reserva.jpg`.
+- A imagem fixa usada por demora **não é guardada**: a montagem termina sozinha e guarda a certa. Se a montagem falhar de vez, a fixa é
+  guardada e a tela do link tenta de novo ao abrir. Há o botão "Montar imagem de novo". A tela não mostra aviso de erro.
+- Peso: uma montagem por link de cada vez, duas ao mesmo tempo no total, 8 segundos de prazo; visita comum só lê o registro.
+- Limpeza: apagada ao desligar o link; a de link vencido sai no job de hora em hora (`shared-cart-cards`), também ao criar e ao listar.
+- Tetos: 300 KB por imagem (acima disso comprime mais; ainda acima, entra a reserva seguinte; o banco recusa) e **100 links valendo ao
+  mesmo tempo**. Pior caso: 100 × 300 KB = **30 MB** no banco.
+- Backup: a tabela entra como as outras (o backup não muda). Pior caso, cada cópia guardada cresce 30 MB.
+
+## Impacto
+| Parte | Efeito |
+|---|---|
+| Carrinho e compra | nenhuma regra muda; entra uma função a mais de gravação, com as mesmas conferências |
+| Banco | três tabelas novas e uma permissão; nada muda nas existentes além das relações |
+| Backup | nada muda no processo; as cópias crescem no máximo 30 MB cada |
+| Jobs | um job novo, só apaga imagens de links vencidos ou desligados |
+| Painel | uma aba nova, visível só ao Administrador |
+| Loja pública | rota nova; nenhuma página existente muda |
+
+## Volta
+Reverter o PR. `docs/rollback/` tem o SQL que apaga as três tabelas e a permissão (perdem-se só os links). Com as tabelas paradas, o código
+antigo as ignora.
+
+## Não coberto por teste local
+A prévia no WhatsApp de verdade (só depois de instalar). Com a indexação fechada o `robots.txt` bloqueia tudo: conferir na instalação se o
+WhatsApp busca a imagem mesmo assim.

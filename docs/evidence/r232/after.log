@@ -1,0 +1,8 @@
+R-232 — depois (arquivos do recurso e os de estrutura que ele toca)
+ ✓ tests/db/r227-trava-excluido.test.ts (48 tests) 42821ms
+ ✓ tests/db/r232-imagem-e-rotas.test.ts (18 tests) 32185ms
+ ✓ tests/db/r232-carrinho-por-link.test.ts (13 tests) 17444ms
+ ✓ config/__tests__/admin-menu.test.ts (18 tests) 20ms
+ ✓ config/__tests__/product-references.test.ts (2 tests) 4ms
+ Test Files  5 passed (5)
+      Tests  99 passed (99)

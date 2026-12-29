@@ -112,6 +112,7 @@ Ligação nova com produto no schema sem decisão falha em `config/__tests__/pro
 | 35 | Planilha de produtos: desfazer | mexia no excluído | pula o item, com aviso, e desfaz o resto |
 | 35b | Planilha de produtos: aplicar prévia feita antes da exclusão (e prévia nova com o código) | já recusava | igual |
 | 36 | Anúncios do ML: ligar anúncio novo por código, simples ou com variações (36b: a leitura antiga) | ligava | não liga |
+| 39 | Carrinho enviado por link (R-232): criar o link | não existia | recusa; o link já criado mostra o item como indisponível |
 
 **Venda do ML de produto excluído.** O arquivo não é recusado: a venda com esse código aparece como "falta ligar", com o aviso de que o código era
 de um produto excluído, e pode ser ligada a outro produto. As demais vendas entram.

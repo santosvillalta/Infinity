@@ -24,6 +24,8 @@ export const permissions = [
   // Painel › Clientes (docs/05-seguranca/R-223_TELA_CLIENTES.md): visão geral e lista com dados pessoais e dinheiro de TODOS os clientes —
   // só o Administrador (dono, 21/12). `customers.read` (Atendimento) não abre esta tela. Migration 20261222130000_customers_overview_permission.
   "customers.overview",
+  // R-232: carrinho montado e enviado por link (aba "Carrinho para cliente") — só o Administrador (dono, 29/12).
+  "shared_carts.write",
 ] as const;
 export type Permission = (typeof permissions)[number];
 

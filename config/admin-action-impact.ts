@@ -36,6 +36,11 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   "cupons/updateCouponAction": ["coupon.save"],
   "cupons/pauseCouponAction": ["coupon.pause"],
   "cupons/resumeCouponAction": ["coupon.resume"],
+  // ---------------------------------------------------------------- carrinho para cliente (docs/03-funcionalidades/R-232_CARRINHO_POR_LINK.md)
+  "carrinhos/createSharedCartAction": { fora: "Cria um link com produtos e quantidades: não muda dinheiro, pedido, estoque nem acesso." },
+  "carrinhos/disableSharedCartAction": { fora: "Desliga um link enviado: não muda carrinho, dinheiro, pedido, estoque nem acesso." },
+  "carrinhos/previewSharedCartAction": CONSULTA,
+  "carrinhos/rebuildSharedCardAction": { fora: "Refaz a imagem de prévia do link: nada de dinheiro, pedido, estoque ou acesso." },
   // ---------------------------------------------------------------- parceiros (docs/03-funcionalidades/LINK_PARCEIRO.md)
   "parceiros/createPartnerAction": ["partner.save"],
   "parceiros/updatePartnerAction": ["partner.save"],
