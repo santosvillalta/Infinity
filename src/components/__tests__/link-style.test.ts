@@ -163,7 +163,7 @@ describe("estilo único de link — className por constante (a varredura enxerga
     const acoes = readFileSync("src/components/admin/account-actions.tsx", "utf8").replace(/\r\n/g, "\n");   // o markup mora aqui desde o menu recolhido (UIUX_MENU_E_LINKS.md §9)
     expect(layout).toMatch(/<AccountActions\b/);
     expect(acoes).toMatch(/<Link href="\/admin\/seguranca" className="ui-link">Segurança<\/Link>/);
-    expect(acoes).toMatch(/<form action=\{signOutAction\}><button type="submit" className="ui-link">Sair<\/button><\/form>/);
+    expect(acoes).toMatch(/<form action=\{signOutAction\}( data-sign-out)?><button type="submit" className="ui-link">Sair<\/button><\/form>/);
     expect(layout).not.toMatch(/const link = /);
   });
 });
