@@ -1,4 +1,5 @@
 import { ImpactPanel } from "@/components/admin/impact-panel";
+import { FormDraftGuard } from "@/components/admin/draft-guard";
 import { plural } from "@/lib/pt-format";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -112,7 +113,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
     {tab === "desempenho" && <DesempenhoTab productId={p.id} user={user} sp={sp} />}
 
     {tab === "informacoes" && <Section title="Informações do produto">
-      <form action={A.updateProductAction} className="grid gap-4 md:grid-cols-2"><H /><input type="hidden" name="$checks" value="isFeatured,needsReview" />
+      <form action={A.updateProductAction} className="grid gap-4 md:grid-cols-2"><H /><FormDraftGuard name="produto-editar" /><input type="hidden" name="$checks" value="isFeatured,needsReview" />
         {canWrite && p.status === "active" && <div className="md:col-span-2"><ImpactPanel action="product.edit_live" compact /></div>}
         <FieldLabel label="Nome"><Input name="name" required defaultValue={p.name} disabled={!canWrite} /></FieldLabel>
         <FieldLabel label="Código (SKU)" hint="Não muda depois de criado: é a referência do histórico."><Input value={p.sku} disabled readOnly /></FieldLabel>

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { E2E_STAFF } from "../../scripts/e2e/accounts";
 import { staffLogin } from "./helpers/staff-login";
 
@@ -15,9 +15,19 @@ async function abrirProduto(page: Page) {
   await page.goto("/admin/produtos?q=PIX-P39-OUT");
   await page.getByRole("link", { name: /Pixel\/lâmpada LED P3.9 outdoor/ }).first().click();
   await expect(page.locator('textarea[name="descriptionHtml"]')).toBeAttached({ timeout: 90_000 });
-  await page.locator("details", { has: page.locator('textarea[name="descriptionHtml"]') }).evaluate((d) => d.setAttribute("open", ""));
+  await descricaoLoc(page).evaluate((t) => { for (let d = t.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.setAttribute("open", ""); });
 }
-const descricao = (page: Page) => page.locator('textarea[name="descriptionHtml"]');
+/** Digita e espera o guardar (pausa de 1 s). Se a página ainda não "acordou" (hidratou) o texto não é guardado: limpa e digita de novo até guardar. */
+async function digitar(page: Page, campo: Locator, texto: string) {
+  await expect(async () => {
+    await campo.fill("");
+    await campo.fill(texto);
+    await page.waitForTimeout(1500);
+    expect((await guardados(page)).length).toBeGreaterThan(0);
+  }).toPass({ timeout: 90_000 });
+}
+const descricaoLoc = (page: Page) => page.locator('textarea[name="descriptionHtml"]');
+const descricao = descricaoLoc;
 
 for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["celular", { width: 390, height: 844 }]] as const) {
   test.describe(nome, () => {
@@ -27,7 +37,7 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
       await staffLogin(page, E2E_STAFF.admin);
       await abrirProduto(page);
       const antigo = await descricao(page).inputValue();
-      await descricao(page).fill(LONGO);
+      await digitar(page, descricao(page), LONGO);
       await expect.poll(async () => (await guardados(page)).length, { timeout: 10_000 }).toBe(1);   // grava depois de ~1 s parado
       const [, bruto] = (await guardados(page))[0];
       expect(JSON.parse(bruto).fields.descriptionHtml).toBe(LONGO);
@@ -38,7 +48,7 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
       await expect(faixa).toBeVisible({ timeout: 30_000 });
       await expect(descricao(page)).toHaveValue(antigo);                                             // NÃO restaurou sozinho
       await page.getByRole("button", { name: "Restaurar meu texto" }).click();
-      await page.locator("details", { has: descricao(page) }).evaluate((d) => d.setAttribute("open", ""));
+      await descricaoLoc(page).evaluate((t) => { for (let d = t.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.setAttribute("open", ""); });
       await expect(descricao(page)).toHaveValue(LONGO);
       await expect(faixa).toHaveCount(0);
       expect((await guardados(page)).length).toBe(1);                                                // continua guardado até salvar
@@ -56,7 +66,7 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
     test("vence em 12 horas: depois disso não é oferecido e é apagado", async ({ page }) => {
       await staffLogin(page, E2E_STAFF.admin);
       await abrirProduto(page);
-      await descricao(page).fill(LONGO);
+      await digitar(page, descricao(page), LONGO);
       await expect.poll(async () => (await guardados(page)).length, { timeout: 10_000 }).toBe(1);
       await page.evaluate((p) => { for (const [k, v] of Object.entries(localStorage)) if (k.startsWith(p)) { const e = JSON.parse(v); e.savedAt -= 13 * 3600_000; localStorage.setItem(k, JSON.stringify(e)); } }, CHAVE);
       await page.reload();
@@ -81,7 +91,7 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
       await page.goto("/admin/politicas");
       const texto = page.locator("#texto-politica");
       await expect(texto).toBeVisible({ timeout: 90_000 });
-      await texto.fill(LONGO);
+      await digitar(page, texto, LONGO);
       const codigo = page.locator('input[name="stepUpCode"]');
       if (await codigo.count()) await codigo.first().fill("654321");
       await expect.poll(async () => (await guardados(page)).length, { timeout: 10_000 }).toBe(1);
@@ -94,7 +104,7 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
     test("sem internet: aviso, Salvar desligado e o texto guardado; volta a internet e o aviso some", async ({ page, context }) => {
       await staffLogin(page, E2E_STAFF.admin);
       await abrirProduto(page);
-      await descricao(page).fill(LONGO);
+      await digitar(page, descricao(page), LONGO);
       await expect.poll(async () => (await guardados(page)).length, { timeout: 10_000 }).toBe(1);
       const salvar = page.getByRole("button", { name: /^Salvar/ }).first();
       await expect(salvar).toBeEnabled();
@@ -109,15 +119,19 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
 
     test("envio que não chega ao servidor não vira tela de erro: a mensagem fica na tela, o texto fica e a volta oferece o rascunho com \"não deu certo\"", async ({ page }) => {
       await staffLogin(page, E2E_STAFF.admin);
-      await abrirProduto(page);
-      await descricao(page).fill(LONGO);
+      await page.goto("/admin/produtos/novo");                              // formulário de cadastro: usa o envio protegido (offlineAction)
+      await expect(descricao(page)).toBeAttached({ timeout: 90_000 });
+      await descricaoLoc(page).evaluate((t) => { for (let d = t.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.setAttribute("open", ""); });
+      await page.locator('input[name="name"]').fill("Produto de teste do rascunho");
+      await page.locator('input[name="sku"]').fill("TESTE-RASC-1");
+      await digitar(page, descricao(page), LONGO);
       await expect.poll(async () => (await guardados(page)).length, { timeout: 10_000 }).toBe(1);
-      await page.route("**/admin/produtos/**", (r) => (r.request().method() === "POST" ? r.abort("connectionreset") : r.continue()));
-      await page.getByRole("button", { name: /^Salvar/ }).first().click();
+      await page.route("**/admin/produtos/novo**", (r) => (r.request().method() === "POST" ? r.abort("connectionreset") : r.continue()));
+      await page.getByRole("button", { name: /^Criar produto/ }).click();
       await expect(page.getByText(/Não deu para enviar\. O que você digitou continua aqui/)).toBeVisible({ timeout: 60_000 });
       await expect(page.getByTestId("erro-painel")).toHaveCount(0);                                  // não caiu na página de erro
       await expect(descricao(page)).toHaveValue(LONGO);
-      await page.unroute("**/admin/produtos/**");
+      await page.unroute("**/admin/produtos/novo**");
       await page.reload();
       await expect(page.getByText(/A última vez que você tentou salvar foi às \d{2}:\d{2} e não deu certo\./)).toBeVisible({ timeout: 90_000 });
     });
@@ -125,7 +139,7 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
     test("sair apaga todos os rascunhos do navegador", async ({ page }) => {
       await staffLogin(page, E2E_STAFF.admin);
       await abrirProduto(page);
-      await descricao(page).fill(LONGO);
+      await digitar(page, descricao(page), LONGO);
       await expect.poll(async () => (await guardados(page)).length, { timeout: 10_000 }).toBe(1);
       await page.evaluate((p) => localStorage.setItem(`${p}outra-pessoa-0000:/admin/x#y`, JSON.stringify({ v: 1, savedAt: Date.now(), fields: { a: "x" } })), CHAVE);
       await page.evaluate(() => localStorage.setItem("outra-coisa", "fica"));

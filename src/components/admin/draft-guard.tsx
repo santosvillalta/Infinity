@@ -70,10 +70,12 @@ export function useDraftGuard({ name, read, apply, result }: Options) {
     const c = createDraftController({ storage: storage(), userId, scope: `${pathname}#${name}`, now: Date.now });
     ctrl.current = c; setEnabled(c.enabled);
     setRecover(c.start(latest.current.read(), window.location.search).recover);
+    // sair da página só grava se há digitação pendente: o navegador pode devolver o texto de antes ao recarregar, e isso não pode renovar as 12 horas
+    const onLeave = () => { if (timer.current) flush(); };
     const onHide = () => { if (document.visibilityState === "hidden" && timer.current) flush(); };
-    document.addEventListener("visibilitychange", onHide); window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onHide); window.addEventListener("pagehide", onLeave);
     return () => {
-      document.removeEventListener("visibilitychange", onHide); window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onHide); window.removeEventListener("pagehide", onLeave);
       if (timer.current) flush();
       ctrl.current = null;
     };

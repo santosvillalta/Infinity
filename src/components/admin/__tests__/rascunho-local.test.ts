@@ -54,6 +54,8 @@ describe("o painel dá a pessoa certa e limpa ao sair", () => {
 
 describe("ligado só onde combinado: produto, políticas, parceiros e guias", () => {
   it("produto", () => { expect(read("src/components/admin/product-form.tsx")).toMatch(/<FormDraftGuard name="produto" result=\{state\} \/>/); });
+  it("sair da página (pagehide) só grava se há digitação pendente: recarregar não renova as 12 horas", () => { const g = read("src/components/admin/draft-guard.tsx"); expect(g).toMatch(/const onLeave = \(\) => \{ if \(timer\.current\) flush\(\); \};/); expect(g).toMatch(/addEventListener\("pagehide", onLeave\)/); expect(g).not.toMatch(/addEventListener\("pagehide", flush\)/); });
+  it("produto — tela de EDITAR (formulário próprio, fora do product-form)", () => { expect(read("src/app/(admin)/admin/produtos/[id]/page.tsx")).toMatch(/<form action=\{A\.updateProductAction\}[^>]*><H \/><FormDraftGuard name="produto-editar" \/>/); });
   it("políticas (um rascunho por política)", () => { expect(read("src/app/(admin)/admin/politicas/page.tsx")).toMatch(/<FormDraftGuard name=\{`politica-\$\{atual\.key\}`\} \/>/); });
   it("parceiros", () => { expect(read("src/components/admin/partner-form.tsx")).toMatch(/<FormDraftGuard name=\{editing \? `parceiro-editar-\$\{id\}` : "parceiro-novo"\} result=\{state\} \/>/); });
   it("guias (o conteúdo inteiro, em modo controlado)", () => {
