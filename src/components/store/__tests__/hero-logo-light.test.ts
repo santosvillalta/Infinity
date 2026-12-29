@@ -74,16 +74,17 @@ describe("arte do topo da home — três cores se encaixam (R-239)", () => {
     }
   });
 
-  it("o ∞ está sempre inteiro na tela e nada sai do quadro, em qualquer instante", () => {
+  it("o ∞ está sempre inteiro na tela, com folga para o brilho, em qualquer instante", () => {
     const tilts = [{ yaw: 0, pitch: 0 }, { yaw: 0.28, pitch: 0.2 }, { yaw: -0.28, pitch: -0.2 }, { yaw: 0.28, pitch: -0.2 }, { yaw: -0.28, pitch: 0.2 }];
-    // o mouse só inclina depois que a logo já está na tela há um tempo (abertura no máximo 0,5)
-    for (const h of [300, 100]) for (const tilt of tilts) for (let t = tilt.yaw ? 3 : 0; t < 14; t += 0.1) {
+    // o mouse pode já estar em cima enquanto as cores chegam. A folga no quadro grande é o alcance do brilho (senão ele acaba em linha reta)
+    for (const h of [300, 100]) for (const tilt of tilts) for (let t = 0; t < 14; t += 0.1) {
       const lay = layoutFor(h), pose = logoPose(t);
       for (let i = 0; i < 4; i++) {
         const { points, depth } = projectLayer(i, pose.open, tilt, lay), half = ((BRAND_PARTS.symbol[i].w ?? 12) * lay.scale * depth) / 2;
         expect(points).toHaveLength(PTS.length);
         const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]);
-        expect(Math.min(...xs) - half >= 0 && Math.max(...xs) + half <= lay.w && Math.min(...ys) - half >= 0 && Math.max(...ys) + half <= lay.h).toBe(true);
+        const gap = h === 300 ? 14 : 0;
+        expect(Math.min(Math.min(...xs) - half, lay.w - Math.max(...xs) - half, Math.min(...ys) - half, lay.h - Math.max(...ys) - half)).toBeGreaterThanOrEqual(gap);
       }
     }
     expect(draw(logoPose(0))).toHaveLength(4);

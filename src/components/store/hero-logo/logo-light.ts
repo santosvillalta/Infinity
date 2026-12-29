@@ -68,10 +68,11 @@ export type LogoTilt = { yaw: number; pitch: number };
  *  ampliado por `lay.scale`: mesmo desenho. */
 export function projectLayer(i: number, open: number, tilt: LogoTilt, lay: LogoLayout): { points: [number, number][]; depth: number } {
   const l = LAYERS[i], k = lay.h >= 200 ? 1 : 0.35;                 // faixa baixa: abre bem menos, para caber
-  const o = open * k, yaw = o * 1.05 + tilt.yaw, pitch = o * 0.42 - tilt.pitch, z = DEPTH[i] * (o + Math.abs(tilt.yaw) * 0.35);
+  const o = open * k, lean = tilt.yaw * (1 - o);                 // o mouse só inclina o tanto que a logo já estiver montada
+  const yaw = o * 1.05 + lean, pitch = o * 0.42 - tilt.pitch * (1 - o), z = DEPTH[i] * (o + Math.abs(lean) * 0.35);
   const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
-  // aberta, a figura cresce para os lados e para baixo: a "câmera" recua e sobe o bastante para caber no quadro. Montada (o = 0), nada muda
-  const fit = 1 - 0.14 * o, up = 18.5 * lay.scale * o;
+  // aberta ou inclinada, a figura cresce: a "câmera" recua e sobe o bastante para sobrar folga para o brilho. Montada e de frente, nada muda
+  const fit = (1 - 0.22 * o) * (1 - 0.18 * Math.abs(lean)), up = 18 * lay.scale * o;
   const points = PTS.map(([px, py]): [number, number] => {
     const X = (px + l.dx) * lay.scale, Y = (py + l.dy + LIFT[i] * o) * lay.scale;
     const x1 = X * cy + z * sy, z1 = -X * sy + z * cy, y1 = Y * cp - z1 * sp, z2 = Y * sp + z1 * cp;
