@@ -726,3 +726,8 @@ PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 
 - A compra passa a travar o carrinho antes de ler os itens (com sessão, o cadastro antes). `carts.last_order_id` (migration `20261228150000_cart_last_order`, coluna nula) deixa o envio repetido ir para o pedido criado, só quando tela, entrega, cupom e dono conferem, o pedido não foi cancelado nem venceu e tem menos de 30 minutos.
 - No mesmo PR: kit com peça excluída recusado na compra e na conversão de orçamento; três testes da quantidade de produto excluído (R-227).
 - Sem tela nem texto novo. Volta da migration ensaiada em banco de teste.
+
+## R-236 e R-238 parte 1 — carrinho (Arq 56, 29/12)
+
+- Adicionar, comprar agora e mudar a quantidade ganham um limite de alterações seguidas (por carrinho e por IP confiável), conferido na server action antes de qualquer transação. Valores em `config/checkout.ts`.
+- Mudar a quantidade de um item que já saiu do carrinho passa a explicar o que fazer. Sem migration.
