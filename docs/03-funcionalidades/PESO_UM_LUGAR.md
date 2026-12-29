@@ -22,6 +22,10 @@ não mudava o frete da opção que tem pacote. Quem digitava "2" achando que era
 4. **Entrada do peso da peça em gramas:** o campo passa de `weightKg` a `weightG`. Decimal ("0,250", "1.200") é recusado com texto claro. O valor gravado continua
    em gramas inteiras (`products.weight_grams`).
 5. O envio do pacote (`setOfferPackageAction`) volta para a aba Frete e medidas.
+6. **"Testar frete" (/admin/frete) também em gramas** (aprovado pelo dono em 29/12): o campo "Peso (g)" usa a MESMA leitura e o mesmo texto de ajuda (`weight-input.ts`); o serviço de cotação não muda (recebe gramas ÷ 1000, o mesmo número de antes). 250 g dá o mesmo resultado que 0,25 kg dava (teste). Página aberta antes da instalação (ainda em kg) é recusada, nunca lida como gramas.
+7. Bloco B: os quatro campos ficam alinhados pelo topo, com ou sem a ajuda embaixo do peso. Com o aviso "Confira o peso" aberto, "Salvar peça" (ou Enter) de novo NÃO grava sem a confirmação (teste E2E).
+
+**Outro campo em kg que ficou como está:** "Peso até (kg)" nas faixas da tabela de frete (/admin/frete) — é a regra da tabela, não o peso de um produto; fora deste PR.
 
 ## 3. O que NÃO muda (provado nos testes)
 `offerPackage`, `packagesForCart`, `quoteOfferShipping`, "Testar frete", retirada expressa, feed do Google, prontidão e checklist (nenhum desses arquivos é editado; `git diff`
@@ -41,6 +45,7 @@ histórico (`product.updated`, `product.offer.package`); limites do pacote (1 g 
 | "0,250" ou "1.200" no campo em gramas | recusa ("só números inteiros, em gramas"); nada grava |
 | "2" no lugar de "2000" (ou o contrário) | aviso "de X para Y" antes de enviar; sem confirmar, nada vai ao servidor |
 | Clique duplo em "Sim, salvar" | um envio só (o botão desliga ao confirmar); reenvio grava o mesmo valor |
+| Teste de frete aberto antes da instalação (campo em kg) | recusa com texto claro; nada é cotado |
 | Sem JavaScript | salva como sempre, sem o aviso (a recusa de decimal e de "0" continua no servidor) |
 | Duas abas com valores diferentes | vale a última gravação; as duas ficam no histórico (igual a hoje) |
 | Opção sem pacote e produto sem peso | linha "sem peso e medidas: o frete desta opção não é calculado" no resumo (R-209 igual) |

@@ -44,6 +44,12 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
         await expect(aviso).toContainText("de 2 g para 2 kg");
         await expect(aviso).toContainText("1.000 vezes maior");
         await expect(page.getByText("Alterações salvas.")).toHaveCount(0);           // nada foi ao servidor
+        // com o aviso aberto, "Salvar peça" de novo (clique ou Enter no campo) NÃO salva sem a confirmação
+        await page.getByRole("button", { name: "Salvar peça" }).click();
+        await campo.press("Enter");
+        await page.waitForTimeout(1500);
+        await expect(page).not.toHaveURL(/msg=/);
+        await expect(aviso).toBeVisible();
         await aviso.getByRole("button", { name: "Voltar e corrigir" }).click();
         await expect(aviso).toHaveCount(0);
         await expect(campo).toHaveValue("2000");
@@ -72,6 +78,19 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
           await page.waitForURL(/msg=/).catch(() => undefined);
         }
       }
+    });
+
+    test("Testar frete pede gramas e cota; decimal é recusado", async ({ page }) => {
+      await staffLogin(page, E2E_STAFF.admin);
+      await page.goto("/admin/frete");
+      await page.getByText("Ou informe o pacote manualmente").click();
+      await expect(page.getByLabel("Peso (kg)")).toHaveCount(0);
+      for (const [campo, v] of [["Peso (g)", "500"], ["Altura (cm)", "10"], ["Largura (cm)", "10"], ["Comprimento (cm)", "10"], ["CEP de destino", "04567-000"]] as const) await page.getByLabel(campo).fill(v);
+      await page.getByRole("button", { name: "Testar frete" }).click();
+      await expect(page.getByText("Envio padrão (teste)")).toBeVisible({ timeout: 90_000 });
+      await page.getByLabel("Peso (g)").fill("0,5");
+      await page.getByRole("button", { name: "Testar frete" }).click();
+      await expect(page.getByText(/só números inteiros, em gramas/)).toBeVisible({ timeout: 60_000 });
     });
 
     test("decimal em gramas é recusado com texto claro", async ({ page }) => {

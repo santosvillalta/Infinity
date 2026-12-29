@@ -424,13 +424,13 @@ test.describe.serial("23B — autonomia do administrador", () => {
     await expect(resultado).toHaveAttribute("aria-busy", "false");
     // pacote manual: peso e medidas também sobrevivem a um novo teste só trocando o CEP
     await page.getByText("Ou informe o pacote manualmente").click();
-    for (const [campo, v] of [["Peso (kg)", "0,5"], ["Altura (cm)", "10"], ["Largura (cm)", "10"], ["Comprimento (cm)", "10"]] as const) await page.getByLabel(campo).fill(v);
+    for (const [campo, v] of [["Peso (g)", "500"], ["Altura (cm)", "10"], ["Largura (cm)", "10"], ["Comprimento (cm)", "10"]] as const) await page.getByLabel(campo).fill(v);
     await page.getByLabel("CEP de destino").fill("04567-000");
     await testar("04567-000");
     await expect(resultado.getByText("Envio padrão (teste)")).toBeVisible();
     await page.getByLabel("CEP de destino").fill("69900-000");
     await testar("69900-000");
-    for (const [campo, v] of [["Peso (kg)", "0,5"], ["Altura (cm)", "10"], ["Largura (cm)", "10"], ["Comprimento (cm)", "10"]] as const) await expect(page.getByLabel(campo)).toHaveValue(v);
+    for (const [campo, v] of [["Peso (g)", "500"], ["Altura (cm)", "10"], ["Largura (cm)", "10"], ["Comprimento (cm)", "10"]] as const) await expect(page.getByLabel(campo)).toHaveValue(v);
     await expect(resultado.getByText("Envio padrão (teste)")).toHaveCount(0);
     await expect(resultado.getByText("Retirar na loja")).toBeVisible();
   });

@@ -54,12 +54,13 @@ export function ProductFreightSection({ p, canWrite, H, updateAction, packageAct
         <li key={o.id} id={`opcao-${o.id}`} className="scroll-mt-20 rounded-lg border border-slate-200 p-3 dark:border-slate-800">
           <p className="text-sm font-medium">{o.label}{!o.isActive && <span className="ml-1.5 text-xs font-normal text-slate-500">(desativada)</span>}</p>
           <p className={`mt-0.5 text-xs ${t.grams !== null && !t.high ? "text-slate-600 dark:text-slate-400" : "text-amber-800 dark:text-amber-300"}`}>Frete usa: {t.weight} ({t.from}).{t.high && " Peso alto: confira o peso da peça ou preencha o pacote abaixo."}</p>
-          {canWrite ? <form action={packageAction} className="mt-2 grid grid-cols-2 items-end gap-2 sm:grid-cols-5"><H /><input type="hidden" name="offerId" value={o.id} />
+          {canWrite ? <form action={packageAction} className="mt-2 grid grid-cols-2 items-start gap-2 sm:grid-cols-5"><H /><input type="hidden" name="offerId" value={o.id} />
             <FieldLabel label="Peso da caixa (g)" hint={o.packageWeightGrams != null ? undefined : "Em gramas, inteiro"}><Input name="packageWeightGrams" inputMode="numeric" autoComplete="off" defaultValue={o.packageWeightGrams ?? ""} /></FieldLabel>
             <FieldLabel label="Altura (cm)"><Input name="packageHeightCm" inputMode="decimal" defaultValue={num(o.packageHeightMm, 10)} /></FieldLabel>
             <FieldLabel label="Largura (cm)"><Input name="packageWidthCm" inputMode="decimal" defaultValue={num(o.packageWidthMm, 10)} /></FieldLabel>
             <FieldLabel label="Comprimento (cm)"><Input name="packageLengthCm" inputMode="decimal" defaultValue={num(o.packageLengthMm, 10)} /></FieldLabel>
-            <Button type="submit" variant="secondary" aria-label={`Salvar o pacote de “${o.label}”`}>Salvar</Button>
+            {/* alinhado pelo topo com os campos: o espaço invisível tem a altura do rótulo, com ou sem a ajuda embaixo de um deles */}
+            <div className="flex flex-col"><span aria-hidden className="invisible mb-1 select-none text-sm">.</span><Button type="submit" variant="secondary" aria-label={`Salvar o pacote de “${o.label}”`}>Salvar</Button></div>
             <WeightChangeGuard fieldName="packageWeightGrams" currentGrams={o.packageWeightGrams} subject={`Peso da caixa de “${o.label}”`} />
           </form> : o.packageWeightGrams != null && <p className="mt-1 text-xs">Pacote: {t.weight}, {num(o.packageHeightMm, 10)} × {num(o.packageWidthMm, 10)} × {num(o.packageLengthMm, 10)} cm</p>}
         </li>))}</ul>

@@ -18,6 +18,8 @@ const H = await import("./helpers/stage25");
 const S = await import("@/modules/products/products.service");
 const P = await import("@/app/(admin)/admin/produtos/actions");
 const { offerPackage } = await import("@/modules/shipping/offer-package");
+const F = await import("@/app/(admin)/admin/frete/actions");
+const Ship = await import("@/modules/shipping/shipping-admin.service");
 
 const form = (o: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.set(k, v); return f; };
 const run = async (p: Promise<unknown>) => { try { await p; } catch (e) { if (!String((e as Error).message).includes("NEXT_REDIRECT")) throw e; } return session.redirects.at(-1) ?? ""; };
@@ -87,5 +89,42 @@ describe("pacote da opção: grava igual, volta para a aba Frete e medidas, e o 
     const o = await db.productOffer.findFirstOrThrow({ where: { productId: p.id } });
     const prod = await db.product.findUniqueOrThrow({ where: { id: p.id } });
     expect(offerPackage({ ...o, product: prod })).toMatchObject({ weightGrams: 1000, source: "unit" });
+  });
+});
+
+describe("Testar frete (/admin/frete) em gramas — o resultado é o MESMO de antes para o mesmo peso", () => {
+  const pacote = { destinationZip: "04567-000", quantity: "1", subtotal: "", heightCm: "10", widthCm: "10", lengthCm: "10" };
+  const opcoes = (r: { options?: { displayName: string; priceLabel: string; priceCents: number }[] }) => (r.options ?? []).map((o) => [o.displayName, o.priceCents, o.priceLabel]);
+  it("250 g dá o mesmo que 0,25 kg dava (serviço de antes, em kg) — e cotação de verdade, não vazia", async () => {
+    const antes = await Ship.testShippingQuote(H.admin, { ...pacote, weightKg: 0.25 });
+    const agora = await F.testQuoteAction({}, form({ ...pacote, weightG: "250" }));
+    expect(agora.error).toBeUndefined();
+    expect(agora.options?.length).toBeGreaterThan(0);
+    expect(opcoes(agora)).toEqual(antes.options.map((o) => [o.displayName, o.priceCents, expect.any(String)]));
+  });
+  it("vários pesos: 1 g, 333 g, 1.500 g e 30.000 g batem com o serviço em kg", async () => {
+    for (const g of [1, 333, 1500, 30000]) {
+      const antes = await Ship.testShippingQuote(H.admin, { ...pacote, weightKg: g / 1000 }).catch((e) => ({ erro: String(e.message) }));
+      const agora = await F.testQuoteAction({}, form({ ...pacote, weightG: String(g) }));
+      if ("erro" in antes) expect(agora.error, String(g)).toBeTruthy();
+      else expect(opcoes(agora).map((x) => x[1]), String(g)).toEqual(antes.options.map((o) => o.priceCents));
+    }
+  });
+  it("página aberta ANTES da instalação (campo em kg, sem weightG): recusa, nunca lê 0,25 como gramas", async () => {
+    const r = await F.testQuoteAction({}, form({ ...pacote, weightKg: "0,25" }));
+    expect(r.options).toBeUndefined();
+    expect(r.error).toMatch(/Recarregue a página/);
+  });
+  it("decimal em gramas (0,25) é recusado com o mesmo texto da aba do produto", async () => {
+    const r = await F.testQuoteAction({}, form({ ...pacote, weightG: "0,25" }));
+    expect(r.options).toBeUndefined();
+    expect(r.error).toMatch(/números inteiros, em gramas/);
+  });
+  it("com produto escolhido o peso do pacote manual (em branco) não atrapalha", async () => {
+    const p = await draft("R235-T");
+    await db.product.update({ where: { id: p.id }, data: { weightGrams: 300, heightMm: 100, widthMm: 100, lengthMm: 100 } });
+    const o = await db.productOffer.findFirstOrThrow({ where: { productId: p.id } });
+    const r = await F.testQuoteAction({}, form({ destinationZip: "04567-000", quantity: "1", subtotal: "", offerId: o.id, weightG: "" }));
+    expect(r.error).toBeUndefined();
   });
 });
