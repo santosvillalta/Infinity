@@ -726,3 +726,7 @@ PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 
 - A compra passa a travar o carrinho antes de ler os itens (com sessão, o cadastro antes). `carts.last_order_id` (migration `20261228150000_cart_last_order`, coluna nula) deixa o envio repetido ir para o pedido criado, só quando tela, entrega, cupom e dono conferem, o pedido não foi cancelado nem venceu e tem menos de 30 minutos.
 - No mesmo PR: kit com peça excluída recusado na compra e na conversão de orçamento; três testes da quantidade de produto excluído (R-227).
 - Sem tela nem texto novo. Volta da migration ensaiada em banco de teste.
+
+## 29/12/2026 — R-234 parte A: telas de erro (Arq 43)
+- Quatro telas de erro em português, sem banco e sem texto técnico: último recurso (`global-error`), falha de layout (`app/error`), loja e painel. Páginas de compra e pagamento dizem "não pague de novo". O painel ainda NÃO promete guardar o digitado (parte B). Rotas de teste `/dev/forcar-erro` e `/admin/dev-forcar-erro` dão 404 em produção.
+- Sem migration, sem dado. Desfazer = reverter o PR.

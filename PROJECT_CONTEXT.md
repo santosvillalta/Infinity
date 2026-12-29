@@ -82,6 +82,7 @@ Integrações (todas atrás de interfaces): Mercado Pago (pagamento), Melhor Env
 | Adicionar transportadora | `integrations/shipping/<nome>/` implementando `ShippingProvider`; registrar em `config/shipping.ts` |
 | Adicionar canal de venda | `integrations/marketplace/<nome>/` implementando `SalesChannel`; linha em `sales_channels` |
 | Rolagem do painel depois de salvar (a página fica onde estava; erro continua indo ao topo) | `src/components/admin/keep-scroll.tsx`, montado no `AdminShell` (`docs/03-funcionalidades/PAINEL_ROLAGEM.md`) |
+| Tela de erro (a página quebrou: loja, painel, último recurso) | `src/app/global-error.tsx`, `src/app/error.tsx`, `src/app/(storefront)/error.tsx`, `src/app/(admin)/admin/error.tsx` (textos e regras puras em `src/lib/error-screen.ts`); nenhuma depende de banco, serviço ou sessão e nenhuma mostra a mensagem do erro (`docs/03-funcionalidades/PAGINA_DE_ERRO.md`) |
 | Menu do painel (11 linhas com abas no alto e busca "Ir para uma tela"; endereços e permissões iguais aos de antes) | `config/admin-menu.ts` (grupo = linha, itens = abas) e `src/components/admin/shell.tsx` (`docs/03-funcionalidades/PAINEL_MENU.md`) |
 | Alterar regra de preço | `modules/pricing/pricing.service.ts` (`resolveUnitPrice`) + `config/pricing.ts` (precedência/estratégia) + testes |
 | Alterar status de pedido permitidos | `config/order-status.ts` (máquina de estados) |
