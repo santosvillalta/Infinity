@@ -17,8 +17,9 @@ export type LabelGroup = { id: string; title: string; fields: LabelField[] };
 export type LabelWarning = { id: "no-document" | "bad-phone" | "no-weight" | "other-recipient"; text: string; productId?: string };
 export type LabelData = { groups: LabelGroup[]; warnings: LabelWarning[]; text: string; totalWeightGrams: number | null; recipientIsOtherPerson: boolean };
 
-/** FRASE PROPOSTA (precisa do "sim" do dono): aparece só quando quem recebe não é quem comprou. */
-export const OTHER_RECIPIENT_TEXT = "Quem recebe não é quem comprou. O nome abaixo é de quem recebe, mas o CPF/CNPJ, o telefone e o e-mail são de quem comprou (a loja não pede os de quem recebe). Confira antes de comprar a etiqueta.";
+/** FRASE PROPOSTA (r277; precisa do "sim" do dono): aparece só quando o NOME de quem recebe difere do de quem comprou (a loja não sabe se são pessoas diferentes). */
+export const BUYER_NOTE = "do comprador";
+export const OTHER_RECIPIENT_TEXT = "O nome de quem recebe está diferente do nome de quem comprou. O CPF/CNPJ, o telefone e o e-mail que aparecerem abaixo são de quem comprou (a loja não pede os de quem recebe). Confira antes de comprar a etiqueta.";
 
 /** Retirar na loja (opção "pickup" gravada no pedido): não há etiqueta de transportadora. */
 export const isStorePickupOrder = (shippingSelected: unknown): boolean =>
@@ -57,7 +58,7 @@ export function buildLabelData(i: LabelInput): LabelData {
   const buyerName = cleanField(i.customer.name);
   const other = !!cleanField(a.recipient) && !!buyerName && sameName(a.recipient) !== sameName(buyerName);
   if (other) warnings.unshift({ id: "other-recipient", text: OTHER_RECIPIENT_TEXT });
-  const buyerNote = other ? { note: "do comprador" } : {};
+  const buyerNote = other ? { note: BUYER_NOTE } : {};
   const recipient: LabelField[] = [
     mk("name", "Nome", recipientName),
     mk("document", "CPF/CNPJ", docOk ? doc : "", buyerNote),
@@ -88,6 +89,6 @@ export function buildLabelData(i: LabelInput): LabelData {
     { id: "recipient", title: "Destinatário", fields: recipient }, { id: "address", title: "Endereço", fields: address },
     { id: "items", title: "Itens e valores", fields: items }, { id: "package", title: "Pacote — cadastro de hoje", fields: pack }, { id: "shipping", title: "Envio", fields: ship },
   ];
-  const text = groups.map((g) => [g.title.toUpperCase(), ...g.fields.map((f) => `${cleanField(f.label)}: ${f.empty ? NOT_INFORMED : f.value}`)].join("\n")).join("\n\n");
+  const text = groups.map((g) => [g.title.toUpperCase(), ...g.fields.map((f) => `${cleanField(f.label)}${f.note === BUYER_NOTE ? ` (${BUYER_NOTE})` : ""}: ${f.empty ? NOT_INFORMED : f.value}`)].join("\n")).join("\n\n");
   return { groups, warnings, text, totalWeightGrams: total, recipientIsOtherPerson: other };
 }

@@ -55,3 +55,15 @@ describe("a página do pedido mostra o quadro só quando deve", () => {
     expect(page).toMatch(/pickup \? null : <Section title="Expedição"/);
   });
 });
+
+describe("o teste de tela dá a permissão da área de transferência ao endereço da PRÓPRIA página (verificação vermelha, run 52576076703)", () => {
+  const spec = read("tests/e2e/copiar-dados-envio.spec.ts");
+  it("não fixa localhost:3242 nem E2E_BASE_URL: a verificação abre o site em outra porta", () => {
+    expect(spec).not.toMatch(/localhost:3242|E2E_BASE_URL/);
+    expect(spec).toMatch(/grantPermissions\(\["clipboard-read", "clipboard-write"\], \{ origin: new URL\(baseURL!\)\.origin \}\)/);
+    expect(spec).toMatch(/async \(\{ page, context, baseURL \}\)/);
+  });
+  it("o primeiro clique em \"Copiar tudo\" é repetido até o aviso aparecer (clique antes de a página hidratar não pode derrubar a verificação)", () => {
+    expect(spec).toMatch(/await expect\(async \(\) => \{\s*await quadro\.getByRole\("button", \{ name: "Copiar tudo" \}\)\.click\(\);[\s\S]{0,200}\}\)\.toPass\(/);
+  });
+});

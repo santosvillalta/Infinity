@@ -27,8 +27,9 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
   test.describe(nome, () => {
     test.use({ viewport });
 
-    test("pedido enviado: quadro com avisos, copiar tudo e campo por campo; o clique não faz chamada de rede", async ({ page, context }) => {
-      await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(process.env.E2E_BASE_URL ?? "http://localhost:3242").origin });
+    test("pedido enviado: quadro com avisos, copiar tudo e campo por campo; o clique não faz chamada de rede", async ({ page, context, baseURL }) => {
+      // o endereço é o da PRÓPRIA página (a verificação abre o site em outra porta que a de uso local)
+      await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(baseURL!).origin });
       await staffLogin(page, E2E_STAFF.admin);
       await abrirPedido(page, ENVIADO());
       const quadro = page.getByRole("region", { name: "Dados para a etiqueta do Melhor Envio" });
@@ -45,8 +46,11 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
 
       const chamadas: string[] = [];
       page.on("request", (r) => { if (r.method() !== "GET" || /clipboard|etiqueta|copi/i.test(r.url())) chamadas.push(`${r.method()} ${r.url()}`); });
-      await quadro.getByRole("button", { name: "Copiar tudo" }).click();
-      await expect(quadro.getByText(/Copiado! Serve para ter tudo à mão/)).toBeVisible();
+      // no build de produção da verificação o primeiro clique pode chegar ANTES de a página "acordar" (hidratar) e não fazer nada: repete o clique até aparecer o aviso
+      await expect(async () => {
+        await quadro.getByRole("button", { name: "Copiar tudo" }).click();
+        await expect(quadro.getByText(/Copiado! Serve para ter tudo à mão/)).toBeVisible({ timeout: 4000 });
+      }).toPass({ timeout: 30_000 });
       const tudo = await page.evaluate(() => navigator.clipboard.readText());
       expect(tudo).toContain("DESTINATÁRIO");
       expect(tudo).toContain("CEP: ");

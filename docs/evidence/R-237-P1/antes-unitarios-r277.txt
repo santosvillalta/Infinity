@@ -1,0 +1,88 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 C:/Users/evo/Downloads/infinity/infinity-store-etapa-23D-final/infinity-store/.claude/worktrees/arq43-seo-manutencao-48d665
+
+stdout | src/modules/orders/__tests__/shipment-label-data.test.ts
+◇ injected env (0) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+ ❯ src/modules/orders/__tests__/shipment-label-data.test.ts (30 tests | 2 failed) 141ms
+   × quem RECEBE vem primeiro (ALTA 1) > r277: a frase diz que os NOMES são diferentes (a loja não sabe se são pessoas diferentes) — texto exato 20ms
+     → expected 'Quem recebe não é quem comprou. O nom…' to be 'O nome de quem recebe está diferente …' // Object.is equality
+   × quem RECEBE vem primeiro (ALTA 1) > r277: no "Copiar tudo" os três dados saem marcados "(do comprador)"; o "Copiar" de cada campo continua só com o valor 13ms
+     → expected 'DESTINATÁRIO\nNome: Recebedor Diferen…' to contain 'CPF/CNPJ (do comprador): 52998224725'
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/modules/orders/__tests__/shipment-label-data.test.ts > quem RECEBE vem primeiro (ALTA 1) > r277: a frase diz que os NOMES são diferentes (a loja não sabe se são pessoas diferentes) — texto exato
+AssertionError: expected 'Quem recebe não é quem comprou. O nom…' to be 'O nome de quem recebe está diferente …' // Object.is equality
+
+Expected: "O nome de quem recebe está diferente do nome de quem comprou. O CPF/CNPJ, o telefone e o e-mail que aparecerem abaixo são de quem comprou (a loja não pede os de quem recebe). Confira antes de comprar a etiqueta."
+Received: "Quem recebe não é quem comprou. O nome abaixo é de quem recebe, mas o CPF/CNPJ, o telefone e o e-mail são de quem comprou (a loja não pede os de quem recebe). Confira antes de comprar a etiqueta."
+
+ ❯ src/modules/orders/__tests__/shipment-label-data.test.ts:115:21
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  src/modules/orders/__tests__/shipment-label-data.test.ts > quem RECEBE vem primeiro (ALTA 1) > r277: no "Copiar tudo" os três dados saem marcados "(do comprador)"; o "Copiar" de cada campo continua só com o valor
+AssertionError: expected 'DESTINATÁRIO\nNome: Recebedor Diferen…' to contain 'CPF/CNPJ (do comprador): 52998224725'
+
+- Expected
++ Received
+
+- CPF/CNPJ (do comprador): 52998224725
++ DESTINATÁRIO
++ Nome: Recebedor Diferente
++ CPF/CNPJ: 52998224725
++ Telefone: 11912345678
++ E-mail: maria@exemplo.test
++
++ ENDEREÇO
++ CEP: 01001000
++ Rua: Rua de Teste
++ Número: 100
++ Complemento: Apto 2
++ Bairro: Centro
++ Cidade: São Paulo
++ UF: SP
++
++ ITENS E VALORES
++ Item 1: 2× Pixel LED P3.9 (1.000 unidades) — R$ 698,70
++ Item 2: 1× Fonte 5V (Unidade) — R$ 89,90
++
++ PACOTE — CADASTRO DE HOJE
++ Volume 1 — quantidade de pacotes iguais: 2
++ Volume 1 — peso de cada pacote (g): 1900
++ Volume 1 — altura (cm): 12
++ Volume 1 — largura (cm): 10
++ Volume 1 — comprimento (cm): 20
++ Volume 2 — quantidade de pacotes iguais: 1
++ Volume 2 — peso de cada pacote (g): 450
++ Volume 2 — altura (cm): 5
++ Volume 2 — largura (cm): 8
++ Volume 2 — comprimento (cm): 12
++ Peso total do pedido (g): 4250
++
++ ENVIO
++ Serviço escolhido: Envio padrão (teste)
++ Frete cobrado: R$ 25,90
+
+ ❯ src/modules/orders/__tests__/shipment-label-data.test.ts:120:20
+    118|   it("r277: no \"Copiar tudo\" os três dados saem marcados \"(do compr…
+    119|     const d = buildLabelData({ ...outro, customer: { ...outro.customer…
+    120|     expect(d.text).toContain("CPF/CNPJ (do comprador): 52998224725");
+       |                    ^
+    121|     expect(d.text).toContain("Telefone (do comprador): ");
+    122|     expect(d.text).toContain("E-mail (do comprador): ");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 28 passed (30)
+   Start at  15:19:22
+   Duration  1.67s (transform 318ms, setup 131ms, collect 376ms, tests 141ms, environment 1ms, prepare 415ms)
+
+   × o teste de tela dá a permissão da área de transferência ao endereço da PRÓPRIA página (verificação vermelha, run 52576076703) > não fixa localhost:3242 nem E2E_BASE_URL: a verificação abre o site em outra porta 10ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 23 passed (24)

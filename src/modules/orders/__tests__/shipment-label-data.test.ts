@@ -110,6 +110,26 @@ describe("quem RECEBE vem primeiro (ALTA 1)", () => {
     for (const id of ["document", "phone", "email"]) expect(field(d, id)?.note, id).toMatch(/comprador/i);
     expect(field(d, "name")?.note ?? "").not.toMatch(/comprador/i);
   });
+  it("r277: a frase diz que os NOMES são diferentes (a loja não sabe se são pessoas diferentes) — texto exato", () => {
+    const w = buildLabelData(outro).warnings.find((x) => x.id === "other-recipient");
+    expect(w?.text).toBe("O nome de quem recebe está diferente do nome de quem comprou. O CPF/CNPJ, o telefone e o e-mail que aparecerem abaixo são de quem comprou (a loja não pede os de quem recebe). Confira antes de comprar a etiqueta.");
+    expect(w?.text).not.toMatch(/pessoa|Quem recebe não é quem comprou/);
+  });
+  it("r277: no \"Copiar tudo\" os três dados saem marcados \"(do comprador)\"; o \"Copiar\" de cada campo continua só com o valor", () => {
+    const d = buildLabelData({ ...outro, customer: { ...outro.customer, document: "529.982.247-25" } });
+    expect(d.text).toContain("CPF/CNPJ (do comprador): 52998224725");
+    expect(d.text).toContain("Telefone (do comprador): ");
+    expect(d.text).toContain("E-mail (do comprador): ");
+    expect(d.text).toContain("Nome: Recebedor Diferente");                               // o nome é de quem recebe: sem marca
+    expect(d.text).not.toMatch(/Nome \(do comprador\)/);
+    for (const id of ["document", "phone", "email"]) { const f = field(d, id)!; expect(f.value).not.toMatch(/comprador/i); expect(f.value).toMatch(/^[0-9@.a-z_-]+$/i); }
+    expect(field(d, "document")?.value).toBe("52998224725");
+  });
+  it("r277: pedido de uma pessoa só: o texto copiado não leva a marca", () => {
+    const d = buildLabelData({ ...base, customer: { ...base.customer, document: "529.982.247-25" } });
+    expect(d.text).toContain("CPF/CNPJ: 52998224725");
+    expect(d.text).not.toMatch(/do comprador/);
+  });
   it("sem recebedor informado a loja grava o nome do comprador: nenhum aviso e nenhuma marca", () => {
     const d = buildLabelData({ ...base, address: { ...base.address, recipient: "Maria Exemplo" } });
     expect(d.warnings).toEqual([]); expect(d.recipientIsOtherPerson).toBe(false);
