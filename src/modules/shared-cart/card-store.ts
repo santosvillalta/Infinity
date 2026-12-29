@@ -8,7 +8,8 @@ import { sharedCartConfig } from "@config/shared-cart";
 import { db } from "@/lib/db";
 import { renderNamesCard, renderPhotoCard, reserveCard, type CardItem, type CardKind } from "./share-card";
 
-export const cardTiming = { timeoutMs: 8_000 };
+/** `timeoutMs`: quanto quem pediu espera; `deadlineMs`: quanto a montagem pode ocupar uma vaga antes de desistir. */
+export const cardTiming = { timeoutMs: 8_000, deadlineMs: 30_000 };
 const MAX_AT_ONCE = 2;
 
 export type Card = { data: Buffer; version: string; kind: CardKind };
@@ -30,6 +31,15 @@ async function capped(data: Buffer) {
   return small;
 }
 
+/** A montagem que passa do prazo desiste (fica a imagem fixa) e libera a vaga. */
+async function withDeadline(items: CardItem[]): Promise<{ data: Buffer; kind: CardKind }> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<"late">((r) => { timer = setTimeout(() => r("late"), cardTiming.deadlineMs); });
+  const made = await Promise.race([build(items), late]);
+  clearTimeout(timer);
+  return made === "late" ? { data: await reserveCard(), kind: "loja" } : made;
+}
+
 /** com fotos → só nomes → a imagem fixa da loja */
 async function build(items: CardItem[]): Promise<{ data: Buffer; kind: CardKind }> {
   const warn = (step: string, e: unknown) => console.error(`imagem do link: ${step} falhou`, e instanceof Error ? e.name : "erro");
@@ -49,7 +59,7 @@ function make(sharedCartId: string, items: CardItem[]): Promise<Card> {
   let pending = inflight.get(sharedCartId);
   if (!pending) {
     pending = limited(async () => {
-      const made = await build(items);
+      const made = await withDeadline(items);
       const card = { ...made, version: versionOf(made.data) };
       const row = { data: new Uint8Array(card.data), version: card.version, kind: card.kind };
       // só o link que ainda vale guarda imagem

@@ -20,6 +20,21 @@ export type CardKind = "fotos" | "nomes" | "loja";
 /** `amount` = o total físico já por extenso ("4 unidades", "1 unidade", "5 metros"), como a loja escreve. */
 export type CardItem = { name: string; amount: string; imageUrl: string | null };
 
+// O que a fonte embutida do gerador de imagens tem (latim básico e Latin-1, mais alguns sinais). Fora disto ele iria BUSCAR a fonte na
+// internet, sem prazo: o sinal é trocado por um equivalente ou omitido.
+const IN_FONT = /^[\x20-\x7e\xa0-\xff\u0131\u0152\u0153\u02bb\u02bc\u02c6\u02da\u02dc\u2013\u2014\u2018-\u201a\u201c-\u201e\u2022\u2026\u2032\u2033\u2039\u203a\u2044\u20ac\u2122\u2212]$/;
+const SWAP: Record<string, string> = { "Ω": "ohm", "→": "->", "←": "<-", "↔": "<->", "≤": "<=", "≥": ">=" };
+
+export function printable(text: string): string {
+  const out = Array.from(text.normalize("NFC"), (c) => {
+    if (/\s/.test(c)) return " ";
+    if (IN_FONT.test(c)) return c;
+    const plain = c.normalize("NFKD")[0]!;                    // Ω (ohm) → Ω; ő → o
+    return SWAP[c] ?? SWAP[plain] ?? (IN_FONT.test(plain) ? plain : "");
+  }).join("").replace(/ +/g, " ").trim();
+  return out || "Produto";
+}
+
 export const moreText = (n: number) => (n === 1 ? "e mais 1 produto" : `e mais ${n} produtos`);
 const shortName = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
 
@@ -83,8 +98,8 @@ export async function renderPhotoCard(items: CardItem[]): Promise<Buffer | null>
           <div key={n} style={{ display: "flex", flexDirection: "column", alignItems: "center", backgroundColor: "#ffffff", color: "#16161d",
             borderRadius: 24, padding: 16, width: big ? 440 : 340 }}>
             <img src={photo} width={side} height={side} alt="" />
-            <div style={{ display: "flex", fontSize: 24, marginTop: 8, textAlign: "center", justifyContent: "center" }}>{shortName(item.name, 44)}</div>
-            <div style={{ display: "flex", fontSize: 32, marginTop: 4 }}>{item.amount}</div>
+            <div style={{ display: "flex", fontSize: 24, marginTop: 8, textAlign: "center", justifyContent: "center" }}>{shortName(printable(item.name), 44)}</div>
+            <div style={{ display: "flex", fontSize: 32, marginTop: 4 }}>{printable(item.amount)}</div>
           </div>
         ))}
       </div>
@@ -102,8 +117,8 @@ export async function renderNamesCard(items: CardItem[]): Promise<Buffer> {
       <div style={{ display: "flex", flex: 1, flexDirection: "column", justifyContent: "center", gap: 20 }}>
         {shown.map((item, n) => (
           <div key={n} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", backgroundColor: "#ffffff", color: "#16161d", borderRadius: 20, padding: "22px 32px" }}>
-            <div style={{ display: "flex", fontSize: 30 }}>{shortName(item.name, 46)}</div>
-            <div style={{ display: "flex", fontSize: 32 }}>{item.amount}</div>
+            <div style={{ display: "flex", fontSize: 30 }}>{shortName(printable(item.name), 46)}</div>
+            <div style={{ display: "flex", fontSize: 32 }}>{printable(item.amount)}</div>
           </div>
         ))}
       </div>

@@ -145,6 +145,38 @@ describe("R-232 — a imagem pronta", () => {
   });
 });
 
+describe("R-232 — a montagem não depende de fora", () => {
+  it("nome com sinal que a fonte não tem: monta sem buscar nada na internet", async () => {
+    const busca = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("sem internet"));
+    try {
+      const real = await vi.importActual<typeof import("@/modules/shared-cart/share-card")>("@/modules/shared-cart/share-card");
+      const data = await real.renderNamesCard([{ name: "Resistor 10 Ω → P2.5 ✅ 電源 ⌀ Kő", amount: "2 unidades", imageUrl: null }]);
+      expect((await sharp(data).metadata()).format).toBe("jpeg");
+      expect(busca.mock.calls.map((c) => String(c[0]))).toEqual([]);
+    } finally { busca.mockRestore(); }
+  });
+
+  it("o que a fonte não tem é trocado ou omitido", async () => {
+    const { printable } = await import("@/modules/shared-cart/share-card");
+    expect(printable("Resistor 10 Ω → P2.5 ✅ 電源 Kő")).toBe("Resistor 10 ohm -> P2.5 Ko");
+    expect(printable("Cabo 1,5 mm² — 3×0,75 · “novo” ação")).toBe("Cabo 1,5 mm² — 3×0,75 · “novo” ação");
+    expect(printable("電源")).toBe("Produto");
+  });
+
+  it("montagem presa não segura a vaga para sempre: o link seguinte tem a imagem dele", async () => {
+    const antes = Store.cardTiming.deadlineMs;
+    Store.cardTiming.timeoutMs = 300; Store.cardTiming.deadlineMs = 800; h.delayMs = 20_000;
+    try {
+      await criar(); await criar();                    // as duas vagas ficam presas
+      h.delayMs = 0;
+      await new Promise((r) => setTimeout(r, 1_200));
+      Store.cardTiming.timeoutMs = 8_000;
+      const { id } = await criar();
+      expect((await Store.storedCard(id))?.kind).toBe("nomes");
+    } finally { Store.cardTiming.deadlineMs = antes; }
+  });
+});
+
 describe("R-232 — o botão do cliente e os limites", () => {
   it("abrir a imagem não grava carrinho; o botão grava uma vez e leva ao carrinho", async () => {
     const { code } = await criar();
