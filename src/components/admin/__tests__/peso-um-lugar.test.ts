@@ -34,6 +34,13 @@ describe("aba Frete e medidas: um lugar só", () => {
     expect(guard).toContain("Sim, salvar");
     expect(guard).toContain("Voltar e corrigir");
   });
+  it("a confirmação fica presa ao VALOR mostrado no aviso (r273, MÉDIA 1): guarda o número, compara no envio, fecha o aviso ao mexer no campo e não sobra se o navegador barrar", () => {
+    expect(guard).toMatch(/useRef<number \| null>/);                          // guarda o peso confirmado, não um sim/não
+    expect(guard).not.toMatch(/confirmed\.current = true/);
+    expect(guard).toMatch(/confirmed\.current === r\.grams/);                // só passa se o campo ainda é o valor confirmado
+    expect(guard).toMatch(/addEventListener\("input"/);                      // mexeu no campo → o aviso fecha
+    expect(guard).toMatch(/requestSubmit\(\);\s*\n\s*confirmed\.current = null/);  // envio barrado pelo navegador → nada guardado
+  });
 });
 
 describe("aba Venda: só leitura e atalho", () => {

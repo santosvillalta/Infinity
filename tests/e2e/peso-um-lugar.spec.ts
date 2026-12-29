@@ -80,6 +80,51 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
       }
     });
 
+    test("a confirmação vale só para o valor do aviso: mudar o campo depois, ou envio barrado pelo navegador, avisa de novo (r273)", async ({ page }) => {
+      await staffLogin(page, E2E_STAFF.admin);
+      await abaFrete(page);
+      const campo = page.getByLabel("Peso de 1 peça (g)");
+      const original = await campo.inputValue();
+      try {
+        // caso 1: o aviso mostra 2 kg; o campo muda para outro valor → o aviso some e "Sim, salvar 2 kg" não existe mais para gravar outro número
+        await campo.fill("2000");
+        await page.getByRole("button", { name: "Salvar peça" }).click();
+        await expect(page.getByTestId("aviso-peso")).toContainText("de 2 g para 2 kg");
+        await campo.fill("200000");
+        await expect(page.getByTestId("aviso-peso")).toHaveCount(0);
+        await page.getByRole("button", { name: "Salvar peça" }).click();
+        await expect(page.getByTestId("aviso-peso")).toContainText("para 200 kg");   // aviso NOVO, com o valor novo
+        await expect(page).not.toHaveURL(/msg=/);
+        // caso 2: confirma, mas o navegador barra o envio (prazo 0 < mínimo 1) → a confirmação não pode sobrar
+        await campo.fill("2000");
+        await page.getByRole("button", { name: "Salvar peça" }).click();
+        await expect(page.getByTestId("aviso-peso")).toContainText("para 2 kg");
+        await page.getByLabel("Prazo para despachar (dias úteis)").fill("0");        // não mexe no campo do peso: o aviso continua aberto
+        await page.getByRole("button", { name: /^Sim, salvar 2 kg/ }).click();
+        await page.waitForTimeout(1500);
+        await expect(page).not.toHaveURL(/msg=/);                                    // barrado pelo navegador: nada foi enviado
+        await page.getByLabel("Prazo para despachar (dias úteis)").fill("3");
+        await campo.fill("300000");
+        await page.getByRole("button", { name: "Salvar peça" }).click();
+        await expect(page.getByTestId("aviso-peso")).toContainText("para 300 kg");   // pergunta de novo; não grava 300.000 g sem avisar
+        await expect(page).not.toHaveURL(/msg=/);
+        // e a confirmação sobrada no mesmo valor: confirma 2 kg barrado, corrige o prazo e salva o MESMO 2000 → ainda pergunta
+        await campo.fill("2000");
+        await page.getByLabel("Prazo para despachar (dias úteis)").fill("0");
+        await page.getByRole("button", { name: "Salvar peça" }).click();
+        await page.getByRole("button", { name: /^Sim, salvar 2 kg/ }).click();       // o navegador barra (prazo 0)
+        await page.waitForTimeout(1000);
+        await page.getByLabel("Prazo para despachar (dias úteis)").fill("3");
+        await page.getByRole("button", { name: "Salvar peça" }).click();
+        await expect(page.getByTestId("aviso-peso")).toContainText("para 2 kg");
+        await expect(page).not.toHaveURL(/msg=/);
+      } finally {
+        await abaFrete(page);
+        const c = page.getByLabel("Peso de 1 peça (g)");
+        expect(await c.inputValue()).toBe(original);                                  // nada foi gravado em nenhum dos passos
+      }
+    });
+
     test("Testar frete pede gramas e cota; decimal é recusado", async ({ page }) => {
       await staffLogin(page, E2E_STAFF.admin);
       await page.goto("/admin/frete");

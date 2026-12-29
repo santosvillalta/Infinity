@@ -173,7 +173,7 @@ export async function publicationChecklist(id: string): Promise<ChecklistItem[]>
     { key: "price", label: "Preço no site", ok: p.channelPrices.length > 0, required: true, hint: "Defina o preço de venda de ao menos uma opção.", tab: "venda" },
     { key: "photo", label: "Foto", ok: p.images.length > 0, required: true, hint: "Envie ao menos uma foto.", tab: "fotos" },
     // R-216: as medidas da unidade OU o pacote em toda opção à venda (`productHasShippingData`, a mesma regra do frete)
-    { key: "dimensions", label: "Peso e medidas", ok: productHasShippingData(p, p.offers.filter((o) => o.isActive)), required: true, hint: "Peso, altura, largura e comprimento — necessários para calcular o frete. Peça muito leve vendida em pacote: preencha o peso e as medidas do pacote na aba Venda.", tab: "medidas" },
+    { key: "dimensions", label: "Peso e medidas", ok: productHasShippingData(p, p.offers.filter((o) => o.isActive)), required: true, hint: "Peso, altura, largura e comprimento — necessários para calcular o frete. Peça muito leve vendida em pacote: preencha o peso e as medidas do pacote na aba Frete e medidas.", tab: "medidas" },
   );
   if (p.kind === "bundle") items.push({ key: "bundle", label: "Composição do kit", ok: p.bundleItems.length > 0, required: true, hint: "Informe quais peças formam o kit.", tab: "venda" });
   items.push(

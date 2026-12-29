@@ -13,23 +13,29 @@ export function WeightChangeGuard({ fieldName, currentGrams, subject, effects }:
   fieldName: string; currentGrams: number | null; subject: string; effects?: { label: string; packQty: number }[];
 }) {
   const anchor = useRef<HTMLDivElement>(null);
-  const confirmed = useRef(false);
+  /** Peso (g) que a pessoa confirmou no aviso. Só vale para ESSE número: se o campo mudou depois do aviso, pergunta de novo. */
+  const confirmed = useRef<number | null>(null);
   const [pending, setPending] = useState<{ from: number; to: number } | null>(null);
 
   useEffect(() => {
     const form = anchor.current?.closest("form");
     if (!form) return;
     const onSubmit = (e: SubmitEvent) => {
-      if (confirmed.current) { confirmed.current = false; return; }
       const field = form.elements.namedItem(fieldName) as HTMLInputElement | null;
       const r = unitWeightGramsFromGrams(field?.value);
+      // confirmação presa ao valor mostrado no aviso (revisão r273, MÉDIA 1): o campo mudou depois do aviso → vale o aviso novo
+      if ("grams" in r && r.grams !== null && confirmed.current === r.grams) { confirmed.current = null; return; }
+      confirmed.current = null;
       if ("grams" in r && r.grams !== null && weightChangeNeedsConfirm(currentGrams, r.grams)) {
         e.preventDefault(); e.stopImmediatePropagation();
         setPending({ from: currentGrams as number, to: r.grams });
       } else setPending(null);
     };
+    // mexeu no campo com o aviso aberto: o aviso (e qualquer confirmação) não vale mais
+    const onInput = (e: Event) => { if ((e.target as HTMLElement | null)?.getAttribute?.("name") === fieldName) { confirmed.current = null; setPending(null); } };
     form.addEventListener("submit", onSubmit, true);
-    return () => form.removeEventListener("submit", onSubmit, true);
+    form.addEventListener("input", onInput, true);
+    return () => { form.removeEventListener("submit", onSubmit, true); form.removeEventListener("input", onInput, true); };
   }, [fieldName, currentGrams]);
 
   if (!pending) return <div ref={anchor} hidden />;
@@ -43,7 +49,11 @@ export function WeightChangeGuard({ fieldName, currentGrams, subject, effects }:
       {effects && effects.length > 0 && <ul className="mt-1 list-disc pl-5 text-xs">{effects.map((x) => <li key={x.label}>{x.label}: o frete passaria de {formatGrams(from * x.packQty)} para {formatGrams(to * x.packQty)}.</li>)}</ul>}
       <div className="mt-2 flex flex-wrap gap-2">
         <button type="button" className="min-h-11 rounded-md bg-slate-900 px-3 text-sm font-semibold text-white dark:bg-slate-100 dark:text-slate-900"
-          onClick={(ev) => { const btn = ev.currentTarget; btn.disabled = true; confirmed.current = true; setPending(null); anchor.current?.closest("form")?.requestSubmit(); }}>
+          onClick={(ev) => {
+            const btn = ev.currentTarget; btn.disabled = true; confirmed.current = to; setPending(null);
+            anchor.current?.closest("form")?.requestSubmit();
+            confirmed.current = null;   // o envio acontece DENTRO do requestSubmit; se o navegador barrou (campo inválido), a confirmação não fica guardada
+          }}>
           Sim, salvar {formatGrams(to)}</button>
         <button type="button" className="min-h-11 rounded-md border border-current px-3 text-sm font-semibold" onClick={() => { setPending(null); field()?.focus(); }}>Voltar e corrigir</button>
       </div>

@@ -23,7 +23,8 @@ não mudava o frete da opção que tem pacote. Quem digitava "2" achando que era
    em gramas inteiras (`products.weight_grams`).
 5. O envio do pacote (`setOfferPackageAction`) volta para a aba Frete e medidas.
 6. **"Testar frete" (/admin/frete) também em gramas** (aprovado pelo dono em 29/12): o campo "Peso (g)" usa a MESMA leitura e o mesmo texto de ajuda (`weight-input.ts`); o serviço de cotação não muda (recebe gramas ÷ 1000, o mesmo número de antes). 250 g dá o mesmo resultado que 0,25 kg dava (teste). Página aberta antes da instalação (ainda em kg) é recusada, nunca lida como gramas.
-7. Bloco B: os quatro campos ficam alinhados pelo topo, com ou sem a ajuda embaixo do peso. Com o aviso "Confira o peso" aberto, "Salvar peça" (ou Enter) de novo NÃO grava sem a confirmação (teste E2E).
+7. O aviso de 10× vale só para o número que ele mostra (revisão r273): mexer no campo com o aviso aberto fecha o aviso; a confirmação só passa se o campo ainda for o valor confirmado e não sobra se o navegador barrar o envio.
+8. Bloco B: os quatro campos ficam alinhados pelo topo, com ou sem a ajuda embaixo do peso. Com o aviso "Confira o peso" aberto, "Salvar peça" (ou Enter) de novo NÃO grava sem a confirmação (teste E2E).
 
 **Outro campo em kg que ficou como está:** "Peso até (kg)" nas faixas da tabela de frete (/admin/frete) — é a regra da tabela, não o peso de um produto; fora deste PR.
 
@@ -54,6 +55,8 @@ histórico (`product.updated`, `product.offer.package`); limites do pacote (1 g 
 
 ## 6. Rollback
 Reverter o commit do PR: volta o campo em kg e a seção na aba Venda. Sem migration, sem dado novo; nada a desfazer no banco.
+
+**Cuidado ao voltar (revisão r273):** o código antigo não conhece o campo em gramas. Uma aba de produto aberta com a versão NOVA e enviada para o código ANTIGO grava o peso em BRANCO e diz "salvo" (produto sem peso fica sem frete no carrinho). Depois de voltar: peça para recarregar o painel (fechar as abas de produto abertas) e conferir o peso dos produtos salvos nesse intervalo.
 
 ## 7. Testes
 - Unitários: `src/modules/products/__tests__/weight-input.test.ts` (gramas, decimal recusado, regra de 10×), `src/components/admin/__tests__/peso-um-lugar.test.ts` (estrutura das abas).
