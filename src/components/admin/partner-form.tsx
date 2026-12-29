@@ -7,6 +7,8 @@ import { partnersConfig as P } from "@config/partners";
 import { PARTNER_POSITIONS, POSITION_LABELS, type PartnerLogo, type PartnerPositions } from "@/modules/partners/partner-display";
 import type { LookFormValues } from "@/modules/partners/partner-look";
 import { PartnerLookEditor } from "./partner-look-editor";
+import { FormDraftGuard } from "./draft-guard";
+import { offlineAction } from "@/lib/offline-action";
 import { PartnerPreview } from "./partner-preview";
 import { Button, Feedback, Field, Input } from "./ui";
 import { StepUpField } from "./step-up-field";
@@ -24,7 +26,7 @@ const FIELDS = ["name", "slug", "percent", "cookieDays", "startsAt", "endsAt", "
 export function PartnerForm({ action, stepUp, initial, id, fingerprint, siteUrl, logo = null }: {
   action: (s: ActionState, fd: FormData) => Promise<ActionState>; stepUp: StepUpView; initial: PartnerFormValues; id?: string; fingerprint?: string; siteUrl: string; logo?: PartnerLogo | null;
 }) {
-  const [state, formAction, pending] = useActionState(action, {});
+  const [state, formAction, pending] = useActionState(offlineAction(action), {});
   const keep = useKeepForm(true);
   const [v, setV] = useState<PartnerFormValues>(initial);
   const set = (k: keyof PartnerFormValues) => (e: React.ChangeEvent<HTMLInputElement>) => setV((o) => ({ ...o, [k]: e.target.value }));
@@ -33,6 +35,7 @@ export function PartnerForm({ action, stepUp, initial, id, fingerprint, siteUrl,
   const p = editing ? "pte" : "ptn";
   const link = `${siteUrl.replace(/\/$/, "")}${P.linkPath}/${v.slug || "apelido"}`;
   return (<form ref={keep} action={formAction} className="grid gap-5" id={editing ? "partner-edit" : "partner-new"} noValidate>
+    <FormDraftGuard name={editing ? `parceiro-editar-${id}` : "parceiro-novo"} result={state} />
     {id && <input type="hidden" name="id" value={id} />}
     {fingerprint && <input type="hidden" name="fingerprint" value={fingerprint} />}
     {state.error && (!state.field || !FIELDS.includes(state.field)) && <Feedback kind="error">{state.error}</Feedback>}

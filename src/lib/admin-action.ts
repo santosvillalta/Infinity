@@ -20,7 +20,7 @@ export async function runAdminAction(fn: (user: AdminSessionUser) => Promise<Act
     if (e instanceof ForbiddenError || e instanceof DomainError) return { error: e.message, field: (e as DomainError).field };
     if (e && typeof e === "object" && "digest" in e) throw e; // NEXT_REDIRECT
     console.error(e);
-    return { error: "Erro inesperado. Verifique os logs." };
+    return { error: "Algo deu errado do nosso lado. Tente de novo; se repetir, fale com o suporte." };
   }
 }
 

@@ -14,7 +14,7 @@ export function AccountActions({ signOutAction, compact = false }: { signOutActi
     <div className="flex items-center gap-3">
       {/* B1: a própria segurança (2 etapas, códigos, sessões) — para qualquer papel */}
       <Link href="/admin/seguranca" className="ui-link">Segurança</Link>
-      <form action={signOutAction}><button type="submit" className="ui-link">Sair</button></form>
+      <form action={signOutAction} data-sign-out><button type="submit" className="ui-link">Sair</button></form>
     </div>
   );
 }

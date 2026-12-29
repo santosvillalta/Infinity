@@ -33,8 +33,12 @@ describe("adminSectionFor — 'Voltar para …'", () => {
 
 describe("textos", () => {
   const all = JSON.stringify(ERROR_TEXT);
-  it("não prometem guardar o digitado nem dizem 'já foi avisado' (parte B / garantia que não existe)", () => {
-    expect(all).not.toMatch(/12 horas|guardado neste computador|Já foi avisado|já foi avisado/);
+  it("nenhum texto diz 'já foi avisado' (garantia que não existe)", () => {
+    expect(all).not.toMatch(/Já foi avisado|já foi avisado/);
+  });
+  it("só a tela do PAINEL (que tem o rascunho local, parte B) promete guardar o digitado por 12 horas; loja e último recurso nunca", () => {
+    expect(JSON.stringify(ERROR_TEXT.admin)).toMatch(/guardado neste computador por 12 horas/);
+    expect(JSON.stringify(ERROR_TEXT.store) + JSON.stringify(ERROR_TEXT.global)).not.toMatch(/12 horas|guardado neste computador/);
   });
   it("não têm termo técnico", () => {
     expect(all).not.toMatch(/Error|Exception|stack|500|digest|undefined|null/i);

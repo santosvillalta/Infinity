@@ -7,8 +7,8 @@ import { useOnline } from "./use-online";
 
 /**
  * R-234 parte A: corpo da tela de erro do PAINEL (usado por `(admin)/admin/error.tsx` e por `app/error.tsx`). Sem banco, serviços nem sessão.
- * Mostra só o `digest` (código curto do Next que casa com o registro do servidor), nunca a mensagem do erro. NÃO promete guardar o que a
- * pessoa digitou: isso só entra na parte B, junto com o rascunho local.
+ * Mostra só o `digest` (código curto do Next que casa com o registro do servidor), nunca a mensagem do erro. A promessa de guardar o que a
+ * pessoa digitou (12 horas, textos longos) é a da parte B e vale porque `draft-guard.tsx` existe de verdade (testes: rascunho-local.test.ts).
  * `offline`: só para teste (força a variante "internet caiu"); sem ele, acompanha `navigator.onLine`.
  */
 export function AdminError({ error, reset, offline }: { error: Error & { digest?: string }; reset: () => void; offline?: boolean }) {

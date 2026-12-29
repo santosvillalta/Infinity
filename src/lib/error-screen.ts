@@ -37,8 +37,8 @@ export const ERROR_TEXT = {
   admin: {
     eyebrow: "Não foi possível concluir",
     title: "Não conseguimos carregar esta tela agora.",
-    body: "Pode ser a internet ou um problema nosso. Tente de novo em instantes.",
-    offline: "Parece que a internet caiu. Confira a conexão e tente de novo.",
+    body: "Pode ser a internet ou um problema nosso. Tente de novo em instantes. Se você estava escrevendo um texto longo (produto, políticas, parceiros ou guias), ele fica guardado neste computador por 12 horas e volta a ser oferecido quando a tela abrir.",
+    offline: "Parece que a internet caiu. Confira a conexão e tente de novo. Se você estava escrevendo um texto longo (produto, políticas, parceiros ou guias), ele fica guardado neste computador por 12 horas.",
     retry: "Tentar de novo",
     overview: "Voltar para a visão geral",
     code: "Código para o suporte",

@@ -1,0 +1,102 @@
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { ERROR_TEXT } from "@/lib/error-screen";
+
+/** R-234 parte B: o rascunho local está LIGADO nos quatro lugares combinados, só neles, e a limpeza ao sair existe. Leitura de código (sem navegador). */
+const read = (p: string) => (existsSync(p) ? readFileSync(p, "utf8").replace(/\r\n/g, "\n") : "ARQUIVO AUSENTE");
+const walk = (d: string): string[] => readdirSync(d).flatMap((n) => { const p = path.join(d, n); return statSync(p).isDirectory() ? (n === "__tests__" || n === "node_modules" ? [] : walk(p)) : /\.tsx?$/.test(n) ? [p] : []; });
+
+const GUARD = "src/components/admin/draft-guard.tsx";
+const LAYOUT = "src/app/(admin)/admin/layout.tsx";
+
+describe("peças do rascunho", () => {
+  it("o componente existe, é de cliente e só guarda pelo módulo testado (nada de sessionStorage, cookie, rede)", () => {
+    const s = read(GUARD);
+    expect(s).not.toBe("ARQUIVO AUSENTE");
+    expect(s.startsWith('"use client"')).toBe(true);
+    expect(s).toMatch(/from "@\/lib\/draft-store"/);
+    expect(s).toMatch(/isDraftableField\(/);
+    expect(s).not.toMatch(/sessionStorage|document\.cookie|fetch\(|XMLHttpRequest|sendBeacon|indexedDB/);
+    expect(s).toMatch(/window\.localStorage/);
+  });
+  it("não restaura sozinho: `apply` só roda dentro de `restore` (botão)", () => {
+    const s = read(GUARD);
+    const usos = s.match(/latest\.current\.apply\(/g) ?? [];
+    expect(usos.length).toBe(1);
+    expect(s).toMatch(/const restore = useCallback\(\(\) => \{[\s\S]{0,200}latest\.current\.apply\(r\.fields\)/);
+    expect(s).toMatch(/Restaurar meu texto/); expect(s).toMatch(/Descartar/);
+  });
+  it("sem internet: aviso do desenho e Salvar desligado", () => {
+    const s = read(GUARD);
+    expect(s).toMatch(/Sem internet\./); expect(s).toMatch(/Não clique em Salvar agora/);
+    expect(s).toMatch(/b\.disabled = true/);
+    expect(s).toMatch(/e\.preventDefault\(\)/);
+  });
+});
+
+describe("o painel dá a pessoa certa e limpa ao sair", () => {
+  it("o layout põe a pessoa (id da sessão do servidor) no contexto e roda a limpeza", () => {
+    const s = read(LAYOUT);
+    expect(s).toMatch(/<DraftScope userId=\{user\.id\}>/);
+    expect(s).toMatch(/<DraftLifecycle \/>/);
+  });
+  it("sem sessão (tela de entrada) varre todos os rascunhos", () => {
+    const s = read(LAYOUT);
+    expect(s).toMatch(/<DraftSweepWhenSignedOut \/>/);
+  });
+  it("os dois formulários de \"Sair\" são marcados para a limpeza", () => {
+    for (const f of ["src/components/admin/account-actions.tsx", "src/components/admin/account-actions-compact.tsx"]) {
+      expect(read(f)).toMatch(/<form[^>]*data-sign-out/);
+    }
+  });
+});
+
+describe("ligado só onde combinado: produto, políticas, parceiros e guias", () => {
+  it("produto", () => { expect(read("src/components/admin/product-form.tsx")).toMatch(/<FormDraftGuard name="produto" result=\{state\} \/>/); });
+  it("políticas (um rascunho por política)", () => { expect(read("src/app/(admin)/admin/politicas/page.tsx")).toMatch(/<FormDraftGuard name=\{`politica-\$\{atual\.key\}`\} \/>/); });
+  it("parceiros", () => { expect(read("src/components/admin/partner-form.tsx")).toMatch(/<FormDraftGuard name=\{editing \? `parceiro-editar-\$\{id\}` : "parceiro-novo"\} result=\{state\} \/>/); });
+  it("guias (o conteúdo inteiro, em modo controlado)", () => {
+    const s = read("src/components/admin/guides/guide-editor.tsx");
+    expect(s).toMatch(/useDraftGuard\(/); expect(s).toMatch(/name: "guia"/);
+  });
+  it("nenhum outro arquivo usa o rascunho (formulários com dado de cliente ficam de fora)", () => {
+    const usam = walk("src").filter((f) => !f.replace(/\\/g, "/").endsWith("src/components/admin/draft-guard.tsx") && !f.includes(`${path.sep}lib${path.sep}draft-store`)
+      && /FormDraftGuard|useDraftGuard/.test(readFileSync(f, "utf8"))).map((f) => f.replace(/\\/g, "/")).sort();
+    expect(usam).toEqual([
+      "src/app/(admin)/admin/politicas/page.tsx",
+      "src/components/admin/guides/guide-editor.tsx",
+      "src/components/admin/partner-form.tsx",
+      "src/components/admin/product-form.tsx",
+    ]);
+  });
+  it("o formulário de política tem campo de código do aplicativo: o rascunho não pode levá-lo (só a caixa `text`)", () => {
+    const s = read("src/app/(admin)/admin/politicas/page.tsx");
+    expect(s).toMatch(/<StepUpField/);
+    expect(s).toMatch(/<Textarea id="texto-politica" name="text"/);
+  });
+});
+
+describe("textos que dependem do rascunho", () => {
+  it("a tela de erro do PAINEL promete as 12 horas só para os textos longos; a loja e a tela de último recurso nunca", () => {
+    expect(ERROR_TEXT.admin.body).toMatch(/12 horas/);
+    expect(ERROR_TEXT.admin.body).toMatch(/guardado neste computador/);
+    expect(ERROR_TEXT.admin.offline).toMatch(/12 horas/);
+    for (const k of ["store", "global"] as const) expect(JSON.stringify(ERROR_TEXT[k])).not.toMatch(/12 horas|guardado neste computador/);
+  });
+  it("o erro genérico das ações do painel não manda \"verificar os logs\" a quem não é técnico", () => {
+    const s = read("src/lib/admin-action.ts");
+    expect(s).not.toMatch(/Verifique os logs/);
+    expect(s).toMatch(/Algo deu errado do nosso lado/);
+  });
+});
+
+describe("ação do painel sem internet não vira tela de erro", () => {
+  it("existe um envoltório único (`offlineAction`) e produto e parceiro o usam", () => {
+    const o = read("src/lib/offline-action.ts");
+    expect(o).toMatch(/unstable_rethrow/);
+    expect(o).toMatch(/O que você digitou continua aqui/);
+    expect(read("src/components/admin/product-form.tsx")).toMatch(/useActionState<ActionState, FormData>\(offlineAction\(action\), \{\}\)/);
+    expect(read("src/components/admin/partner-form.tsx")).toMatch(/useActionState\(offlineAction\(action\), \{\}\)/);
+  });
+});

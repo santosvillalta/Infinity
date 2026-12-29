@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { slugify } from "@/lib/slug";
 import type { StepUpView } from "@/modules/auth/step-up";
 import { hasSentence, isConfirmed, reconcileChecks, textMark, type GuideCheck, type GuideDoc, type ResolvedLink } from "@/modules/guides/guides.model";
@@ -10,6 +10,7 @@ import { ImpactPanel } from "../impact-panel";
 import { StepUpField } from "../step-up-field";
 import { SuccessToast } from "../toast";
 import { useKeepForm } from "../../use-keep-form";
+import { DraftNotices, useDraftGuard } from "../draft-guard";
 import { Badge, Button, Card, Feedback, Input, PageHeader, Select, Textarea } from "../ui";
 import { BlocksEditor, type EditorBlock } from "./blocks-editor";
 import { GuidePreview } from "./guide-preview";
@@ -56,11 +57,29 @@ export function GuideEditor({ guide, targets, texts, others, siteHost, stepUp, s
   const pending = saving || publishing || checking;
   const state = last === "save" ? saveState : last === "publish" ? publishState : checkState;
   const archived = guide.status === "archived";
+  // rascunho local (R-234 B): o conteúdo inteiro do guia, em modo controlado (os campos não têm `name`; quem manda é o estado)
+  const failure = useMemo(() => (state.error ? { error: state.error } : null), [state]);
+  const guard = useDraftGuard({
+    name: "guia", result: failure,
+    read: () => ({ payload }),
+    apply: (f) => {
+      try {
+        const d = JSON.parse(f.payload ?? "") as { blocks?: EditorBlock["block"][] } & Record<string, unknown>;
+        if (!d || !Array.isArray(d.blocks)) return;
+        const { blocks: saved, ...rest } = d;
+        setFields((old) => ({ ...old, ...(rest as Partial<typeof old>) }));
+        setBlocks(saved.map((block, i) => ({ key: i + 1, block })));
+      } catch { /* rascunho ilegível: nada muda */ }
+    },
+  });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { guard.schedule(); }, [payload]);
 
   /** O servidor gravou o que foi enviado: passa a ser o "salvo" (e as respostas seguem a mesma conta do servidor). */
   const accept = (newVersion: string) => {
     const before = JSON.parse(savedRef.current) as ReturnType<typeof contentOf>; const after = JSON.parse(sent.current) as ReturnType<typeof contentOf>;
     savedRef.current = sent.current; setSaved(sent.current); setVersion(Number(newVersion));
+    guard.succeeded({ payload: sent.current });   // gravou no servidor: o rascunho do navegador não serve mais
     setChecks((list) => reconcileChecks(list, before, after));
     return after;
   };
@@ -94,7 +113,7 @@ export function GuideEditor({ guide, targets, texts, others, siteHost, stepUp, s
   const confirmed = shown.filter(isConfirmed).length;
   const ready = confirmed === shown.length;
   const risky = riskyWords(content);
-  const publishDisabled = pending || archived || !ready;
+  const publishDisabled = pending || archived || !ready || !guard.online;
   const goToPublish = () => { setTab("editar"); requestAnimationFrame(() => { const el = document.getElementById("su-guia"); el?.scrollIntoView({ block: "center" }); el?.focus(); }); };
   // r266 B-2: Enter (ou "Ir" no celular) no campo do código publica, em vez de cair no primeiro botão do formulário
   const enterPublishes = (e: React.KeyboardEvent) => {
@@ -102,7 +121,7 @@ export function GuideEditor({ guide, targets, texts, others, siteHost, stepUp, s
     e.preventDefault(); document.getElementById("g-publicar")?.click();
   };
   const buttons = (top: boolean) => (<>
-    <Button type="submit" variant="secondary" formAction={save} onClick={() => remember("save")} disabled={pending || archived}>{saving ? "Salvando…" : "Salvar rascunho"}</Button>
+    <Button type="submit" variant="secondary" formAction={save} onClick={() => remember("save")} disabled={pending || archived || !guard.online}>{saving ? "Salvando…" : "Salvar rascunho"}</Button>
     {top && stepUp.required
       ? <Button type="button" onClick={goToPublish} disabled={publishDisabled}>Publicar</Button>
       : <Button type="submit" id={top ? undefined : "g-publicar"} formAction={publish} onClick={() => remember("publish")} disabled={publishDisabled}>{publishing ? "Publicando…" : "Publicar"}</Button>}
@@ -117,10 +136,11 @@ export function GuideEditor({ guide, targets, texts, others, siteHost, stepUp, s
   const failedItem = last === "check" && !checking ? asked.current?.id : undefined;
   const errorCopy = (quiet: boolean) => state.error && <Feedback kind="error" quiet={quiet}>{state.error}</Feedback>;
 
-  return (<form ref={form} action={save} onSubmit={() => { sent.current = payload; }} noValidate>
+  return (<form ref={form} action={save} onSubmit={() => { sent.current = payload; guard.submitNow(); }} noValidate>
     <input type="hidden" name="id" value={guide.id} />
     <input type="hidden" name="version" value={version} />
     <input type="hidden" name="payload" value={payload} />
+    <DraftNotices guard={guard} />
     {saveState.ok && last === "save" && <SuccessToast key={saveState.id} text="Rascunho salvo. A loja não mudou." />}
     {publishState.ok && last === "publish" && <SuccessToast key={publishState.id} text="Publicado. O guia já está na loja." />}
 

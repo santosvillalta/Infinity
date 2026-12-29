@@ -98,7 +98,7 @@ describe("loja: páginas de compra e pagamento", () => {
 });
 
 describe("painel", () => {
-  it("seção conhecida: 'Voltar para Produtos', código do suporte só com digest, nada de 12 horas", async () => {
+  it("seção conhecida: 'Voltar para Produtos', código do suporte só com digest, rascunho de 12 horas (parte B)", async () => {
     pathname = "/admin/produtos/abc";
     const { AdminError } = await import("../admin-error");
     const h = renderToStaticMarkup(React.createElement(AdminError, { error: Object.assign(new Error("segredo interno: SELECT * FROM x"), { digest: "3f9a2c1d" }), reset }));
@@ -108,7 +108,7 @@ describe("painel", () => {
     expect(h).toMatch(/href="\/admin\/produtos"[^>]*>Voltar para Produtos/);
     expect(h).toContain("Código para o suporte: 3f9a2c1d");
     expect(h).not.toMatch(/segredo interno|SELECT/);
-    expect(h).not.toMatch(/12 horas|guardado/);
+    expect(h).toMatch(/texto longo[^<]*guardado neste computador por 12 horas/);
   });
   it("sem digest: não mostra a linha do código", async () => {
     pathname = "/admin/pedidos";
@@ -122,12 +122,12 @@ describe("painel", () => {
     const h = renderToStaticMarkup(React.createElement(AdminError, { error: new Error("x"), reset }));
     expect(h).toMatch(/href="\/admin"[^>]*>Voltar para a visão geral/);
   });
-  it("sem internet: troca a frase e NÃO promete guardar o digitado", async () => {
+  it("sem internet: troca a frase e lembra que o texto longo fica guardado (parte B)", async () => {
     pathname = "/admin/produtos/abc"; online = false;
     const { AdminError } = await import("../admin-error");
     const h = renderToStaticMarkup(React.createElement(AdminError, { error: new Error("x"), reset, offline: true }));
     expect(h).toContain("Parece que a internet caiu");
-    expect(h).not.toMatch(/12 horas|guardado/);
+    expect(h).toMatch(/guardado neste computador por 12 horas/);
     expect(h).toContain("Tentar de novo");
   });
 });

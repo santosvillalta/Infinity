@@ -5,6 +5,8 @@ import type { ActionState } from "@/lib/admin-action";
 import { FieldLabel, inputClass, Button, Alert } from "./ui";
 import { DEFAULT_WARRANTY_TEXT } from "@config/warranty";
 import { useKeepForm } from "../use-keep-form";
+import { offlineAction } from "@/lib/offline-action";
+import { FormDraftGuard } from "./draft-guard";
 
 type Opt = { id: string; name: string };
 type Values = Partial<Record<string, string | number | boolean | null>>;
@@ -28,7 +30,7 @@ function Group({ title, hint, children, open = false }: { title: string; hint: s
  * antes — só a apresentação mudou; o servidor revalida tudo.
  */
 export function ProductForm({ action, values = {}, categories, brands, mode }: { action: (s: ActionState, fd: FormData) => Promise<ActionState>; values?: Values; categories: Opt[]; brands: Opt[]; mode: "create" | "edit" }) {
-  const [state, act, pending] = useActionState<ActionState, FormData>(action, {});
+  const [state, act, pending] = useActionState<ActionState, FormData>(offlineAction(action), {});
   const keep = useKeepForm(!!state.error);
   const v = (k: string) => (values[k] == null ? "" : String(values[k]));
   const chk = (k: string) => Boolean(values[k]);
@@ -45,6 +47,7 @@ export function ProductForm({ action, values = {}, categories, brands, mode }: {
   }, []);
   return (
     <form ref={setForm} action={act} className="grid gap-4 md:grid-cols-2">
+      <FormDraftGuard name="produto" result={state} />
       {values.id && <input type="hidden" name="$id" value={String(values.id)} />}
       {state.error && <div className="md:col-span-2"><Alert kind="error">{state.error}</Alert></div>}
       {state.ok && <div className="md:col-span-2"><Alert kind="ok">Salvo.</Alert></div>}

@@ -4,7 +4,7 @@ import { staffLogin } from "./helpers/staff-login";
 
 /**
  * R-234 parte A (docs/03-funcionalidades/PAGINA_DE_ERRO.md): erro de verdade ao montar a página (rotas de teste que só existem fora de produção).
- * Loja: cabeçalho continua, texto simples, nada técnico. Painel: menu continua, "Voltar para…", sem promessa de guardar o digitado.
+ * Loja: cabeçalho continua, texto simples, nada técnico. Painel: menu continua, "Voltar para…", com a promessa de guardar textos longos por 12 horas (parte B).
  * Computador e celular.
  */
 /** O que a pessoa vê nunca traz a mensagem. No servidor de DESENVOLVIMENTO o Next ainda põe a mensagem no código da página (`"stack":`); no build de produção a troca por um código — aí o teste confere que ela NÃO está no código. */
@@ -35,7 +35,7 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
       await expect(page.getByTestId("erro-loja")).toBeVisible({ timeout: 60_000 });             // o problema continua: mostra de novo, sem laço
     });
 
-    test("painel: erro numa tela mostra o aviso dentro do painel, com o menu, 'Voltar para…' e nenhuma promessa de guardar o digitado", async ({ page }) => {
+    test("painel: erro numa tela mostra o aviso dentro do painel, com o menu, 'Voltar para…' e a promessa das 12 horas só para textos longos (parte B)", async ({ page }) => {
       await staffLogin(page, E2E_STAFF.admin);
       await page.goto("/admin/dev-forcar-erro");
       const tela = page.getByTestId("erro-painel");
@@ -46,19 +46,19 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
       await expect(page.getByRole("link", { name: "Produtos" }).first()).toBeAttached();       // o menu do painel continua
       const texto = await page.locator("body").innerText();
       expect(texto).not.toMatch(SEGREDO);
-      expect(texto).not.toMatch(/12 horas|guardado neste computador/);
+      expect(texto).toMatch(/texto longo[^.]*guardado neste computador por 12 horas/);
       await semMensagemNoCodigo(page);
       await tela.getByRole("button", { name: "Tentar de novo" }).click();
       await expect(page.getByTestId("erro-painel")).toBeVisible({ timeout: 60_000 });
     });
 
-    test("painel sem internet: a frase muda para 'internet caiu' e não promete guardar nada", async ({ page, context }) => {
+    test("painel sem internet: a frase muda para 'internet caiu' e lembra do texto longo guardado (parte B)", async ({ page, context }) => {
       await staffLogin(page, E2E_STAFF.admin);
       await page.goto("/admin/dev-forcar-erro");
       await expect(page.getByTestId("erro-painel")).toBeVisible({ timeout: 90_000 });
       await context.setOffline(true);
       await expect(page.getByTestId("erro-painel")).toContainText("Parece que a internet caiu", { timeout: 20_000 });
-      expect(await page.locator("body").innerText()).not.toMatch(/12 horas|guardado/);
+      expect(await page.locator("body").innerText()).toMatch(/guardado neste computador por 12 horas/);
       await context.setOffline(false);
       await expect(page.getByTestId("erro-painel")).toContainText("Pode ser a internet ou um problema nosso.", { timeout: 20_000 });
     });

@@ -7,6 +7,7 @@ import { storeDefaults } from "@config/store";
 import { AdminShell } from "@/components/admin/shell";
 import { AccountActions } from "@/components/admin/account-actions";
 import { getNavBadges } from "@/modules/insights/insights.service";
+import { DraftLifecycle, DraftScope, DraftSweepWhenSignedOut } from "@/components/admin/draft-guard";
 import { signOutAction } from "./actions";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -14,7 +15,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (!user) {
     // sem sessão do servidor (B1): só as telas de entrada chegam aqui — o middleware manda as rotas protegidas para o login
     // (sessão vencida, revogada ou de usuário desativado), e cada página protegida usa `requireCurrentUser`
-    return <div className="adm min-h-screen bg-ad-base text-ad-ink">{children}</div>; // /admin/login (mesmo tema do painel)
+    // quem chegou aqui saiu ou foi desconectado: nenhum rascunho fica no navegador (R-234 B)
+    return <div className="adm min-h-screen bg-ad-base text-ad-ink"><DraftSweepWhenSignedOut />{children}</div>; // /admin/login (mesmo tema do painel)
   }
   // senha provisória: nada do painel antes da troca (os services também barram — isto é só a experiência)
   if (user.mustChangePassword) {
@@ -34,5 +36,6 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   // e só os ícones (menu recolhido, onde o texto não cabia: UIUX_MENU_E_LINKS.md §9). `key`: o shell renderiza o nó ao lado do ícone (lista de filhos); sem ela o React avisa em modo dev
   const sair = <AccountActions key="conta" signOutAction={signOutAction} />;
   const sairCompacto = <AccountActions key="conta-compacta" compact signOutAction={signOutAction} />;
-  return <AdminShell nav={nav} user={{ name: user.name, roles: user.roles }} storeName={storeDefaults.name} signOut={sair} signOutCompact={sairCompacto} badges={badges}>{children}</AdminShell>;
+  // rascunho local (R-234 B): a PESSOA da sessão do servidor é a dona do rascunho; o "Sair" apaga todos
+  return <DraftScope userId={user.id}><DraftLifecycle /><AdminShell nav={nav} user={{ name: user.name, roles: user.roles }} storeName={storeDefaults.name} signOut={sair} signOutCompact={sairCompacto} badges={badges}>{children}</AdminShell></DraftScope>;
 }
