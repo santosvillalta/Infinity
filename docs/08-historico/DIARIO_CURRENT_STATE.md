@@ -368,3 +368,29 @@ PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 
 - Recusado pelo dono: o aviso de "a imagem não pôde ser montada"; no lugar, a imagem nunca falta.
 - O backup não muda (decisão da coordenação): a tabela da imagem entra como as outras.
 - 29/12, depois da revisão: ordem de atualização igual à da compra (R-245), itens lidos em lote, lista com todos os links que valem, aviso do que ficou de fora do carrinho, teto por linha, imagem sem busca fora e com prazo, `noindex` também no cabeçalho da página, e testes de navegador do caminho inteiro.
+
+## R-242 e R-238 parte 2 — complementos da compra (Arq 56, 30/12)
+
+- Compra sem conta passa a tomar o cadastro do e-mail antes do carrinho, na mesma ordem das demais (R-242).
+- Kit sem as peças informadas: o cliente lê o texto aprovado; o painel mostra qual kit à venda está assim (R-238). A recusa não mudou.
+- Resumo da compra com 1 pacote sem o total repetido (mesma função da página do carrinho por link); aviso de produto indisponível no cartão da lista de carrinhos.
+- Carrinho por link: nome e arquivos da marca vêm de `config/store.ts`; a imagem saiu idêntica (conferida por impressão digital antes e depois).
+- Documentos: ordem da volta do R-232; `last_order_id` no modelo de dados.
+- Teste intermitente de acesso de emergência: a causa era a data do registro sair alguns milissegundos à frente do relógio usado como fim do período; a janela do teste ganhou folga. O produto não mudou.
+
+- 30/12: foto atualizada com a instalação de `003b6bbe` (#272 a #277), a pedido da coordenação.
+
+## R-243 — cliques seguidos no + do carrinho (Arq 56, 30/12)
+
+- Antes: cada clique gravava e desligava os botões; cinco toques viravam três unidades, e o foco do teclado ia para o topo.
+- Depois: o número muda na hora, uma gravação no fim; valores antigos viram "Atualizando…"; o checkout espera; sem resposta em 10 s, avisa e relê o carrinho.
+- Estoque que caiu em várias linhas: um ajuste só no servidor (conta uma alteração no limite).
+- A regra de preço, estoque, limite e pedido não mudou.
+- Acertos da revisão (30/12): voltar/avançar relê o carrinho antes de aceitar cliques; prazo por gravação, com teto; linha travada não recarrega a página nem perde a outra; "Remover" com prazo e aviso; busca do topo grava antes de sair; "Você economiza" espera o servidor.
+
+## R-227 B2 — botão Excluir (Arq 56, 30/12)
+
+- Aba "Arquivados": "Excluir", só Administrador, com confirmação (foto, nome, código). Marca `deleted_at`; histórico, fotos e código ficam.
+- Recusa com o motivo: pedido, venda do ML, orçamento, avaliação, pergunta, atendimento, reserva, carrinho no prazo, carrinho por link que vale,
+  peça de kit, anúncio do ML, estoque maior que zero.
+- Migration só de dados (`products.delete`), com rollback. Passo a passo do suporte para desfazer no `PRODUTOS_ARQUIVADOS.md` §3.4, ensaiado em teste.

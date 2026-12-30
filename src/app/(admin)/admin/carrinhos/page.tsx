@@ -8,7 +8,7 @@ import { whatsappHref } from "@/modules/shared-cart/share-message";
 import { absoluteUrl } from "@/modules/seo/seo.service";
 import { formatBRL } from "@/lib/money";
 import { disableSharedCartAction } from "./actions";
-import { situation } from "./format";
+import { situation, unavailableText } from "./format";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Carrinho para cliente" };
@@ -28,11 +28,13 @@ export default async function SharedCartsPage() {
       <ul className="grid max-w-2xl gap-3">{carts.map((c) => {
         const link = absoluteUrl(`/separado/${c.code}`);
         const s = situation(c);
+        const warning = c.status === "active" ? unavailableText(c.unavailableCount) : null;
         return (<li key={c.id}><Card className="grid gap-3 p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <Link href={`/admin/carrinhos/${c.id}`} className="ui-link font-semibold">{c.name}</Link>
               <p className="text-sm text-ad-muted">{c.itemCount} {c.itemCount === 1 ? "item" : "itens"} · {formatBRL(c.totalCents)} hoje</p>
+              {warning && <p className="mt-1 text-sm font-medium text-ad-warning">{warning}</p>}
             </div>
             <Badge tone={s.tone}>{s.label}</Badge>
           </div>

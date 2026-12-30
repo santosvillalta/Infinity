@@ -74,6 +74,8 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
       await expect(page.getByRole("heading", { name: "Finalizar pedido" })).toBeVisible();
       await expect(page.getByText(unidade.name).first()).toBeAttached();
       await expect(page.getByText(pacote.name).first()).toBeAttached();
+      // resumo da compra: com 1 pacote, o total físico não repete o rótulo
+      await expect(page.getByText("2 pacotes de 100 unidades · 200 unidades").first()).toBeAttached();
       await page.context().close();
     });
 

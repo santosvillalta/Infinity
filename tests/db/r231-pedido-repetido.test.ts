@@ -207,6 +207,9 @@ describe("R-231 — quando o pedido já criado NÃO é devolvido (fica a respost
     ["telefone", (s) => { s.phone = "11888880000"; }],
     ["observação", (s) => { s.notes = "entregar à tarde"; }],
     ["sem os valores revisados", (s) => { delete (s as { expected?: unknown }).expected; }],
+    // r271, N-2: as duas comparações que não tinham teste
+    ["documento", (s) => { (s as { document?: string }).document = "52998224725"; }],
+    ["desconto do parceiro na tela", (s) => { s.expected.partnerDiscount = true; }],
   ];
   it.each(telaDiferente)("outra tela: %s", async (_nome, mudar) => {
     const { t, a, um } = await cenario();

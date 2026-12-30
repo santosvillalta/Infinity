@@ -145,7 +145,7 @@ for (const v of VIEWS) test.describe(`guias no painel — ${v.name}`, () => {
   test("criar, ordenar, arquivar e recuperar", async ({ page }) => {
     await staffLogin(page, E2E_STAFF.admin);
     await page.goto("/admin/guias");
-    await page.getByRole("button", { name: "Novo guia" }).click();
+    await page.getByRole("button", { name: "Novo guia", exact: true }).click();   // exato: com guias já criadas por outros testes, "Subir/Descer: Novo guia" também casam
     await expect(page).toHaveURL(/\/admin\/guias\/(?!textos)[^/]+$/);
     const title = `Guia de teste ${v.name}`;
     await page.getByLabel("Título da página").fill(title);

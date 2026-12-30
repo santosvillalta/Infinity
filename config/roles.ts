@@ -26,6 +26,8 @@ export const permissions = [
   "customers.overview",
   // R-232: carrinho montado e enviado por link (aba "Carrinho para cliente") — só o Administrador (dono, 29/12).
   "shared_carts.write",
+  // R-227 B2: excluir produto arquivado (tira da loja e do painel) — só o Administrador (dono, 27/12). `products.write` (Estoque) não exclui.
+  "products.delete",
 ] as const;
 export type Permission = (typeof permissions)[number];
 

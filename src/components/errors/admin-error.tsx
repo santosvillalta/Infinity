@@ -1,14 +1,15 @@
 "use client";
 import { usePathname, useRouter } from "next/navigation";
-import { startTransition } from "react";
+import { startTransition, useEffect } from "react";
 import { Button, ButtonLink, Card } from "@/components/admin/ui";
+import { clearPending } from "@/lib/draft-store";
 import { ERROR_TEXT, adminSectionFor } from "@/lib/error-screen";
 import { useOnline } from "./use-online";
 
 /**
  * R-234 parte A: corpo da tela de erro do PAINEL (usado por `(admin)/admin/error.tsx` e por `app/error.tsx`). Sem banco, serviços nem sessão.
- * Mostra só o `digest` (código curto do Next que casa com o registro do servidor), nunca a mensagem do erro. NÃO promete guardar o que a
- * pessoa digitou: isso só entra na parte B, junto com o rascunho local.
+ * Mostra só o `digest` (código curto do Next que casa com o registro do servidor), nunca a mensagem do erro. A promessa de guardar o que a
+ * pessoa digitou (12 horas, textos longos) é a da parte B e vale porque `draft-guard.tsx` existe de verdade (testes: rascunho-local.test.ts).
  * `offline`: só para teste (força a variante "internet caiu"); sem ele, acompanha `navigator.onLine`.
  */
 export function AdminError({ error, reset, offline }: { error: Error & { digest?: string }; reset: () => void; offline?: boolean }) {
@@ -18,6 +19,8 @@ export function AdminError({ error, reset, offline }: { error: Error & { digest?
   const T = ERROR_TEXT.admin;
   const section = adminSectionFor(pathname);
   const sem = offline ?? !online;
+  // a tela de erro é a resposta ao envio que acabou de sair: o texto continua guardado e a resposta de OUTRA tela não pode apagá-lo (r286 M1)
+  useEffect(() => { try { clearPending(window.sessionStorage); } catch { /* sem armazenamento da aba: nada a limpar */ } }, []);
   return (
     <Card className="mx-auto mt-4 max-w-xl p-6">
       <div role="alert" data-testid="erro-painel">

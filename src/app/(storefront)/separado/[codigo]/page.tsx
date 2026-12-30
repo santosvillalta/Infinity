@@ -1,3 +1,4 @@
+import { storeDefaults } from "@config/store";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cache } from "react";
@@ -20,7 +21,7 @@ const load = cache(async (codigo: string) => openSharedPage(codigo, await truste
 export async function generateMetadata({ params }: { params: Promise<{ codigo: string }> }): Promise<Metadata> {
   const { codigo } = await params;
   const link = await load(codigo);
-  const title = "Seu carrinho na Infinity LED", description = "Confira os itens e coloque no carrinho.";
+  const title = `Seu carrinho na ${storeDefaults.name}`, description = "Confira os itens e coloque no carrinho.";
   // o endereço muda quando a imagem muda (o WhatsApp guarda a prévia por endereço)
   const version = link.kind === "ok" ? (await storedCardVersion(link.view.id)) ?? "0" : "loja";
   const image = absoluteUrl(`/separado/${encodeURIComponent(codigo)}/imagem/${version}`);
