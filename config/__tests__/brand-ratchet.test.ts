@@ -7,7 +7,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { BRAND_HOME, brandMentions, scanBrand } from "../../scripts/ops/brand-ratchet";
+import { BRAND_HOME, brandMentions, brandPlaces, formatPlaces, scanBrand } from "../../scripts/ops/brand-ratchet";
 
 const ROOT = path.resolve(__dirname, "../..");
 const BASELINE_FILE = path.join(ROOT, "config/brand-baseline.json");
@@ -44,6 +44,10 @@ describe("detector da catraca (scripts/ops/brand-ratchet.ts, analisador do TypeS
     expect(n(`const t = \`${"$"}{${W}}\`;`)).toBe(0);                       // número dentro de ${...} de um texto de modelo
     expect(n(`"Dica: ${W}"`)).toBe(1);                                  // dentro de aspas é texto
   });
+  it("aponta a linha e a coluna de cada menção (a partir de 1)", () => {
+    expect(brandPlaces(`const a = 1;\n  const b = "da ${W}";`, "a.ts")).toEqual([{ line: 2, col: 17 }]);
+    expect(formatPlaces(brandPlaces(`<p>\n  ${W} e "${W}"\n</p>`))).toBe("2:3, 2:15");
+  });
   it("nomes de variável e de campo não são texto de tela", () => {
     expect(n(`const respostaDa${W} = 1; obj.respostaDa${W};`)).toBe(0);
   });
@@ -67,7 +71,8 @@ describe("catraca — só desce", () => {
   }
 
   it("nenhum arquivo passa do número dele e não entra arquivo novo", () => {
-    const worse = Object.keys(real).filter((f) => !(f in baseline) || real[f] > baseline[f]).map((f) => `${f}: ${real[f]} (baseline ${baseline[f] ?? "arquivo novo"})`);
+    const worse = Object.keys(real).filter((f) => !(f in baseline) || real[f] > baseline[f])
+      .map((f) => `${f}: ${real[f]} (baseline ${baseline[f] ?? "arquivo novo"}) — menções em linha:coluna ${formatPlaces(brandPlaces(readFileSync(path.join(ROOT, f), "utf8"), f))}`);
     expect(worse, "texto novo com o nome da marca: use `brand` de src/lib/brand-text.ts").toEqual([]);
   });
   it("quando o número desce, o baseline desce junto (obriga a anotar o progresso)", () => {
