@@ -147,7 +147,10 @@ export const supportConfig = {
   /**
    * Retry de e-mail: tentativas e espera mínima entre elas. R-241 B-1: `sendLockMs` = quanto a linha fica "reservada" enquanto o
    * envio está em andamento (só se o envio falhar de verdade ela volta para `minDelayMs`; se o processo cair no meio, o aviso
-   * atrasa até esse prazo, nunca some); `recordRetryMs` = esperas para repetir SÓ a gravação de "enviado" quando o e-mail já saiu.
+   * atrasa até esse prazo, nunca some); `recordRetryMs` = esperas para repetir SÓ a gravação de "enviado" quando o e-mail já saiu —
+   * UMA repetição curta (r288 B1: quem chamou, inclusive o cliente e o aviso do Mercado Pago, não fica preso; o resto é a reserva, a
+   * chave do provedor e a fila); `workerBudgetMs` = teto de tempo da tarefa `retry-notifications` por rodada (a fila de tarefas roda uma
+   * de cada vez: estourou, o resto fica para a próxima rodada e a expiração de reserva e a consulta de pagamentos não esperam).
    */
   /**
    * R-241 B-2 — avisos de PEDIDO PAGO (pagamento aprovado ao cliente, venda ao dono e ao parceiro): nascem junto com o pagamento e são
@@ -155,7 +158,7 @@ export const supportConfig = {
    * Passou do teto: não envia mais, fica visível (`failed`) e registra `notification.expired`. Os demais avisos seguem em `emailRetry`.
    */
   orderNoticeRetry: { maxAgeMs: 48 * 60 * 60_000, delaysMs: [5, 15, 60, 180, 360, 720, 1440].map((m) => m * 60_000) as readonly number[] },
-  emailRetry: { maxAttempts: 4, minDelayMs: 5 * 60_000, batch: 25, sendLockMs: 60 * 60_000, recordRetryMs: [2_000, 10_000, 30_000] as readonly number[] },
+  emailRetry: { maxAttempts: 4, minDelayMs: 5 * 60_000, batch: 25, sendLockMs: 60 * 60_000, recordRetryMs: [2_000] as readonly number[], workerBudgetMs: 30_000 },
   /**
    * "Falar com o cliente" (conversa iniciada pela loja — docs/03-funcionalidades/FALAR_COM_O_CLIENTE.md §3): enquanto o cliente
    * não vê nem responde, no máximo um aviso por e-mail a cada `noticeGapHours` por conversa.

@@ -68,10 +68,12 @@ async function renderSupport(template: SupportTemplate, caseId: string, eventKey
 /**
  * Chave de idempotência do provedor (R-241 B-1): `<event_key>:<hash do conteúdo>`. Mesmo aviso e mesmo conteúdo → o provedor não envia
  * de novo (24 h no Resend); conteúdo diferente (o texto é montado na hora) → chave diferente, o aviso sai ("na dúvida, enviar" — e evita
- * o 409 do provedor para a mesma chave com outro corpo). Destinatário só entra no hash. Cabe em 256 caracteres.
+ * o 409 do provedor para a mesma chave com outro corpo). r288 B3: o conteúdo é TUDO que o provedor recebe — destinatário, assunto, texto,
+ * HTML e cabeçalhos (foto trocada entre duas tentativas = chave nova, não 409). Destinatário só entra no hash. Cabe em 256 caracteres.
  */
-export function deliveryIdempotencyKey(eventKey: string, m: { to: string; subject: string; text: string }) {
-  const h = createHash("sha256").update(`${m.to}\n${m.subject}\n${m.text}`).digest("hex").slice(0, 24);
+export function deliveryIdempotencyKey(eventKey: string, m: { to: string; subject: string; text: string; html?: string; headers?: Record<string, string> }) {
+  const headers = m.headers ? JSON.stringify(Object.entries(m.headers).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : "-";
+  const h = createHash("sha256").update(`${m.to}\n${m.subject}\n${m.text}\n${m.html ?? ""}\n${headers}`).digest("hex").slice(0, 24);
   return `${eventKey.slice(0, 200)}:${h}`;
 }
 
@@ -88,10 +90,10 @@ export async function deliver(id: string, opts: { force?: boolean; now?: Date; r
   // for possível, o job não reenvia na hora; se o envio falhar de verdade, `fail()` traz a linha de volta para `minDelayMs` (5 min).
   const next = new Date(now.getTime() + supportConfig.emailRetry.sendLockMs);
   // claim atômico: duas chamadas simultâneas (pós-commit + job) → só uma passa
-  const claimed = await db.$queryRaw<{ id: string; template: string; entity_id: string; event_key: string; attempts: number }[]>`
+  const claimed = await db.$queryRaw<{ id: string; template: string; entity_id: string; event_key: string; attempts: number; created_at: Date }[]>`
     UPDATE notification_deliveries SET attempts = attempts + 1, next_attempt_at = ${next}, updated_at = ${now}
     WHERE id = ${id}::uuid AND status <> 'sent' AND (${!!opts.force} OR next_attempt_at <= ${now})
-    RETURNING id, template, entity_id::text, event_key, attempts`;
+    RETURNING id, template, entity_id::text, event_key, attempts, created_at`;
   const d = claimed[0];
   if (!d) return "skipped";
   const fail = async (code: DeliveryError, provider: string | null = null) => {
@@ -106,7 +108,7 @@ export async function deliver(id: string, opts: { force?: boolean; now?: Date; r
     : isAlertTemplate(d.template) ? renderAlertDelivery(d.template, d.entity_id, d.event_key)
     // perguntas públicas (PR 2): avisos ao cliente, sem o texto (product-feedback/question-notices.ts)
     // avaliações (PR 3): convite e texto ocultado, sem o texto (product-feedback/review-notices.ts)
-    : d.template.startsWith("review_") ? import("@/modules/product-feedback/review-notices").then((m) => (m.isReviewTemplate(d.template) ? m.renderReviewNotice(d.template, d.entity_id) : { error: "entity_missing" as const }))
+    : d.template.startsWith("review_") ? import("@/modules/product-feedback/review-notices").then((m) => (m.isReviewTemplate(d.template) ? m.renderReviewNotice(d.template, d.entity_id, d.created_at) : { error: "entity_missing" as const }))
     : d.template.startsWith("product_question_") ? import("@/modules/product-feedback/question-notices").then((m) => (m.isQuestionTemplate(d.template) ? m.renderQuestionNotice(d.template, d.entity_id) : { error: "entity_missing" as const }))
     : renderSupport(d.template as SupportTemplate, d.entity_id, d.event_key)).catch(() => ({ error: "send_failed" as const }));
   if ("alreadySent" in r) {                                                          // o envio antigo já avisou este pedido: fecha a linha, sem e-mail
@@ -120,11 +122,12 @@ export async function deliver(id: string, opts: { force?: boolean; now?: Date; r
   // 1) ENVIO: só aqui uma falha é "falha de envio" (recuperável)
   let providerId: string | null = null;
   try {
-    providerId = (await sender.send({ to: r.to, ...r.mail, idempotencyKey: deliveryIdempotencyKey(d.event_key, { to: r.to, subject: r.mail.subject, text: r.mail.text }) })).id;
+    providerId = (await sender.send({ to: r.to, ...r.mail, idempotencyKey: deliveryIdempotencyKey(d.event_key, { to: r.to, subject: r.mail.subject, text: r.mail.text, html: r.mail.html, headers: r.mail.headers }) })).id;
   } catch {
     return fail("send_failed", sender.id);
   }
-  // 2) GRAVAÇÃO de "enviado": o e-mail JÁ SAIU. Nunca volta para o caminho de falha (o job reenviaria); repete só a gravação.
+  // 2) GRAVAÇÃO de "enviado": o e-mail JÁ SAIU. Nunca volta para o caminho de falha (o job reenviaria); repete só a gravação, UMA vez
+  //    e depressa (r288 B1): quem chamou (cliente, aviso do Mercado Pago, tarefa da fila) não fica preso; a reserva + a chave do provedor cobrem o resto.
   const waits = opts.recordRetryMs ?? supportConfig.emailRetry.recordRetryMs;
   for (let i = 0; i <= waits.length; i++) {
     try {
@@ -157,7 +160,7 @@ async function expireStaleOrderNotices(now: Date) {
 }
 
 /** Job `retry-notifications`: pendentes esquecidas (processo caiu antes do envio) e falhas recuperáveis. Avisos de pedido pago: até 48 h, esperas crescentes; os demais: teto de tentativas. */
-export async function retryDeliveries(now = new Date()) {
+export async function retryDeliveries(now = new Date(), opts: { budgetMs?: number } = {}) {
   await expireStaleOrderNotices(now).catch(() => undefined);
   const cutoff = new Date(now.getTime() - supportConfig.orderNoticeRetry.maxAgeMs);
   const due = await db.notificationDelivery.findMany({
@@ -166,7 +169,12 @@ export async function retryDeliveries(now = new Date()) {
       { OR: [{ template: { notIn: [...ORDER_PAID_TEMPLATES] }, attempts: { lt: supportConfig.emailRetry.maxAttempts } }, { template: { in: [...ORDER_PAID_TEMPLATES] }, createdAt: { gte: cutoff } }] }] },
     orderBy: { nextAttemptAt: "asc" }, take: supportConfig.emailRetry.batch, select: { id: true } });
   const out = { sent: 0, failed: 0, skipped: 0 };
-  for (const x of due) out[await deliver(x.id, { now })] += 1;
+  // r288 B1: teto de tempo por rodada (a fila de tarefas roda uma de cada vez). Estourou → o resto fica vencido e entra na próxima rodada (5 min).
+  const budget = opts.budgetMs ?? supportConfig.emailRetry.workerBudgetMs; const t0 = Date.now();
+  for (const x of due) {
+    if (Date.now() - t0 >= budget && out.sent + out.failed + out.skipped > 0) break;
+    out[await deliver(x.id, { now })] += 1;
+  }
   return out;
 }
 
