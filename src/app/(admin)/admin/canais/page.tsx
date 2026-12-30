@@ -7,6 +7,7 @@ import { formatBRL } from "@/lib/money";
 import { PageHeader, Section, Feedback, DataTable, THead, TH, TBody, TR, TD } from "@/components/admin/ui";
 import { PeriodFilter, Delta, qs } from "@/components/admin/insights-ui";
 import { pct1 } from "@/components/admin/analytics-ui";
+import { brand } from "@/lib/brand-text";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,7 @@ export default async function ChannelsPage({ searchParams }: { searchParams: Pro
   const linhas = [["site", o.current.site, o.previous.site], ["mercado_livre", o.current.mercado_livre, o.previous.mercado_livre], ["total", o.current.total, o.previous.total]] as const;
   const ind = (m: string, canal: "site" | "mercado_livre" | "total") => `/admin/indicadores/${m}${qs({ ...base, canal: canal === "total" ? "all" : canal })}`;
   return (<div>
-    <PageHeader title="Por canal" description={`${o.range.label} · Total = Site Infinity + Mercado Livre. Nenhum canal é declarado “melhor”: compare pelos números.`} />
+    <PageHeader title="Por canal" description={`${o.range.label} · Total = Site ${brand.name} + Mercado Livre. Nenhum canal é declarado “melhor”: compare pelos números.`} />
     {erro && <Feedback kind="error">{erro}</Feedback>}
     <PeriodFilter base="/admin/canais" f={f} />
     <Section title="Resultado por canal" description="Clique no nome do canal para a página dele, ou num valor para ver os pedidos que o formam.">

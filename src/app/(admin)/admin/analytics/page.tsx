@@ -8,6 +8,7 @@ import { resolveRange } from "@/modules/insights/insights.service";
 import { PageHeader, Section, Feedback, ButtonLink } from "@/components/admin/ui";
 import { PeriodFilter, qs } from "@/components/admin/insights-ui";
 import { FunnelView, AnalyticsExtraFilters } from "@/components/admin/analytics-ui";
+import { brand } from "@/lib/brand-text";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,7 @@ export default async function FunnelPage({ searchParams }: { searchParams: Promi
   const [r, categories] = await Promise.all([getFunnel(user, f), db.category.findMany({ where: { deletedAt: null, isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } })]);
   const produto = f.produto ? await db.product.findUnique({ where: { id: f.produto }, select: { name: true } }) : null;
   return (<div>
-    <PageHeader title="Funil de compra" description={`Site Infinity · ${r.range.label}${produto ? ` · ${produto.name}` : ""}`}
+    <PageHeader title="Funil de compra" description={`Site ${brand.name} · ${r.range.label}${produto ? ` · ${produto.name}` : ""}`}
       actions={<><ButtonLink href={`/admin/analytics/produtos${qs(f)}`} variant="secondary" size="sm">Comparar produtos</ButtonLink><ButtonLink href="/admin/canais" variant="secondary" size="sm">Por canal</ButtonLink></>} />
     {erro && <Feedback kind="error">{erro} Mostrando os últimos 30 dias.</Feedback>}
     <PeriodFilter base="/admin/analytics" f={f} />

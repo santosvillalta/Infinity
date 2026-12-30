@@ -5,6 +5,7 @@ import { currentSessionToken, requireCustomer } from "@/lib/customer-session";
 import { deletionStatus } from "@/modules/privacy/privacy-account.service";
 import { pendingEmailChange } from "@/modules/privacy/email-change.service";
 import { DeleteAccountForm, DownloadDataForm, EmailChangeForm } from "@/components/store/account/privacy-forms";
+import { brand } from "@/lib/brand-text";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Seus dados e privacidade", robots: { index: false } };
@@ -45,7 +46,7 @@ export default async function AccountPrivacy({ searchParams }: { searchParams: P
       <div className="mb-5 mt-1 grid gap-2 text-sm text-st-muted">
         <p>A exclusão acontece <strong className="text-st-ink">{privacyAccount.deletion.graceDays} dias</strong> depois do pedido. Até lá, você pode cancelar aqui ou pelo link que mandamos por e-mail.</p>
         <p><strong className="text-st-ink">O que apagamos:</strong> do seu cadastro, o nome, o telefone, o CPF/CNPJ, os endereços salvos, a senha e o acesso pelo site. Suas mensagens viram “removido a pedido do titular”, e as perguntas que ainda não tinham resposta são apagadas.</p>
-        <p><strong className="text-st-ink">O que continua na loja, sem o seu nome:</strong> as perguntas já respondidas e as avaliações que você publicou (a avaliação passa a aparecer como “Cliente da Infinity”), sem ligação com você ou com o pedido. Se não quiser que fiquem, apague cada uma em “Perguntas” e “Avaliações” antes de pedir a exclusão.</p>
+        <p><strong className="text-st-ink">O que continua na loja, sem o seu nome:</strong> as perguntas já respondidas e as avaliações que você publicou (a avaliação passa a aparecer como “Cliente {brand.of}”), sem ligação com você ou com o pedido. Se não quiser que fiquem, apague cada uma em “Perguntas” e “Avaliações” antes de pedir a exclusão.</p>
         <p><strong className="text-st-ink">O que fica guardado:</strong> os pedidos e as notas fiscais, com o nome, o CPF/CNPJ e o endereço da compra, até o fim do 5º ano depois da compra, sem acesso pelo site, porque a lei exige.</p>
         <p>Com pedido em andamento, pagamento a confirmar, devolução ou conversa aberta, não dá para pedir a exclusão agora: quando tudo terminar (e passados 7 dias da entrega), peça aqui. Se algo começar durante os 7 dias, a exclusão não é feita e avisamos você.</p>
         {del?.lastBlockedAt && !del.pending && <p className="text-amber-900 dark:text-amber-200">O último pedido de exclusão, em {fmt(del.lastBlockedAt)}, não foi concluído porque havia algo em andamento. Você pode pedir de novo.</p>}

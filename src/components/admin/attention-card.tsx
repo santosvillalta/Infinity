@@ -4,6 +4,7 @@ import type { AttentionItem } from "@/modules/attention/attention.service";
 import { PRIORITY_LABEL, LEVEL_LABEL } from "@/modules/attention/attention.service";
 import { ACTION_LABEL } from "@/modules/ai/interpretation";
 import { STATE_LABEL } from "@config/attention";
+import { brand } from "@/lib/brand-text";
 
 const PRI = {
   alta: { icon: "✕", cls: "border-red-300 dark:border-red-900", tag: "bg-red-50 text-red-800 ring-red-200 dark:bg-red-950 dark:text-red-200 dark:ring-red-900" },
@@ -22,7 +23,7 @@ export function AttentionCard({ item, actions }: { item: AttentionItem; actions?
     <article className={cn("rounded-lg border bg-white p-4 dark:bg-slate-900", p.cls)} aria-label={item.title}>
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium ring-1 ring-inset", p.tag)}><span aria-hidden="true">{p.icon}</span>{PRIORITY_LABEL[item.priority]}</span>
-        <span className="text-slate-500">{item.familyLabel} · {item.product ? item.product.name : item.channel === "site" ? "Site Infinity" : "Loja"} · {item.period}</span>
+        <span className="text-slate-500">{item.familyLabel} · {item.product ? item.product.name : item.channel === "site" ? `Site ${brand.name}` : "Loja"} · {item.period}</span>
         <span className="ml-auto text-slate-600 dark:text-slate-400">Confiança {CONF[item.confidence]}</span>
       </div>
       <p className="mt-2 flex flex-wrap items-center gap-2 text-xs">
@@ -42,8 +43,8 @@ export function AttentionCard({ item, actions }: { item: AttentionItem; actions?
       </dl>
       {item.insights.length > 1 && <p className="mt-2 text-xs text-slate-500">Sinais agrupados: {item.insights.map((i) => i.title).join(" · ")}</p>}
       <p className="mt-2 text-sm"><span className="font-medium">Próxima ação:</span> {item.nextAction}</p>
-      {item.ai && <section aria-label="Análise da Infinity" className="mt-3 rounded-md border border-dashed border-slate-300 p-3 text-sm dark:border-slate-700">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Análise da Infinity <span className="font-normal normal-case">· IA{item.ai.status === "stale" ? " · pode estar desatualizada" : ""}</span></p>
+      {item.ai && <section aria-label={`Análise ${brand.of}`} className="mt-3 rounded-md border border-dashed border-slate-300 p-3 text-sm dark:border-slate-700">
+        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{`Análise ${brand.of}`} <span className="font-normal normal-case">· IA{item.ai.status === "stale" ? " · pode estar desatualizada" : ""}</span></p>
         <p className="mt-1">{item.ai.interpretation.summary}</p>
         <ol className="ml-5 mt-1 list-decimal text-xs">{item.ai.interpretation.recommended_actions.map((a, k) => <li key={k}>{ACTION_LABEL[a.category]}: {a.text}</li>)}</ol>
       </section>}

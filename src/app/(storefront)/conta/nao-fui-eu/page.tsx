@@ -3,6 +3,7 @@ import { revertInfo } from "@/modules/privacy/email-change.service";
 import { Card } from "@/components/store/account/auth-forms";
 import { PrivacyLinkForm } from "@/components/store/account/privacy-link-form";
 import { ExpiredLinkNotice } from "@/components/store/account/expired-link-notice";
+import { brand } from "@/lib/brand-text";
 
 export const dynamic = "force-dynamic";
 // o token do link não vai para outro site pelo Referer
@@ -18,7 +19,7 @@ export default async function RevertEmailPage({ searchParams }: { searchParams: 
     <div className="mt-6"><Card>
       {info.valid ? <>
         <PrivacyLinkForm kind="revert" token={token} label="Não fui eu: desfazer a troca">
-          <p className="mb-3 text-sm text-st-muted">O e-mail da sua conta na Infinity foi trocado. Se não foi você, desfaça aqui:</p>
+          <p className="mb-3 text-sm text-st-muted">O e-mail da sua conta {brand.in} foi trocado. Se não foi você, desfaça aqui:</p>
           <ul className="mb-5 list-disc space-y-1 pl-5 text-sm text-st-muted">
             <li>a conta volta a usar este e-mail;</li>
             <li>todas as sessões abertas são encerradas;</li>

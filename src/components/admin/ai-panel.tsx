@@ -1,5 +1,6 @@
 import type { StoredInterpretation } from "@/modules/ai/ai-insights.service";
 import { ACTION_LABEL } from "@/modules/ai/interpretation";
+import { brand } from "@/lib/brand-text";
 
 const CONF = { alta: "alta", media: "média", baixa: "baixa" } as const;
 
@@ -19,8 +20,8 @@ export function AiPanel({ insightId, stored, available, hidden, action }: {
     </form>
   );
   return (
-    <section aria-label="Análise da Infinity" className="mt-3 rounded-md border border-dashed border-slate-300 p-3 text-sm dark:border-slate-700">
-      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Análise da Infinity <span className="font-normal normal-case">· gerada por IA a partir dos números acima</span></p>
+    <section aria-label={`Análise ${brand.of}`} className="mt-3 rounded-md border border-dashed border-slate-300 p-3 text-sm dark:border-slate-700">
+      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{`Análise ${brand.of}`} <span className="font-normal normal-case">· gerada por IA a partir dos números acima</span></p>
       {!available && !stored && <p className="mt-1 text-xs text-slate-500">Interpretação por IA indisponível. Os dados e a sugestão acima continuam válidos.</p>}
       {available && !stored && form("Gerar análise", false)}
       {stored && <>

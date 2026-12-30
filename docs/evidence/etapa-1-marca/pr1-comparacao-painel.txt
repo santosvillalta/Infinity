@@ -1,0 +1,29 @@
+# Etapa 1 — passo 1 (marca): comparação das telas do painel, antes (main) × depois (este PR)
+# Mesmo banco de teste (dados inventados), mesmo servidor de desenvolvimento, admin de teste com 2FA. Duas fotos do ANTES (para medir o ruído) e uma do DEPOIS.
+# Texto = document.body.innerText sem as linhas do passo de confirmação por código (o contador de minutos muda sozinho). HTML = innerHTML sem scripts, comentários do React e ids gerados.
+# Resultado do HTML: igual nas telas sem ruído; nas demais só difere o elemento <next-route-announcer> que o Next acrescenta depois de uma navegação (conferido abrindo duas telas com o código novo e com o da main no mesmo instante).
+
+tela                          linhas  texto(antes1)     texto(antes2)     texto(depois)     texto
+/admin/login/codigo           12      e64e0d92a7c59db0  e64e0d92a7c59db0  e64e0d92a7c59db0  IGUAL
+/admin                        248     9e789a1501189867  9e789a1501189867  9e789a1501189867  IGUAL
+/admin/analytics              97      a03970bb22c8d414  a03970bb22c8d414  a03970bb22c8d414  IGUAL
+/admin/atencao                278     8d412617313eebd3  8d412617313eebd3  8d412617313eebd3  IGUAL
+/admin/avaliacoes             59      5672c417808f9ff7  5672c417808f9ff7  5672c417808f9ff7  IGUAL
+/admin/canais                 65      099a1bbebb6835c8  099a1bbebb6835c8  099a1bbebb6835c8  IGUAL
+/admin/empresa                72      0e53cd75a59b1364  0e53cd75a59b1364  0e53cd75a59b1364  IGUAL
+/admin/insights               249     c34f4ef3bde61517  c34f4ef3bde61517  c34f4ef3bde61517  IGUAL
+/admin/promocoes              130     24b5d7075fd2f2b2  24b5d7075fd2f2b2  24b5d7075fd2f2b2  IGUAL
+/admin/seguranca/ativar       24      de8cce3096e8303e  de8cce3096e8303e  de8cce3096e8303e  IGUAL
+/admin/parceiros              48      4ce84c02ba083bc3  4ce84c02ba083bc3  4ce84c02ba083bc3  IGUAL
+/admin/guias                  56      e198fbe78ff33e73  e198fbe78ff33e73  e198fbe78ff33e73  IGUAL
+/admin/pedidos                189     e600587c4953432a  e600587c4953432a  e600587c4953432a  IGUAL
+/admin/pos-venda              138     bb7bf4daf324dcc0  bb7bf4daf324dcc0  bb7bf4daf324dcc0  IGUAL
+/admin/atencao/<primeiro>     69      eafcfd53f304896e  eafcfd53f304896e  eafcfd53f304896e  IGUAL
+/admin/parceiros/<primeiro>   129     5208ab0288c1ee95  5208ab0288c1ee95  5208ab0288c1ee95  IGUAL
+/admin/pedidos/<primeiro>     174     e6e412c18bb8ee8d  e6e412c18bb8ee8d  e6e412c18bb8ee8d  IGUAL
+/admin/pos-venda/<primeiro>   86      aad0d41da8be139b  aad0d41da8be139b  aad0d41da8be139b  IGUAL
+
+RESULTADO: texto igual em todas as 18 telas.
+
+Catraca da marca: main 189 linhas em 84 arquivos -> este PR 169 linhas em 70 arquivos (14 arquivos do painel trocaram o nome escrito pelo `brand`).
+Não coberto pela captura (só pelo teste das formas): texto do código de recuperação baixado (componente de navegador), painel de análise por IA (só aparece com IA ligada) e a frase do selo quando o parceiro TEM logo.

@@ -3,6 +3,7 @@ import { useActionState, useId, useState } from "react";
 import { AlertTriangle, CheckCircle2, Eye, Loader2, Star } from "lucide-react";
 import { saveReviewAction, type ReviewFormState } from "@/app/(storefront)/minha-conta/avaliacoes/actions";
 import { useKeepForm } from "../../use-keep-form";
+import { brand } from "@/lib/brand-text";
 
 /** UUID v4 com getRandomValues (existe também fora de HTTPS). Só chave de idempotência — não é segredo. */
 function newKey() {
@@ -47,10 +48,10 @@ export function ReviewForm({ productSlug, number, version, initial, labels, name
     <fieldset className="grid gap-2">
       <legend className="mb-1 font-semibold">Como seu nome aparece</legend>
       <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-st-line px-3.5 text-[0.95rem]"><input type="radio" name="anonymous" value="0" defaultChecked={!initial?.anonymous} className="h-4 w-4" />{nameExample} <span className="text-st-muted">(primeiro nome e inicial)</span></label>
-      <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-st-line px-3.5 text-[0.95rem]"><input type="radio" name="anonymous" value="1" defaultChecked={initial?.anonymous} className="h-4 w-4" />Cliente da Infinity <span className="text-st-muted">(sem nome)</span></label>
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-st-line px-3.5 text-[0.95rem]"><input type="radio" name="anonymous" value="1" defaultChecked={initial?.anonymous} className="h-4 w-4" />Cliente {brand.of} <span className="text-st-muted">(sem nome)</span></label>
     </fieldset>
     <p className="flex gap-2.5 rounded-xl bg-st-soft px-3.5 py-3 text-sm leading-relaxed text-st-muted"><Eye className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-      Sua avaliação fica pública, com o selo &quot;Compra verificada&quot;. {token ? "Para apagar depois, peça pelo Atendimento a exclusão dos seus dados." : "Você pode editar ou apagar quando quiser."} A Infinity pode responder, mas não apaga avaliação por ser negativa.</p>
+      Sua avaliação fica pública, com o selo &quot;Compra verificada&quot;. {token ? "Para apagar depois, peça pelo Atendimento a exclusão dos seus dados." : "Você pode editar ou apagar quando quiser."} {brand.The} pode responder, mas não apaga avaliação por ser negativa.</p>
     <div aria-live="polite" className="empty:hidden">{state.error && <p role="alert" className="flex gap-2 rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{state.error}</p>}</div>
     <button type="submit" disabled={pending || rating === 0} className="st-btn st-btn-primary min-h-12 w-full disabled:opacity-60 sm:w-auto">
       {pending && <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden />}{pending ? "Salvando…" : number ? "Salvar avaliação" : "Publicar avaliação"}</button>

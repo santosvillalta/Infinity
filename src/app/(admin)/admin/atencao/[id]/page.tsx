@@ -11,6 +11,7 @@ import { PageHeader, Section, Card, Feedback, EmptyState } from "@/components/ad
 import { PageFeedback } from "@/components/admin/page-feedback";
 import { AttentionActions } from "@/components/admin/attention-actions";
 import { changeStateAction } from "../actions";
+import { brand } from "@/lib/brand-text";
 
 export const dynamic = "force-dynamic";
 const dt = (d: Date) => d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
@@ -23,7 +24,7 @@ export default async function AttentionDetailPage({ params, searchParams }: { pa
   const c = d.current; const t = d.tracking;
   const state = (t?.state ?? "aberto") as AttentionState;
   const familyLabel = c?.familyLabel ?? FAMILY_BY_ID_PREFIX.find((x) => x.family === t?.family)?.label ?? "Item";
-  const onde = c?.product?.name ?? d.product?.name ?? (t?.channel === "site" || c?.channel === "site" ? "Site Infinity" : "Loja");
+  const onde = c?.product?.name ?? d.product?.name ?? (t?.channel === "site" || c?.channel === "site" ? `Site ${brand.name}` : "Loja");
   const canWrite = user.permissions.includes("attention.write");
   return (<div>
     <PageHeader title={c?.title ?? `${onde}: ${familyLabel.toLowerCase()}`} breadcrumbs={[{ label: "Centro de atenção", href: "/admin/atencao" }, { label: familyLabel }]}
@@ -51,7 +52,7 @@ export default async function AttentionDetailPage({ params, searchParams }: { pa
 
     {c && c.insights.length > 1 && <Section title="Sinais agrupados"><ul className="ml-5 list-disc text-sm">{c.insights.map((i) => <li key={i.id}>{i.title}</li>)}</ul></Section>}
 
-    <Section title="Análise da Infinity" description="Interpretação por IA, sempre depois dos dados acima.">
+    <Section title={`Análise ${brand.of}`} description="Interpretação por IA, sempre depois dos dados acima.">
       {c?.ai ? <div className="text-sm">
         {c.ai.status === "stale" && <p className="text-xs text-amber-800 dark:text-amber-300">Os números mudaram desde esta análise.</p>}
         <p>{c.ai.interpretation.summary}</p><p className="mt-2 text-slate-700 dark:text-slate-300">{c.ai.interpretation.interpretation}</p>

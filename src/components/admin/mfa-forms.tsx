@@ -4,6 +4,7 @@ import { Button, ButtonLink, Feedback, inputClass } from "./ui";
 import { StepUpField } from "./step-up-field";
 import type { CodesState } from "@/app/(admin)/admin/seguranca/actions";
 import type { StepUpView } from "@/modules/auth/step-up";
+import { brand } from "@/lib/brand-text";
 
 type CodesAction = (s: CodesState, fd: FormData) => Promise<CodesState>;
 
@@ -14,7 +15,7 @@ type CodesAction = (s: CodesState, fd: FormData) => Promise<CodesState>;
 export function RecoveryCodesPanel({ codes, account, continueHref }: { codes: string[]; account: string; continueHref: string }) {
   const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
-  const text = [`Códigos de recuperação do painel da Infinity — ${account}`, "Cada código vale uma vez. Guarde em lugar seguro.", "", ...codes].join("\n");
+  const text = [`Códigos de recuperação do painel ${brand.of} — ${account}`, "Cada código vale uma vez. Guarde em lugar seguro.", "", ...codes].join("\n");
   const download = () => {
     const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
     const a = document.createElement("a"); a.href = url; a.download = "infinity-codigos-de-recuperacao.txt"; a.click(); URL.revokeObjectURL(url);

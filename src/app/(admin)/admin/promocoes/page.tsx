@@ -13,6 +13,7 @@ import { PageFeedback } from "@/components/admin/page-feedback";
 import { OpsAction } from "@/components/admin/ops-action";
 import { createEventAction, deactivateEventAction } from "./actions";
 import { brl, discountLabel, fmtDateTime, fmtDay, pct } from "./format";
+import { brand } from "@/lib/brand-text";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Central de promoções" };
@@ -137,7 +138,7 @@ export default async function PromotionsCentral({ searchParams }: { searchParams
       </Section>
       {canWrite && <OpsAction action={createEventAction} title="Adicionar data ao calendário" submitLabel="Adicionar data" defaultOpen actionKey="calendar.event">
         <FieldLabel label="Nome"><Input name="name" required minLength={2} maxLength={80} placeholder="Ex.: Feira de LED 2026" /></FieldLabel>
-        <FieldLabel label="Tipo"><Select name="kind" defaultValue="internal"><option value="internal">Campanha da Infinity</option><option value="sector">Setor</option><option value="marketplace">Marketplace</option><option value="seasonal">Data sazonal</option></Select></FieldLabel>
+        <FieldLabel label="Tipo"><Select name="kind" defaultValue="internal"><option value="internal">{`Campanha ${brand.of}`}</option><option value="sector">Setor</option><option value="marketplace">Marketplace</option><option value="seasonal">Data sazonal</option></Select></FieldLabel>
         <div className="grid grid-cols-2 gap-2"><FieldLabel label="Início"><Input name="startsOn" type="date" required /></FieldLabel><FieldLabel label="Fim"><Input name="endsOn" type="date" required /></FieldLabel></div>
         <FieldLabel label="Preparar com (dias de antecedência)"><Input name="prepDays" type="number" min={0} max={90} defaultValue={14} inputMode="numeric" /></FieldLabel>
         <FieldLabel label="Observações (opcional)"><Input name="notes" maxLength={500} /></FieldLabel>
