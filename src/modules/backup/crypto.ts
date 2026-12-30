@@ -12,6 +12,7 @@
 import { createCipheriv, createDecipheriv, createHash, createPrivateKey, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync,
   randomBytes, randomInt, scryptSync, type Hash, type KeyObject } from "node:crypto";
 import { open, unlink, type FileHandle } from "node:fs/promises";
+import { brand } from "@/lib/brand-text";
 
 export const BACKUP_MAGIC = Buffer.from("INFBK1\n");
 const PUB_PREFIX = "infbk1pub:";
@@ -206,7 +207,7 @@ export async function decryptFile(inPath: string, outPath: string, privateKey: K
   const fin = await open(inPath, "r"); const fout = await open(outPath, "w");
   try {
     const magic = await readUpTo(fin, BACKUP_MAGIC.length);
-    if (!magic.equals(BACKUP_MAGIC)) throw new BackupIntegrityError("Este arquivo não é um backup da Infinity (formato desconhecido).");
+    if (!magic.equals(BACKUP_MAGIC)) throw new BackupIntegrityError(`Este arquivo não é um backup ${brand.of} (formato desconhecido).`);
     const lenBuf = await readUpTo(fin, 4);
     const hlen = lenBuf.length === 4 ? lenBuf.readUInt32BE(0) : -1;
     if (hlen <= 0 || hlen > MAX_HEADER) throw new BackupIntegrityError("Cabeçalho inválido: backup adulterado ou cortado — nada foi restaurado.");

@@ -1,4 +1,5 @@
 import type { Permission } from "./roles";
+import { brand } from "@/lib/brand-text";
 
 /**
  * Navegação do painel (docs/03-funcionalidades/PAINEL_MENU.md): 11 entradas; cada GRUPO é uma linha do menu e os ITENS dele são as
@@ -56,7 +57,7 @@ export const adminNav: AdminMenuGroup[] = [
   ] },
   { group: "Relatórios", items: [
     { label: "Faturamento e lucro", href: "/admin/financeiro", permission: "finance.read", description: "Faturamento, lucro, margem e canais", keywords: "financeiro relatorios margem dinheiro", stage: 17 },
-    { label: "Por canal", href: "/admin/canais", permission: "finance.read", description: "Site Infinity e Mercado Livre, com total consolidado", keywords: "desempenho por canal mercado livre site", stage: 23 },
+    { label: "Por canal", href: "/admin/canais", permission: "finance.read", description: `Site ${brand.name} e Mercado Livre, com total consolidado`, keywords: "desempenho por canal mercado livre site", stage: 23 },
     { label: "Funil de compra", href: "/admin/analytics", permission: "finance.read", description: "Visualização → carrinho → checkout → compra, no site", keywords: "funil visitas carrinho checkout", stage: 23 },
     { label: "Comparar produtos", href: "/admin/analytics/produtos", permission: "finance.read", description: "Interesse, conversão, vendas e estoque lado a lado", keywords: "interesse conversao", stage: 23 },
     { label: "Buscas na loja", href: "/admin/busca", permission: "finance.read", description: "O que procuram, onde não encontram e termos sugeridos", keywords: "busca inteligente termos procuram", stage: 24 },

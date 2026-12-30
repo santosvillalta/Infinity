@@ -15,6 +15,7 @@ import { productRevenueSql } from "@/modules/finance/product-revenue";
 import { NotFoundError } from "@/lib/errors";
 import { hasPermission, requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { periodInput, resolveRange, previousRange, type Range } from "@/modules/insights/insights.service";
+import { brand } from "@/lib/brand-text";
 
 export const MIN_SAMPLE = 30;
 export const COMPARE_PAGE = 50;
@@ -234,7 +235,7 @@ export async function compareProducts(user: SessionUser, raw: unknown) {
 // ------------------------------------------------------------------ canais
 export const CHANNELS = ["site", "mercado_livre"] as const;
 export type ChannelCode = (typeof CHANNELS)[number];
-export const CHANNEL_LABEL: Record<ChannelCode, string> = { site: "Site Infinity", mercado_livre: "Mercado Livre" };
+export const CHANNEL_LABEL: Record<ChannelCode, string> = { site: `Site ${brand.name}`, mercado_livre: "Mercado Livre" };
 
 type Money = { revenueCents: number; orders: number; units: number; avgTicketCents: number | null; feesCents: number; shippingCostCents: number; taxCents: number; costCents: number | null; profitCents: number | null; marginRatio: number | null; /** há venda com custo estimado nesta soma (r263 M-3) */ costEstimated: boolean };
 async function moneyByChannel(r: Range): Promise<Record<ChannelCode, Money>> {

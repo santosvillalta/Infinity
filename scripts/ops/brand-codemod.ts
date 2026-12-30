@@ -1,0 +1,64 @@
+/**
+ * Troca automática do nome da marca escrito em TEXTO por `brand` (src/lib/brand-text.ts). Usa o analisador do TypeScript, então só mexe em
+ * texto entre aspas, texto de modelo e texto solto do JSX (nunca em comentário, nome de código ou `Infinity` numérico). O texto que o
+ * cliente vê NÃO muda: "da Infinity" vira `${brand.of}` e continua sendo "da Infinity" para a marca de hoje.
+ *
+ * Uso: `pnpm exec tsx scripts/ops/brand-codemod.ts <arquivo>...` — grava os arquivos e lista o que ficou para fazer à mão ("MANUAL:").
+ * Não decide sozinho: tipo literal, `case`, chave de objeto, `import`, texto com crase/barra e JSX com quebra de linha colada na marca saem como MANUAL.
+ * Sempre confira o diff e compare as telas (tests/e2e/telas-texto.spec.ts) antes de abrir o PR.
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+import ts from "typescript";
+
+export const BRAND_IMPORT = 'import { brand } from "@/lib/brand-text";';
+const RE = /(?<![\p{L}\p{N}_])(com a|da|na|pela|à|a|A) Infinity(?![\p{L}\p{N}_])|(?<![\p{L}\p{N}_])Infinity(?![\p{L}\p{N}_])/gu;
+const FORM: Record<string, string> = { "com a": "with", da: "of", na: "in", pela: "by", "à": "to", a: "the", A: "The" };
+const expr = (art: string | undefined) => (art ? `brand.${FORM[art]}` : "brand.name");
+const conv = (text: string) => text.replace(RE, (_m, art?: string) => "${" + expr(art) + "}");
+
+export function convertBrandText(source: string, fileName: string): { code: string; edits: number; manual: string[] } {
+  const crlf = source.includes("\r\n");
+  let src = source.replace(/\r\n/g, "\n");
+  const sf = ts.createSourceFile(fileName, src, ts.ScriptTarget.Latest, true, /x$/.test(fileName) ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  const edits: { start: number; end: number; text: string }[] = [];
+  const manual: string[] = [];
+  const visit = (n: ts.Node) => {
+    const isText = n.kind === ts.SyntaxKind.JsxText || ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n);
+    const raw = isText ? n.getText(sf) : "";
+    if (isText && raw.includes("Infinity") && raw.trim()) {
+      const where = `${fileName}:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1}`;
+      RE.lastIndex = 0;
+      if (!RE.test(raw)) manual.push(`${where} (sem padrão): ${raw.slice(0, 80)}`);
+      else if (n.kind === ts.SyntaxKind.JsxText) {
+        const glued = [...raw.matchAll(RE)].some((m) => /^\s*\n/.test(raw.slice(m.index! + m[0].length)) || /\n\s*$/.test(raw.slice(0, m.index!)));   // quebra de linha colada perderia um espaço
+        if (glued) manual.push(`${where} (JSX com quebra de linha): ${raw.trim().slice(0, 80)}`);
+        else edits.push({ start: n.getStart(sf), end: n.getEnd(), text: raw.replace(RE, (_m, art?: string) => "{" + expr(art) + "}") });
+      } else if (ts.isStringLiteral(n)) {
+        const inner = raw.slice(1, -1);
+        const p = n.parent;
+        if (/[\\`]|\$\{/.test(inner) || ts.isImportDeclaration(p) || ts.isLiteralTypeNode(p) || ts.isCaseClause(p) || (ts.isPropertyAssignment(p) && p.name === n)) manual.push(`${where} (literal especial): ${raw.slice(0, 80)}`);
+        else { const t = "`" + conv(inner) + "`"; edits.push({ start: n.getStart(sf), end: n.getEnd(), text: ts.isJsxAttribute(p) ? "{" + t + "}" : t }); }
+      } else edits.push({ start: n.getStart(sf), end: n.getEnd(), text: conv(raw) });
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  if (!edits.length) return { code: source, edits: 0, manual };
+  for (const e of edits.sort((a, b) => b.start - a.start)) src = src.slice(0, e.start) + e.text + src.slice(e.end);
+  if (!src.includes(BRAND_IMPORT)) {
+    const lines = src.split("\n"); let last = -1;
+    for (let i = 0; i < Math.min(lines.length, 80); i++) if (/^(import .* from ".*";|\} from ".*";)$/.test(lines[i])) last = i;
+    if (last < 0) { manual.push(`${fileName} (sem import para acrescentar o brand)`); return { code: source, edits: 0, manual }; }
+    lines.splice(last + 1, 0, BRAND_IMPORT); src = lines.join("\n");
+  }
+  return { code: crlf ? src.replace(/\n/g, "\r\n") : src, edits: edits.length, manual };
+}
+
+if (process.argv[1] && /brand-codemod\.ts$/.test(process.argv[1])) {
+  for (const file of process.argv.slice(2)) {
+    const r = convertBrandText(readFileSync(file, "utf8"), file);
+    if (r.edits) writeFileSync(file, r.code);
+    console.log(r.edits ? `editado: ${file} (${r.edits})` : `sem edição: ${file}`);
+    r.manual.forEach((m) => console.log(`MANUAL: ${m}`));
+  }
+}

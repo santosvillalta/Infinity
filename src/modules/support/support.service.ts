@@ -43,6 +43,7 @@ const auditOverrideCleared = (tx: Prisma.TransactionClient, user: SessionUser, c
   audit({ actorType: "user", actorId: user.id, action: "support.priority.override_removed", entityType: "support_case", entityId: caseId, before: { override: was }, after: { override: null, cause: "resolved" } }, tx);
 import { InvalidAttachmentError, validateSupportFile, type ValidatedFile } from "./attachment-validate";
 import { deletedProductIds } from "@/modules/products/live-product";
+import { brand } from "@/lib/brand-text";
 
 type Tx = Prisma.TransactionClient;
 export type IncomingFile = { bytes: Buffer; name?: string | null; declaredType?: string | null };
@@ -272,7 +273,7 @@ async function appendCustomerMessage(c: { id: string }, customerId: string, i: {
 export type CustomerCaseSummary = { number: string; subject: string; categoryLabel: string; intentLabel: string | null; status: SupportStatus; statusLabel: string; statusTone: "neutral" | "info" | "success";
   lastMessageAt: Date; createdAt: Date; unread: boolean; orderNumber: string | null; aboutReturn: boolean;
   /** 26A.2: última mensagem da conversa (quem + trecho curto) — só mensagens públicas do PRÓPRIO atendimento */
-  last: { from: "Você" | "Equipe Infinity"; text: string } | null };
+  last: { from: string; text: string } | null };
 
 export async function listCustomerCases(customerId: string, rawPage: unknown = 1) {
   const page = Math.min(500, Math.max(1, Number.parseInt(String(rawPage ?? "1"), 10) || 1));
@@ -292,7 +293,7 @@ export async function listCustomerCases(customerId: string, rawPage: unknown = 1
     const st = SUPPORT_STATUS_PUBLIC[r.status as SupportStatus]; const l = lastBy.get(r.id);
     return { number: String(r.number), subject: r.subject, categoryLabel: categoryLabel(r.category), intentLabel: intentLabel(r.intent), status: r.status as SupportStatus, statusLabel: st.label, statusTone: st.tone,
       lastMessageAt: r.lastMessageAt, createdAt: r.createdAt, unread: hasUnread(r.lastStaffMessageAt, r.customerLastReadAt), orderNumber: r.order ? String(r.order.number) : null, aboutReturn: !!r.returnCaseId,
-      last: l ? { from: l.author_type === "customer" ? "Você" : "Equipe Infinity", text: snippet(l.body) } : null };
+      last: l ? { from: l.author_type === "customer" ? "Você" : `Equipe ${brand.name}`, text: snippet(l.body) } : null };
   });
   return { items, total, page, pages: Math.max(1, Math.ceil(total / size)) };
 }
@@ -350,7 +351,7 @@ export async function getCustomerCase(customerId: string, numberRaw: string, opt
   const { more, msgs, files } = await loadThread(c.id, "public", !!opts.all);
   const st = SUPPORT_STATUS_PUBLIC[c.status as SupportStatus];
   const messages: CustomerMessageDTO[] = msgs.map((m) => ({ id: m.id, author: m.authorType as CustomerMessageDTO["author"],
-    authorLabel: m.authorType === "customer" ? "Você" : m.authorType === "staff" ? "Equipe Infinity" : "Infinity",
+    authorLabel: m.authorType === "customer" ? "Você" : m.authorType === "staff" ? `Equipe ${brand.name}` : brand.name,
     body: m.authorType === "system" ? SYSTEM_TEXT[m.systemCode ?? ""] ?? "Atualização do atendimento." : m.body, at: m.createdAt,
     attachments: files.filter((f) => f.messageId === m.id).map(toAttachment) }));
   return { id: c.id, number: String(c.number), subject: c.subject, categoryLabel: categoryLabel(c.category), intentLabel: intentLabel(c.intent), status: c.status as SupportStatus, statusLabel: st.label, statusHint: st.hint, statusTone: st.tone,
@@ -900,7 +901,7 @@ export async function getEntityConversationForCustomer(ref: CustomerEntityRef, a
   await db.$executeRaw`UPDATE support_cases SET customer_last_read_at = GREATEST(COALESCE(customer_last_read_at, '-infinity'::timestamptz), ${now}) WHERE id = ${c.id}::uuid`;
   const st = SUPPORT_STATUS_PUBLIC[c.status as SupportStatus];
   return { caseNumber: String(c.number), statusLabel: st.label, hasOlder: more, maxChars: supportConfig.messageMax,
-    messages: msgs.map((m) => ({ id: m.id, author: m.authorType as CustomerMessageDTO["author"], authorLabel: m.authorType === "customer" ? "Você" : m.authorType === "staff" ? "Equipe Infinity" : "Infinity",
+    messages: msgs.map((m) => ({ id: m.id, author: m.authorType as CustomerMessageDTO["author"], authorLabel: m.authorType === "customer" ? "Você" : m.authorType === "staff" ? `Equipe ${brand.name}` : brand.name,
       body: m.authorType === "system" ? SYSTEM_TEXT[m.systemCode ?? ""] ?? "Atualização do atendimento." : m.body, at: m.createdAt })) };
 }
 
