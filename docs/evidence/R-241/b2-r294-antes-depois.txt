@@ -1,0 +1,12 @@
+R-241 B-2, acertos da r294 — prova antes/depois (banco só de teste, dados inventados, e-mail em memória)
+Arquivo: tests/db/r294-acertos.test.ts (4 casos). ANTES = código da main (af4ba854); DEPOIS = este PR.
+
+caso                                                                      antes                              depois
+B1  1ª tentativa segurada (cancelamento em andamento), 2ª recusada        0 alertas ao dono (esperado 1)     1 alerta, sem destinatário; não repete
+B1  1ª tentativa já falha (caso de sempre)                                1 alerta                           1 alerta (igual)
+B2  fila travada para gravação, 3 pedidos sem aviso: tempo da varredura   8.578 ms (esperou a trava inteira)  1.028 ms; a rodada da tarefa 1.037 ms
+B2  liberada a trava: os 3 pedidos recebem os 2 avisos                    -                                  sim, um de cada
+O3  provedor aceita a conexão e nunca responde (limite de teste 500 ms)   a entrega pendura (teste estoura)  falha dentro do limite (send_failed); reenvio com a MESMA chave do provedor
+Adaptador Resend: chamada abortada no limite (src/integrations/email/__tests__/resend-idempotency.test.ts)
+
+Vizinhos: 57 arquivos / 495 testes passam (avisos B-1 e B-2, r288, r291, alertas de segurança, notificações, e-mail, config). tsc e eslint sem erro.

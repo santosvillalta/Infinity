@@ -19,7 +19,7 @@ import { publicBaseUrl, staffConversationEmail, supportTemplates, type SupportTe
 import { loadEmailBrand } from "./email-brand";
 import { staffCustomerLink, staffLinkInAccount, staffTargetForCase } from "@/modules/support/staff-target";
 import { isAlertTemplate, renderAlertDelivery } from "@/modules/security-alerts/alerts.service";
-import { ORDER_PAID_TEMPLATE, ORDER_PAID_TEMPLATES, isOrderPaidTemplate, sweepMissingOrderNotices } from "./order-notices";
+import { ORDER_PAID_TEMPLATE, ORDER_PAID_TEMPLATES, isOrderPaidTemplate, sweepMissingOrderNotices, withinMs } from "./order-notices";
 
 type Tx = Prisma.TransactionClient;
 export type DeliveryError = "not_configured" | "send_failed" | "no_recipient" | "no_public_url" | "entity_missing";
@@ -97,8 +97,10 @@ export async function deliver(id: string, opts: { force?: boolean; now?: Date; r
   const d = claimed[0];
   if (!d) return "skipped";
   const fail = async (code: DeliveryError, provider: string | null = null) => {
-    // r291 M2: o dono volta a ser alertado quando o e-mail de pagamento aprovado do cliente falha (antes: `email.failed` do envio direto). Uma vez por aviso, sem destinatário.
-    if (d.template === ORDER_PAID_TEMPLATE && d.attempts === 1 && (code === "send_failed" || code === "not_configured"))
+    // r291 M2 + r294 B1: o dono é alertado na PRIMEIRA falha do e-mail de pagamento aprovado do cliente (antes: `email.failed` do envio direto), uma vez por pedido,
+    // sem destinatário. Olha o registro do pedido, não o número da tentativa: uma 1ª tentativa só segurada (estorno em andamento) não conta como falha.
+    if (d.template === ORDER_PAID_TEMPLATE && (code === "send_failed" || code === "not_configured")
+      && !(await db.auditLog.count({ where: { action: "email.failed", entityType: "order", entityId: d.entity_id } }).then((n) => n > 0, () => false)))
       await audit({ actorType: "system", action: "email.failed", entityType: "order", entityId: d.entity_id, after: { kind: "payment_approved", error: code } }).catch(() => undefined);
     await db.notificationDelivery.update({ where: { id: d.id }, data: { status: "failed", lastError: code, provider, nextAttemptAt: new Date(now.getTime() + retryDelayMs(d.template, d.attempts)), updatedAt: new Date() } });
     console.warn(`[entrega] ${d.template} falhou: ${code}`);                       // só template + código (sem PII)
@@ -130,7 +132,7 @@ export async function deliver(id: string, opts: { force?: boolean; now?: Date; r
   // 1) ENVIO: só aqui uma falha é "falha de envio" (recuperável)
   let providerId: string | null = null;
   try {
-    providerId = (await sender.send({ to: r.to, ...r.mail, idempotencyKey: deliveryIdempotencyKey(d.event_key, { to: r.to, subject: r.mail.subject, text: r.mail.text, html: r.mail.html, headers: r.mail.headers }) })).id;
+    providerId = (await withinMs(supportConfig.emailRetry.sendTimeoutMs, sender.send({ to: r.to, ...r.mail, idempotencyKey: deliveryIdempotencyKey(d.event_key, { to: r.to, subject: r.mail.subject, text: r.mail.text, html: r.mail.html, headers: r.mail.headers }) }))).id;      // r294: estourou o prazo = falha de envio (o e-mail PODE ter saído: a chave do provedor barra a repetição)
   } catch {
     return fail("send_failed", sender.id);
   }

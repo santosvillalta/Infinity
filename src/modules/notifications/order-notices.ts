@@ -87,7 +87,9 @@ export async function sweepMissingOrderNotices(now = new Date()): Promise<number
     const since = await installMarker(now);
     const cutoff = new Date(Math.max(now.getTime() - supportConfig.orderNoticeRetry.maxAgeMs, since.getTime()));
     const owner = !!(await ownerNoticeEmail());
-    const found = await db.$queryRaw<{ id: string; ref: Date }[]>`
+    // r294 B2: busca e gravações com o mesmo limite de espera por trava da gravação depois do pagamento (o `timeout` da transação não corta espera dentro do banco)
+    const lock = `SET LOCAL lock_timeout = ${Math.max(1, Math.floor(Number(supportConfig.orderNoticeRetry.afterCommit.lockTimeoutMs)))}`;   // número da config, nunca entrada externa
+    const found = await db.$transaction(async (tx) => { await tx.$executeRawUnsafe(lock); return tx.$queryRaw<{ id: string; ref: Date }[]>`
       SELECT o.id::text AS id, GREATEST(o.paid_at, e.resolved_at) AS ref
         FROM orders o
         LEFT JOIN LATERAL (SELECT pe.status, pe.resolution, pe.resolved_at FROM payment_exceptions pe
@@ -103,9 +105,14 @@ export async function sweepMissingOrderNotices(now = new Date()): Promise<number
          AND ( (dc.id IS NULL AND au.x IS NULL)
             OR (${owner}::boolean AND dw.id IS NULL)
             OR (p.notify_enabled AND (COALESCE(p.notify_email, '') <> '' OR ${owner}::boolean) AND dp.id IS NULL) )
-       ORDER BY ref ASC LIMIT ${supportConfig.orderNoticeRetry.sweepBatch}`;
-    for (const x of found) await db.$transaction((tx) => enqueueOrderPaidNotices(tx, x.id, now, x.ref), { timeout: 10_000 }).catch(() => undefined);
-    return found.length;
+       ORDER BY ref ASC LIMIT ${supportConfig.orderNoticeRetry.sweepBatch}`; }, { timeout: 10_000, maxWait: 2_000 });
+    let done = 0;
+    for (const x of found) {
+      const ok = await db.$transaction(async (tx) => { await tx.$executeRawUnsafe(lock); await enqueueOrderPaidNotices(tx, x.id, now, x.ref); }, { timeout: 10_000, maxWait: 2_000 }).then(() => true, () => false);
+      if (!ok) break;                                                       // fila travada: para na primeira (as outras tarefas andam); o que faltou é completado na rodada seguinte
+      done++;
+    }
+    return done;
   } catch (e) { console.warn(`[aviso] varredura de avisos de pagamento falhou: ${(e as Error)?.name ?? "erro"}`); return 0; }
 }
 
