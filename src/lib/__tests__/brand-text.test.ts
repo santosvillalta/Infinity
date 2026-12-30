@@ -22,7 +22,7 @@ describe("brand-text — formas da marca (Infinity = os textos que já existiam)
     expect(`Selo da parceria (${brand.name} + parceiro)`).toBe("Selo da parceria (Infinity + parceiro)");
     expect(`O selo mostra a logo ${brand.of}, o aperto de mão`).toBe("O selo mostra a logo da Infinity, o aperto de mão");
   });
-  it("marca masculina ganha o artigo certo (loja nova)", () => {
+  it("marca masculina ganha o artigo certo", () => {
     const f = brandForms({ shortName: "Luminar", article: "o" });
     expect([f.the, f.of, f.in, f.by, f.to]).toEqual(["o Luminar", "do Luminar", "no Luminar", "pelo Luminar", "ao Luminar"]);
   });

@@ -1,54 +1,41 @@
 /**
- * Catraca da marca (Etapa 1 — "tirar a marca de dentro do código"). Conta, por arquivo, as linhas de `src/` e `config/` que
- * ESCREVEM o nome da marca num texto (a palavra com maiúscula inicial). Comentários, testes e o `Infinity` numérico do JavaScript
- * não contam. O contador só desce: nenhum arquivo passa do número dele, arquivo novo não entra, e baixar força baixar o
+ * Catraca da marca (Etapa 1 — "tirar a marca de dentro do código"). Conta, por arquivo, as MENÇÕES ao nome da marca que estão escritas
+ * em TEXTO de `src/` e `config/`: texto entre aspas, texto de modelo (`...`) e texto solto do JSX. Quem separa texto de código é o
+ * analisador do TypeScript (r297 B1): comentários, nomes de variável e campo e o `Infinity` numérico do JavaScript não contam, em qualquer
+ * posição da linha. O contador só desce: nenhum arquivo passa do número dele, arquivo novo não entra, e baixar força baixar o
  * `config/brand-baseline.json`. Os arquivos da "casa" (nome, contato e padrões da loja) ficam de fora de propósito.
  * Prefixos internos em minúscula (`infinity_conta`, `infinity-backup`) não entram: não são texto de tela e NÃO podem ser trocados.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import ts from "typescript";
 
 export const BRAND_WORD = "Infinity";
 export const BRAND_ROOTS = ["src", "config"] as const;
-/** Arquivos que são a "casa" da marca: nome, contato e padrões da loja (a troca por loja nova é a Etapa 3, não esta). */
+/** Arquivos que são a "casa" da marca: nome, contato e padrões da loja (a configuração da marca fica neles). */
 export const BRAND_HOME = new Set(["config/store.ts", "config/seo-business.ts", "config/env.ts"]);
 const SOURCE = /\.(tsx?|mjs|cjs|js)$/;
 const SKIP = /(^|\/)__tests__\//;
 const TEST_FILE = /\.(test|spec)\.[tj]sx?$/;
+/** A palavra com maiúscula inicial ou toda em maiúsculas; o prefixo interno em minúscula não entra. */
+const BRAND_RE = /Infinity|INFINITY/g;
 
-/** Remove comentários (de linha e de bloco, inclusive os de várias linhas) preservando o resto da linha. */
-export function stripComments(source: string): string[] {
-  let inBlock = false;
-  return source.split(/\r?\n/).map((raw) => {
-    let line = raw;
-    let out = "";
-    while (line.length) {
-      if (inBlock) {
-        const end = line.indexOf("*/");
-        if (end < 0) { line = ""; break; }
-        inBlock = false; line = line.slice(end + 2); continue;
-      }
-      const start = line.indexOf("/*");
-      if (start < 0) { out += line; break; }
-      out += line.slice(0, start); inBlock = true; line = line.slice(start + 2);
-    }
-    return out.replace(/(^|\s)\/\/.*$/, "$1");
-  });
-}
+const TEXT_KINDS = new Set<ts.SyntaxKind>([
+  ts.SyntaxKind.StringLiteral, ts.SyntaxKind.NoSubstitutionTemplateLiteral, ts.SyntaxKind.TemplateHead,
+  ts.SyntaxKind.TemplateMiddle, ts.SyntaxKind.TemplateTail, ts.SyntaxKind.JsxText,
+]);
+const scriptKind = (file: string) => (/\.tsx$/.test(file) ? ts.ScriptKind.TSX : /\.ts$/.test(file) ? ts.ScriptKind.TS : /\.jsx$/.test(file) ? ts.ScriptKind.JSX : ts.ScriptKind.JS);
 
-const NUMERIC = /(^|[=(,:?|&+*/!\[{-]|[<>]=?\s|\breturn\b|\bcase\b)\s*Infinity(?=\s*($|[,;)\]}:]))/g;
-/** `Infinity` do JavaScript (número) fora de aspas: não é a marca. */
-export function withoutNumericInfinity(line: string): string {
-  return line.replace(NUMERIC, (m, _p, offset: number) => {
-    const before = line.slice(0, offset + m.indexOf("Infinity"));
-    const inString = ["\"", "'", "`"].some((q) => (before.split(q).length - 1) % 2 === 1);
-    return inString ? m : "";
-  });
-}
-
-/** Linhas de código que escrevem a marca num texto. */
-export function brandLines(source: string): number {
-  return stripComments(source).filter((l) => withoutNumericInfinity(l).includes(BRAND_WORD)).length;
+/** Quantas vezes o nome da marca aparece escrito em texto (e não em comentário, nome de código ou número). */
+export function brandMentions(source: string, fileName = "arquivo.tsx"): number {
+  const sf = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, scriptKind(fileName));
+  let n = 0;
+  const visit = (node: ts.Node) => {
+    if (TEXT_KINDS.has(node.kind)) n += (source.slice(node.getStart(sf), node.end).match(BRAND_RE) ?? []).length;
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return n;
 }
 
 function walk(dir: string, root: string, out: string[]) {
@@ -59,13 +46,13 @@ function walk(dir: string, root: string, out: string[]) {
   }
 }
 
-/** arquivo → quantas linhas escrevem a marca (só os que escrevem). */
+/** arquivo → quantas menções escrevem a marca em texto (só os que escrevem). */
 export function scanBrand(root: string): Record<string, number> {
   const files: string[] = [];
   for (const r of BRAND_ROOTS) walk(r, root, files);
   const out: Record<string, number> = {};
   for (const f of files.sort()) {
-    const n = brandLines(readFileSync(path.join(root, f), "utf8"));
+    const n = brandMentions(readFileSync(path.join(root, f), "utf8"), f);
     if (n > 0) out[f] = n;
   }
   return out;

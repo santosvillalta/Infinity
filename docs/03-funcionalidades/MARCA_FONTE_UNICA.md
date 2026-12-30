@@ -16,12 +16,14 @@
 - **Texto novo não escreve o nome da marca**: use `brand`. A catraca (abaixo) barra.
 
 ## A catraca (`config/__tests__/brand-ratchet.test.ts`)
-Conta, por arquivo, as linhas de `src/` e `config/` que escrevem o nome da marca num texto. **Não conta** comentário, teste, o `Infinity`
-numérico do JavaScript (`Math.min(Infinity, …)`), nem os prefixos internos em minúscula. Os arquivos da "casa" da marca (`config/store.ts`,
-`config/seo-business.ts`, `config/env.ts`: nome, contato e padrões) ficam de fora. O baseline (`config/brand-baseline.json`, arquivo → linhas)
+Conta, por arquivo, as **menções** ao nome da marca escritas em texto de `src/` e `config/` (texto entre aspas, texto de modelo e texto solto do JSX; o nome todo em maiúsculas também conta). Quem separa texto de
+código é o **analisador do TypeScript** (r297 B1): **não conta** comentário, teste, nome de variável ou de campo, o `Infinity` numérico do JavaScript (`Math.min(Infinity, …)`, `a < Infinity && b`), nem os prefixos internos em minúscula. Os arquivos da "casa" da marca (`config/store.ts`,
+`config/seo-business.ts`, `config/env.ts`: nome, contato e padrões) ficam de fora. O baseline (`config/brand-baseline.json`, arquivo → menções)
 **só desce**: falha se um arquivo passar do número dele, se entrar arquivo novo, ou se o número real ficar menor que o baseline (obriga a
 anotar o progresso: `BRAND_BASELINE_UPDATE=1 pnpm vitest run config/__tests__/brand-ratchet.test.ts`; o modo de atualização recusa subir).
-Detector: `scripts/ops/brand-ratchet.ts`. Partida na `main` deste passo: **189 linhas em 84 arquivos** → **169 em 70** depois dele.
+Detector: `scripts/ops/brand-ratchet.ts`. Partida na `main` deste passo (contagem antiga, por linha): **189 linhas em 84 arquivos** → **169 em 70** depois dele.
+**Contagem refeita na r297 (menções, analisador do TypeScript): 184 menções em 70 arquivos.** A diferença de 169 para 184 não é texto novo: são +15 menções que o detector antigo
+não via (segunda menção na mesma linha, o nome em maiúsculas em `fixture-ml.ts`, texto depois de um `/*`) e −1 que ele contava por engano (`respostaDaInfinity` em `reviews.service.ts`, nome de campo, não texto).
 
 ## Impacto, falhas e reversão
 - **Impacto:** só texto do painel (dono e equipe; não é público, não entra em Google/Merchant Center): "Site Infinity", "Análise da Infinity",
@@ -29,7 +31,7 @@ Detector: `scripts/ops/brand-ratchet.ts`. Partida na `main` deste passo: **189 l
   muda; nenhuma lógica, rota, permissão, dinheiro, estoque, pedido ou dado pessoal é tocado.
 - **Falhas consideradas:** (1) texto diferente do original por erro de digitação → coberto pelo teste das formas e pela comparação das telas;
   (2) componente de navegador importar algo de servidor → `brand-text.ts` só importa uma constante de `config/store.ts`; (3) artigo errado em
-  marca masculina → teste; (4) a catraca dar falso alarme → o detector ignora comentário, teste e `Infinity` numérico (testado).
+  marca masculina → teste; (4) a catraca dar falso alarme → o analisador do TypeScript ignora comentário, teste e `Infinity` numérico em qualquer posição da linha (testado).
 - **Prova:** as telas do painel foram abertas **antes (na `main`) e depois**, com o mesmo banco de teste, e o texto de todas é igual; o HTML
   também (só difere o elemento `next-route-announcer`, que o Next acrescenta depois de uma navegação). Resumo em
   `docs/evidence/etapa-1-marca/pr1-comparacao-painel.txt`.
@@ -55,5 +57,5 @@ Não são texto de tela e não saem na catraca (minúsculas). Trocar qualquer um
 - **Banco:** `set_config('infinity.privacy_anonymize')` (usado por gatilho de migration).
 - **Código e serviço:** `refundChannel: "infinity"` (valor de enumeração) e `service: "infinity-store"` em `/api/health` (healthcheck e scripts leem).
 - **Arquivos:** `public/brand/infinity-*`, `public/email/infinity-mark.png` e os scripts de instalação (Etapa 3).
-Cada loja tem instalação, domínio e banco próprios: esses nomes não colidem entre lojas. Não há motivo para trocá-los, só para não criar novos
+Esses nomes são internos e estáveis. Não há motivo para trocá-los, só para não criar novos
 com o nome (o `slug` serve se um dia fizer falta).
