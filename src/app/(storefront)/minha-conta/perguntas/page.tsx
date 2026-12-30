@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireCustomer } from "@/lib/customer-session";
 import { listMyQuestions } from "@/modules/product-feedback/questions.service";
 import { removeMyQuestionAction } from "./actions";
+import { brand } from "@/lib/brand-text";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Minhas perguntas", robots: { index: false } };
@@ -20,7 +21,7 @@ export default async function MyQuestionsPage({ searchParams }: { searchParams: 
   const items = await listMyQuestions(me.id);
   return (<div className="grid grid-cols-[minmax(0,1fr)] max-w-3xl gap-6">
     <header><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Minhas perguntas</h1>
-      <p className="mt-1 text-st-muted">Perguntas que você fez na página dos produtos. Elas aparecem na loja, sem o seu nome, depois que a Infinity responde. Você pode apagar quando quiser.</p></header>
+      <p className="mt-1 text-st-muted">Perguntas que você fez na página dos produtos. Elas aparecem na loja, sem o seu nome, depois que {brand.the} responde. Você pode apagar quando quiser.</p></header>
     {sp.msg && MSGS.has(sp.msg) && <p role="status" className="rounded-2xl bg-st-soft p-4 text-sm">{sp.msg}</p>}
     {items.length === 0
       ? <div className="rounded-2xl border border-dashed border-st-line-strong p-5"><p className="font-semibold">Você ainda não fez perguntas</p>
@@ -32,7 +33,7 @@ export default async function MyQuestionsPage({ searchParams }: { searchParams: 
             <span className="text-xs text-st-muted">{dateBR(q.createdAt)}</span></div>
           <p className="text-sm"><span className="rounded-full bg-st-soft px-2.5 py-1 font-medium">{q.statusLabel}</span>{q.reasonLabel && <span className="ml-2 text-st-muted">Motivo: {q.reasonLabel}</span>}</p>
           {q.body !== null && <p className="whitespace-pre-line [overflow-wrap:anywhere]">{q.body}</p>}
-          {q.answer && <p className="whitespace-pre-line rounded-xl border-l-4 border-st-line-strong bg-st-soft px-3.5 py-2.5 text-sm [overflow-wrap:anywhere]"><b className="block text-xs">Resposta da Infinity</b>{q.answer}</p>}
+          {q.answer && <p className="whitespace-pre-line rounded-xl border-l-4 border-st-line-strong bg-st-soft px-3.5 py-2.5 text-sm [overflow-wrap:anywhere]"><b className="block text-xs">Resposta {brand.of}</b>{q.answer}</p>}
           {q.caseNumber && <p className="text-sm"><Link href={`/minha-conta/suporte/${q.caseNumber}`} className="ui-link">Ver a conversa particular</Link>
             {q.status === "private" && <span className="text-st-muted"> — o texto da pergunta está lá e segue as regras do Atendimento.</span>}</p>}
           {q.canRemove && <details className="text-sm"><summary className="inline-flex min-h-11 cursor-pointer items-center font-medium text-st-muted">Apagar esta pergunta…</summary>

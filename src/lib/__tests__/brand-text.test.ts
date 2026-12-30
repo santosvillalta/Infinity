@@ -5,6 +5,8 @@ describe("brand-text — formas da marca (Infinity = os textos que já existiam)
   it("a Infinity continua dizendo exatamente o que as telas diziam", () => {
     expect(brand.name).toBe("Infinity");
     expect(brand.the).toBe("a Infinity");
+    expect(brand.The).toBe("A Infinity");
+    expect(brand.with).toBe("com a Infinity");
     expect(brand.of).toBe("da Infinity");
     expect(brand.in).toBe("na Infinity");
     expect(brand.by).toBe("pela Infinity");
@@ -24,6 +26,6 @@ describe("brand-text — formas da marca (Infinity = os textos que já existiam)
   });
   it("marca masculina ganha o artigo certo (loja nova)", () => {
     const f = brandForms({ shortName: "Luminar", article: "o" });
-    expect([f.the, f.of, f.in, f.by, f.to]).toEqual(["o Luminar", "do Luminar", "no Luminar", "pelo Luminar", "ao Luminar"]);
+    expect([f.the, f.The, f.with, f.of, f.in, f.by, f.to]).toEqual(["o Luminar", "O Luminar", "com o Luminar", "do Luminar", "no Luminar", "pelo Luminar", "ao Luminar"]);
   });
 });

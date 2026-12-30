@@ -8,6 +8,7 @@ import { analyticsContext } from "@/modules/analytics/session";
 import { recordServerEvent } from "@/modules/analytics/collect";
 import { OrderCard, StatusBadge, dateBR } from "@/components/store/account/order-ui";
 import { formatBRL } from "@/lib/money";
+import { brand } from "@/lib/brand-text";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Minha conta", robots: { index: false } };
@@ -58,7 +59,7 @@ export default async function AccountHome() {
       <ul className="grid gap-3 sm:grid-cols-3">
         {[{ href: "/minha-conta/pedidos", label: "Meus pedidos", text: "Histórico e acompanhamento", Icon: Package },
           { href: "/minha-conta/dados", label: "Meus dados", text: "Nome, telefone e endereços", Icon: UserRound },
-          { href: "/minha-conta/suporte", label: "Atendimento", text: "Converse com a Infinity e acompanhe as respostas", Icon: Headset }].map(({ href, label, text, Icon }) => (
+          { href: "/minha-conta/suporte", label: "Atendimento", text: `Converse ${brand.with} e acompanhe as respostas`, Icon: Headset }].map(({ href, label, text, Icon }) => (
           <li key={href}><Link href={href} className="flex min-h-[4.5rem] items-center gap-3 rounded-2xl border border-st-line bg-st-surface p-4 hover:border-st-line-strong">
             <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-st-soft"><Icon className="h-5 w-5" /></span>
             <span><span className="block font-medium">{label}</span><span className="block text-sm text-st-muted">{text}</span></span></Link></li>))}

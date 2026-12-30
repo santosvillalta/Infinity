@@ -1,0 +1,25 @@
+# Etapa 1 — passo 3 (marca): conta do cliente e atendimento, antes × depois
+# Ferramenta: tests/e2e/telas-texto.spec.ts (TELAS_SALVAR no código de antes; TELAS_COMPARAR depois). Banco do E2E (dados inventados), cliente de teste com conversas de atendimento.
+# Resultado da comparação: 16 telas (8 no computador 1280x900, 8 no celular 390x844), 0 diferenças de texto e 0 de HTML (sem scripts, ids, svg/img).
+# A foto do ANTES foi tirada com os arquivos do passo 1 (sem as trocas deste passo); duas fotos seguidas do mesmo código também deram 0 diferenças.
+
+tela                                              linhas  texto(sha256, 16)
+computador:/entrar (sem sessão)                   52      ec7b92eb173d1019
+computador:/minha-conta                           87      7fd30a4543bec806
+computador:/minha-conta/avaliacoes                48      790f4884931dae56
+computador:/minha-conta/perguntas                 47      b82fa5e7831f6c39
+computador:/minha-conta/privacidade               61      a88456f0c3c917b9
+computador:/minha-conta/suporte                   151     4af0575a75985212
+computador:/minha-conta/suporte/novo              54      c40a6b821cddc13c
+computador:/minha-conta/suporte/<primeira conversa>71      27bbca9d5765af9d
+celular:/entrar (sem sessão)                      45      88f6c6c6d1977628
+celular:/minha-conta                              79      fce4a98bff9dbb1b
+celular:/minha-conta/avaliacoes                   40      4c01e6d86566d9f0
+celular:/minha-conta/perguntas                    39      36aa58964913e438
+celular:/minha-conta/privacidade                  53      492dd14ec9580e41
+celular:/minha-conta/suporte                      143     ea3ffd2ff33736e0
+celular:/minha-conta/suporte/novo                 46      dea92d782c289d8b
+celular:/minha-conta/suporte/<primeira conversa>  63      5be8d7d6b8349f04
+
+Catraca da marca: 169 -> 143 linhas (70 -> 56 arquivos).
+Não coberto: a tela conta/nao-fui-eu (só mostra o texto com um link de verdade, com token) e frases que só aparecem depois de uma ação (mensagem enviada, conversa reaberta, aviso de resposta nova): ficam cobertas só pelo teste das formas.

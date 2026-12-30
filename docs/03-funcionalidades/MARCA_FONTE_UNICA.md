@@ -10,7 +10,8 @@
   (`article`: `"a"` ou `"o"`) e o `slug` (para nomes de arquivo baixados). O nome completo de exibição continua em `storeDefaults.name`
   e no banco (`settings › store.name`). Fica em **arquivo** de propósito: tela de erro, 404 e modo manutenção nunca dependem do banco.
 - **`src/lib/brand-text.ts`** dá as formas em português a partir dele: `brand.name` ("Infinity"), `brand.the` ("a Infinity"),
-  `brand.of` ("da Infinity"), `brand.in` ("na Infinity"), `brand.by` ("pela Infinity"), `brand.to` ("à Infinity"). Marca masculina
+  `brand.The` ("A Infinity", começo de frase), `brand.of` ("da Infinity"), `brand.in` ("na Infinity"), `brand.by` ("pela Infinity"),
+  `brand.to` ("à Infinity"), `brand.with` ("com a Infinity"). Marca masculina
   vira "do/no/pelo/ao". Serve a servidor e a componentes de navegador (`"use client"`). Um teste fixa que, para a Infinity, saem
   **exatamente** os textos que já estavam nas telas.
 - **Texto novo não escreve o nome da marca**: use `brand`. A catraca (abaixo) barra.
@@ -34,6 +35,21 @@ Detector: `scripts/ops/brand-ratchet.ts`. Partida na `main` deste passo: **189 l
   também (só difere o elemento `next-route-announcer`, que o Next acrescenta depois de uma navegação). Resumo em
   `docs/evidence/etapa-1-marca/pr1-comparacao-painel.txt`.
 - **Reversão:** reverter o commit (nada a desfazer no banco; sem migration; sem variável de ambiente nova).
+
+## Passo 3 — conta do cliente e atendimento
+Páginas que o cliente vê logado (não indexadas): `entrar`, `conta/nao-fui-eu`, `minha-conta/*` (início, avaliações, perguntas, privacidade, atendimento e a conversa), os
+componentes da conta (`auth-forms`, `entity-conversation`, `review-form`, `support-ui`) e os rótulos de `config/support.ts`. A catraca desce de 169 para 143 linhas
+(56 arquivos). Ficaram para o passo 5 as mensagens montadas no servidor (`support.service.ts`, `support-model.ts`, exportação de dados) e para o passo 4 as
+perguntas e avaliações que aparecem nas páginas públicas dos produtos.
+**Prova:** a mesma ferramenta de fotografia (abaixo) abriu as telas da conta no computador e no celular antes e depois: texto e HTML iguais em todas.
+A tela `conta/nao-fui-eu` só mostra o texto trocado com um link de verdade (token), por isso essa frase fica coberta só pelo teste das formas.
+
+## Ferramenta de comparação de telas (`tests/e2e/telas-texto.spec.ts`)
+Não roda sozinha. `TELAS_SALVAR=antes.json` fotografa as telas (texto + soma do HTML) no código de antes; depois de trocar o código,
+`TELAS_COMPARAR=antes.json` fotografa de novo e falha mostrando as linhas que diferem. Hoje fotografa a conta do cliente de teste e o atendimento, no computador e no celular (16 telas). O painel do admin **não** entra: duas fotos seguidas do mesmo código
+diferem (contagens e horários mudam sozinhos); a prova do painel no passo 1 foi feita com um script temporário. Precisa de servidor no ar (`E2E_BASE_URL`) com o banco do E2E (`scripts/e2e/reset.sh`; dados inventados). A foto não guarda dado pessoal.
+O HTML ignora scripts, comentários do React, ids gerados, o `<next-route-announcer>` do Next e o conteúdo de `<svg>`/`<img>` (a foto do produto às vezes cai no desenho de reserva).
+`TELAS_PARCIAL=1` compara só o que foi fotografado agora; `TELAS_HTML_DIR=pasta` guarda o HTML limpo de cada tela para ver o que difere.
 
 ## O que ficou de fora deste passo (e por quê)
 - **Dinheiro (PR 6, com revisão financeira):** `empresa/page.tsx` (texto do alerta de estorno), `pedidos/[id]/page.tsx`, `pedidos/actions.ts`,
