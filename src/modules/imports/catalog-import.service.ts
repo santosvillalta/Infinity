@@ -16,7 +16,7 @@ import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { bundleCostAt, costAt, setProductCostTx } from "@/modules/costs/costs.service";
 import { getStock, lockProductRows, recordInventoryCountTx, reverseMovementTx } from "@/modules/inventory/inventory.service";
 import { validatePriceRules, writeChannelPriceTx } from "@/modules/pricing/pricing.service";
-import { addOfferTx, createProductTx, setProductStatusTx, updateOfferTx, updateProductTx, visiblePlaceholders, placeholderSentence } from "@/modules/products/products.service";
+import { addOfferTx, createProductTx, deletedGtinMessage, setProductStatusTx, updateOfferTx, updateProductTx, visiblePlaceholders, placeholderSentence } from "@/modules/products/products.service";
 import { productInputSchema, productUpdateSchema, type ProductInput, type ProductUpdate } from "@/modules/products/products.schema";
 import { getMinMarginPercent, getSetting, getTaxRatePercent } from "@/modules/settings/settings.service";
 import { ProductStatus } from "@/generated/prisma/enums";
@@ -216,8 +216,8 @@ export async function previewCatalogImport(user: SessionUser, fileName: string, 
       const other = gtinsInFile.get(merged.gtin);
       if (other && other !== key) skuErrors.push(`gtin: o mesmo código de barras está no produto ${other} desta planilha.`);
       gtinsInFile.set(merged.gtin, key);
-      const owner = await db.product.findUnique({ where: { gtin: merged.gtin }, select: { sku: true } });
-      if (owner && owner.sku !== key) skuErrors.push(`gtin: este código de barras já é do produto ${owner.sku}.`);
+      const owner = await db.product.findUnique({ where: { gtin: merged.gtin }, select: { sku: true, deletedAt: true } });
+      if (owner && owner.sku !== key) skuErrors.push(owner.deletedAt ? `gtin: ${deletedGtinMessage(merged.gtin)}` : `gtin: este código de barras já é do produto ${owner.sku}.`);
     }
     if (skuErrors.length) { finishWithErrors(rows, views, skuErrors); continue; }
 

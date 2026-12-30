@@ -37,7 +37,7 @@ Provas: `tests/db/r227-arquivados.test.ts` e `tests/e2e/produtos-arquivados.spec
 ## 3. Entrega B — excluir produto (aprovada pelo dono em 27/12: opção C)
 
 "Excluir" vai marcar `products.deleted_at` (o registro e as fotos ficam; o código não é reusado). Dois PRs: **B1, a trava** (este §), e B2, permissão,
-botão e auditoria. **Até o B2 não existe botão nem caminho no sistema para excluir**: a trava não muda nada visível.
+botão e auditoria (§3.3). A trava do B1, sozinha, não mudava nada visível.
 
 ### 3.1 B1, a trava: impacto e volta (escrito antes do código)
 
@@ -135,3 +135,89 @@ de um produto excluído, e pode ser ligada a outro produto. As demais vendas ent
 - precisa tirar o produto das promoções: uma promoção que ficasse com um excluído na lista passaria a recusar a gravação;
 - o endereço (`slug`) e o código de barras também ficam presos no excluído, como o código: criar produto novo com o mesmo nome diria "Slug já existe";
 - o aviso das vendas do ML depende do código de venda ser igual ao SKU, porque as ligações antigas são apagadas.
+
+### 3.3 B2, o botão Excluir: impacto e volta (escrito antes do código)
+
+**O que muda.** Na aba "Arquivados", quem tem a permissão nova `products.delete` (só o Administrador) ganha o botão "Excluir". Excluir preenche
+`products.deleted_at`: o produto some da loja e do painel. O registro, as fotos, os vídeos, o histórico de preço, os custos e os movimentos de estoque
+ficam. O código (SKU), o endereço e o código de barras continuam presos no excluído. Pelo painel não dá para desfazer.
+
+**Migration só de dados** (`20261230120000_products_delete_permission`): cria a permissão e a liga ao Administrador. Nenhuma tabela ou coluna muda.
+
+**Quando a exclusão é recusada** (o primeiro motivo encontrado aparece na tela; a mesma função atende a tela e o servidor, que confere de novo com
+a linha do produto travada):
+
+| Motivo | Onde |
+|---|---|
+| Não está arquivado, ou já foi excluído | `products` |
+| Foi vendido num pedido ou em venda importada do Mercado Livre | `order_items`, `channel_order_items` |
+| Está num orçamento | `quote_items` |
+| Tem avaliação, pergunta ou atendimento | `product_reviews`, `product_review_invite_uses`, `product_questions`, `support_cases` |
+| Já teve reserva de estoque | `stock_reservations` |
+| Está no carrinho de um cliente (carrinho ainda no prazo) | `cart_items` |
+| Está num carrinho enviado por link que ainda vale (não desligado e no prazo) | `shared_cart_items` |
+| É peça de um kit | `bundle_items` |
+| Está ligado a um anúncio do Mercado Livre | `marketplace_listings`, `marketplace_listing_variants` |
+| Tem estoque físico maior que zero (movimentos do próprio produto) | `inventory_movements` |
+
+O carrinho enviado por link nasceu depois da análise aceita (R-232). Fica do lado seguro: recusa enquanto o link vale.
+
+**Numa transação só**, nesta ordem: trava a linha do produto (`FOR UPDATE`, espera no máximo 5 s, com mensagem clara se não vier); confere os
+bloqueios; grava na auditoria (`product.deleted`) a cópia completa das linhas que descrevem o produto; apaga códigos/apelidos, sinônimos de busca,
+itens de carrinho vencido, a participação em promoções e a composição, quando o produto é o kit; tira o id das sugestões de apelido; fecha os avisos
+abertos do Centro de Atenção; marca `deleted_at` (com a condição "arquivado e não excluído" no próprio comando). Os avisos calculados deixam de citar
+produto excluído.
+
+**Impacto.** Sem ninguém clicar em "Excluir", nada muda. Loja, busca, sitemap e feed já não mostram arquivado. Pedido, pagamento, estoque de pedido,
+lucro e relatório de venda não mudam (produto com venda não pode ser excluído). Uma promoção que só tinha o produto excluído deixa de valer para
+qualquer produto. Relatórios de visita que ignoram excluídos deixam de contar as visitas dele.
+
+**Volta do código.** Na ordem do próprio arquivo `docs/rollback/20261230120000_products_delete_permission.down.sql`: primeiro o banco,
+depois a versão antiga. Cópia do banco; parar loja, worker e backup; rodar o arquivo (apaga só a permissão); só então
+`infinity-atualizar <commit antigo>`, que recusa a versão antiga enquanto a migration constar no banco. Os produtos já excluídos continuam excluídos, e a trava do
+B1 continua valendo para eles.
+
+**Desfazer a exclusão de um produto (suporte, sem botão):** passo a passo no §3.4, ensaiado em banco de teste por `tests/db/r227-excluir.test.ts`.
+
+### 3.4 Suporte: desfazer a exclusão de um produto
+
+Não há botão. É feito no banco, com cópia do banco antes. Trocar `O-CODIGO-DO-PRODUTO` pelo código (SKU) e rodar o bloco inteiro. O produto volta
+para **Arquivados** (nunca publicado, nem em destaque). Não voltam: itens de carrinho vencido, sugestões de apelido e o estado dos avisos. Código que
+nesse meio-tempo foi ligado a outro produto continua no outro; promoção apagada ou peça excluída depois ficam de fora.
+
+```sql
+BEGIN;
+UPDATE products SET deleted_at = NULL WHERE sku = 'O-CODIGO-DO-PRODUTO' AND deleted_at IS NOT NULL;
+
+INSERT INTO product_aliases
+SELECT r.* FROM (SELECT before FROM audit_logs WHERE action = 'product.deleted'
+        AND entity_id = (SELECT id::text FROM products WHERE sku = 'O-CODIGO-DO-PRODUTO') ORDER BY created_at DESC LIMIT 1) a,
+     jsonb_populate_recordset(NULL::product_aliases, a.before -> 'product_aliases') r
+ON CONFLICT DO NOTHING;
+
+INSERT INTO search_aliases
+SELECT r.* FROM (SELECT before FROM audit_logs WHERE action = 'product.deleted'
+        AND entity_id = (SELECT id::text FROM products WHERE sku = 'O-CODIGO-DO-PRODUTO') ORDER BY created_at DESC LIMIT 1) a,
+     jsonb_populate_recordset(NULL::search_aliases, a.before -> 'search_aliases') r
+ON CONFLICT DO NOTHING;
+
+INSERT INTO promotion_items
+SELECT r.* FROM (SELECT before FROM audit_logs WHERE action = 'product.deleted'
+        AND entity_id = (SELECT id::text FROM products WHERE sku = 'O-CODIGO-DO-PRODUTO') ORDER BY created_at DESC LIMIT 1) a,
+     jsonb_populate_recordset(NULL::promotion_items, a.before -> 'promotion_items') r
+WHERE EXISTS (SELECT 1 FROM promotions p WHERE p.id = r.promotion_id)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO bundle_items
+SELECT r.* FROM (SELECT before FROM audit_logs WHERE action = 'product.deleted'
+        AND entity_id = (SELECT id::text FROM products WHERE sku = 'O-CODIGO-DO-PRODUTO') ORDER BY created_at DESC LIMIT 1) a,
+     jsonb_populate_recordset(NULL::bundle_items, a.before -> 'bundle_items') r
+WHERE EXISTS (SELECT 1 FROM products c WHERE c.id = r.component_product_id AND c.deleted_at IS NULL)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO audit_logs (id, actor_type, action, entity_type, entity_id)
+SELECT gen_random_uuid(), 'system', 'product.delete_undone', 'product', id::text FROM products WHERE sku = 'O-CODIGO-DO-PRODUTO';
+COMMIT;
+```
+
+Depois: abrir o painel em Produtos › Arquivados e conferir o produto.

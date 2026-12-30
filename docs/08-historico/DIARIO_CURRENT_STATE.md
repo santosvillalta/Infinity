@@ -387,3 +387,10 @@ PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 
 - Estoque que caiu em várias linhas: um ajuste só no servidor (conta uma alteração no limite).
 - A regra de preço, estoque, limite e pedido não mudou.
 - Acertos da revisão (30/12): voltar/avançar relê o carrinho antes de aceitar cliques; prazo por gravação, com teto; linha travada não recarrega a página nem perde a outra; "Remover" com prazo e aviso; busca do topo grava antes de sair; "Você economiza" espera o servidor.
+
+## R-227 B2 — botão Excluir (Arq 56, 30/12)
+
+- Aba "Arquivados": "Excluir", só Administrador, com confirmação (foto, nome, código). Marca `deleted_at`; histórico, fotos e código ficam.
+- Recusa com o motivo: pedido, venda do ML, orçamento, avaliação, pergunta, atendimento, reserva, carrinho no prazo, carrinho por link que vale,
+  peça de kit, anúncio do ML, estoque maior que zero.
+- Migration só de dados (`products.delete`), com rollback. Passo a passo do suporte para desfazer no `PRODUTOS_ARQUIVADOS.md` §3.4, ensaiado em teste.
