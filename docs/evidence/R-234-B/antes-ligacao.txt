@@ -1,0 +1,860 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <caminho-local>
+
+stdout | src/components/admin/__tests__/rascunho-local.test.ts
+◇ injected env (0) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+
+ ❯ src/components/admin/__tests__/rascunho-local.test.ts (15 tests | 11 failed) 12314ms
+   × o painel dá a pessoa certa e limpa ao sair > o layout põe a pessoa (id da sessão do servidor) no contexto e roda a limpeza 15ms
+     → expected 'import { currentUser } from "@/lib/au…' to match /<DraftScope userId=\{user\.id\}>/
+   × o painel dá a pessoa certa e limpa ao sair > sem sessão (tela de entrada) varre todos os rascunhos 2ms
+     → expected 'import { currentUser } from "@/lib/au…' to match /<DraftSweepWhenSignedOut \/>/>
+   × o painel dá a pessoa certa e limpa ao sair > os dois formulários de "Sair" são marcados para a limpeza 2ms
+     → expected 'import Link from "next/link";\nimport…' to match /<form[^>]*data-sign-out/
+   × ligado só onde combinado: produto, políticas, parceiros e guias > produto 2ms
+     → expected '"use client";\nimport { useActionStat…' to match /<FormDraftGuard name="produto" resul…/>
+   × ligado só onde combinado: produto, políticas, parceiros e guias > políticas (um rascunho por política) 2ms
+     → expected 'import Link from "next/link";\nimport…' to match /<FormDraftGuard name=\{`politica-\$\…/>
+   × ligado só onde combinado: produto, políticas, parceiros e guias > parceiros 2ms
+     → expected '"use client";\nimport { useActionStat…' to match /<FormDraftGuard name=\{editing \? "p…/>
+   × ligado só onde combinado: produto, políticas, parceiros e guias > guias (o conteúdo inteiro, em modo controlado) 2ms
+     → expected '"use client";\nimport Link from "next…' to match /useDraftGuard\(/
+   × ligado só onde combinado: produto, políticas, parceiros e guias > nenhum outro arquivo usa o rascunho (formulários com dado de cliente ficam de fora) 12268ms
+     → expected [] to deeply equal [ …(4) ]
+   × textos que dependem do rascunho > a tela de erro do PAINEL promete as 12 horas só para os textos longos; a loja e a tela de último recurso nunca 1ms
+     → expected 'Pode ser a internet ou um problema no…' to match /12 horas/
+   × textos que dependem do rascunho > o erro genérico das ações do painel não manda "verificar os logs" a quem não é técnico 2ms
+     → expected 'import { ZodError } from "zod";\nimpo…' not to match /Verifique os logs/
+   × ação do painel sem internet não vira tela de erro > existe um envoltório único (`offlineAction`) e produto e parceiro o usam 2ms
+     → expected 'ARQUIVO AUSENTE' to match /unstable_rethrow/
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 11 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/components/admin/__tests__/rascunho-local.test.ts > o painel dá a pessoa certa e limpa ao sair > o layout põe a pessoa (id da sessão do servidor) no contexto e roda a limpeza
+AssertionError: expected 'import { currentUser } from "@/lib/au…' to match /<DraftScope userId=\{user\.id\}>/
+
+- Expected: 
+/<DraftScope userId=\{user\.id\}>/
+
++ Received: 
+"import { currentUser } from \"@/lib/auth\";
+import { redirect } from \"next/navigation\";
+import { headers } from \"next/headers\";
+import { hasPermission } from \"@/modules/auth/rbac\";
+import { visibleNav } from \"@config/admin-menu\";
+import { storeDefaults } from \"@config/store\";
+import { AdminShell } from \"@/components/admin/shell\";
+import { AccountActions } from \"@/components/admin/account-actions\";
+import { getNavBadges } from \"@/modules/insights/insights.service\";
+import { signOutAction } from \"./actions\";
+
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  const user = await currentUser();
+  if (!user) {
+    // sem sessão do servidor (B1): só as telas de entrada chegam aqui — o middleware manda as rotas protegidas para o login
+    // (sessão vencida, revogada ou de usuário desativado), e cada página protegida usa `requireCurrentUser`
+    return <div className=\"adm min-h-screen bg-ad-base text-ad-ink\">{children}</div>; // /admin/login (mesmo tema do painel)
+  }
+  // senha provisória: nada do painel antes da troca (os services também barram — isto é só a experiência)
+  if (user.mustChangePassword) {
+    const path = (await headers()).get(\"x-admin-pathname\") ?? \"\";
+    if (path !== \"/admin/trocar-senha\") redirect(\"/admin/trocar-senha\");
+    return <main id=\"conteudo\" className=\"adm min-h-screen bg-ad-base p-4 text-ad-ink\"><div className=\"mx-auto max-w-md pt-10\">{children}</div></main>;
+  }
+  // B1 (R-02): administrador sem verificação em duas etapas — nada do painel antes de ativar (permissões já vêm vazias do servidor)
+  if (user.mustEnrollMfa) {
+    const path = (await headers()).get(\"x-admin-pathname\") ?? \"\";
+    if (path !== \"/admin/seguranca/ativar\") redirect(\"/admin/seguranca/ativar\");
+    return <main id=\"conteudo\" className=\"adm min-h-screen bg-ad-base p-4 text-ad-ink\"><div className=\"mx-auto max-w-xl pt-6\">{children}</div></main>;
+  }
+  const nav = visibleNav((p) => hasPermission(user, p));
+  const badges = await getNavBadges(user).catch(() => ({}));
+  // B1: a própria segurança (2 etapas, códigos, sessões) + sair, para qualquer papel. Dois nós do MESMO componente e da MESMA ação: o texto (expandido e gaveta)
+  // e só os ícones (menu recolhido, onde o texto não cabia: UIUX_MENU_E_LINKS.md §9). `key`: o shell renderiza o nó ao lado do ícone (lista de filhos); sem ela o React avisa em modo dev
+  const sair = <AccountActions key=\"conta\" signOutAction={signOutAction} />;
+  const sairCompacto = <AccountActions key=\"conta-compacta\" compact signOutAction={signOutAction} />;
+  return <AdminShell nav={nav} user={{ name: user.name, roles: user.roles }} storeName={storeDefaults.name} signOut={sair} signOutCompact={sairCompacto} badges={badges}>{children}</AdminShell>;
+}
+"
+
+ ❯ src/components/admin/__tests__/rascunho-local.test.ts:41:15
+     39|   it("o layout põe a pessoa (id da sessão do servidor) no contexto e r…
+     40|     const s = read(LAYOUT);
+     41|     expect(s).toMatch(/<DraftScope userId=\{user\.id\}>/);
+       |               ^
+     42|     expect(s).toMatch(/<DraftLifecycle \/>/);
+     43|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/11]⎯
+
+ FAIL  src/components/admin/__tests__/rascunho-local.test.ts > o painel dá a pessoa certa e limpa ao sair > sem sessão (tela de entrada) varre todos os rascunhos
+AssertionError: expected 'import { currentUser } from "@/lib/au…' to match /<DraftSweepWhenSignedOut \/>/>
+
+- Expected: 
+/<DraftSweepWhenSignedOut \/>/
+
++ Received: 
+"import { currentUser } from \"@/lib/auth\";
+import { redirect } from \"next/navigation\";
+import { headers } from \"next/headers\";
+import { hasPermission } from \"@/modules/auth/rbac\";
+import { visibleNav } from \"@config/admin-menu\";
+import { storeDefaults } from \"@config/store\";
+import { AdminShell } from \"@/components/admin/shell\";
+import { AccountActions } from \"@/components/admin/account-actions\";
+import { getNavBadges } from \"@/modules/insights/insights.service\";
+import { signOutAction } from \"./actions\";
+
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  const user = await currentUser();
+  if (!user) {
+    // sem sessão do servidor (B1): só as telas de entrada chegam aqui — o middleware manda as rotas protegidas para o login
+    // (sessão vencida, revogada ou de usuário desativado), e cada página protegida usa `requireCurrentUser`
+    return <div className=\"adm min-h-screen bg-ad-base text-ad-ink\">{children}</div>; // /admin/login (mesmo tema do painel)
+  }
+  // senha provisória: nada do painel antes da troca (os services também barram — isto é só a experiência)
+  if (user.mustChangePassword) {
+    const path = (await headers()).get(\"x-admin-pathname\") ?? \"\";
+    if (path !== \"/admin/trocar-senha\") redirect(\"/admin/trocar-senha\");
+    return <main id=\"conteudo\" className=\"adm min-h-screen bg-ad-base p-4 text-ad-ink\"><div className=\"mx-auto max-w-md pt-10\">{children}</div></main>;
+  }
+  // B1 (R-02): administrador sem verificação em duas etapas — nada do painel antes de ativar (permissões já vêm vazias do servidor)
+  if (user.mustEnrollMfa) {
+    const path = (await headers()).get(\"x-admin-pathname\") ?? \"\";
+    if (path !== \"/admin/seguranca/ativar\") redirect(\"/admin/seguranca/ativar\");
+    return <main id=\"conteudo\" className=\"adm min-h-screen bg-ad-base p-4 text-ad-ink\"><div className=\"mx-auto max-w-xl pt-6\">{children}</div></main>;
+  }
+  const nav = visibleNav((p) => hasPermission(user, p));
+  const badges = await getNavBadges(user).catch(() => ({}));
+  // B1: a própria segurança (2 etapas, códigos, sessões) + sair, para qualquer papel. Dois nós do MESMO componente e da MESMA ação: o texto (expandido e gaveta)
+  // e só os ícones (menu recolhido, onde o texto não cabia: UIUX_MENU_E_LINKS.md §9). `key`: o shell renderiza o nó ao lado do ícone (lista de filhos); sem ela o React avisa em modo dev
+  const sair = <AccountActions key=\"conta\" signOutAction={signOutAction} />;
+  const sairCompacto = <AccountActions key=\"conta-compacta\" compact signOutAction={signOutAction} />;
+  return <AdminShell nav={nav} user={{ name: user.name, roles: user.roles }} storeName={storeDefaults.name} signOut={sair} signOutCompact={sairCompacto} badges={badges}>{children}</AdminShell>;
+}
+"
+
+ ❯ src/components/admin/__tests__/rascunho-local.test.ts:46:15
+     44|   it("sem sessão (tela de entrada) varre todos os rascunhos", () => {
+     45|     const s = read(LAYOUT);
+     46|     expect(s).toMatch(/<DraftSweepWhenSignedOut \/>/);
+       |               ^
+     47|   });
+     48|   it("os dois formulários de \"Sair\" são marcados para a limpeza", ()…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/11]⎯
+
+ FAIL  src/components/admin/__tests__/rascunho-local.test.ts > o painel dá a pessoa certa e limpa ao sair > os dois formulários de "Sair" são marcados para a limpeza
+AssertionError: expected 'import Link from "next/link";\nimport…' to match /<form[^>]*data-sign-out/
+
+- Expected: 
+/<form[^>]*data-sign-out/
+
++ Received: 
+"import Link from \"next/link\";
+import { AccountActionsCompact } from \"./account-actions-compact\";
+
+/**
+ * \"Segurança\" e \"Sair\" do rodapé da barra lateral do painel (docs/03-funcionalidades/UIUX_MENU_E_LINKS.md §8 e §9). Componente de SERVIDOR:
+ * a ação do servidor chega por prop (`signOutAction`) e o formulário de saída mora aqui (expandido) ou no componente de cliente do recolhido, um só em cada modo.
+ *  - Expandido (e na gaveta do celular): dois links de texto no estilo único (`ui-link`); \"Sair\" é o botão do formulário, só com a aparência de link.
+ *  - Recolhido (coluna de 64 px, ~40 px úteis): o texto não cabia e saía cortado; vira dois botões-ícone de 40 × 40 px com `aria-label` e um rótulo visual
+ *    no foco por teclado e no hover que cumpre a WCAG 1.4.13 (`account-actions-compact.tsx`).
+ */
+export function AccountActions({ signOutAction, compact = false }: { signOutAction: (formData: FormData) => void | Promise<void>; compact?: boolean }) {
+  if (compact) return <AccountActionsCompact signOutAction={signOutAction} />;
+  return (
+    <div className=\"flex items-center gap-3\">
+      {/* B1: a própria segurança (2 etapas, códigos, sessões) — para qualquer papel */}
+      <Link href=\"/admin/seguranca\" className=\"ui-link\">Segurança</Link>
+      <form action={signOutAction}><button type=\"submit\" className=\"ui-link\">Sair</button></form>
+    </div>
+  );
+}
+"
+
+ ❯ src/components/admin/__tests__/rascunho-local.test.ts:50:23
+     48|   it("os dois formulários de \"Sair\" são marcados para a limpeza", ()…
+     49|     for (const f of ["src/components/admin/account-actions.tsx", "src/…
+     50|       expect(read(f)).toMatch(/<form[^>]*data-sign-out/);
+       |                       ^
+     51|     }
+     52|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/11]⎯
+
+ FAIL  src/components/admin/__tests__/rascunho-local.test.ts > ligado só onde combinado: produto, políticas, parceiros e guias > produto
+AssertionError: expected '"use client";\nimport { useActionStat…' to match /<FormDraftGuard name="produto" resul…/>
+
+- Expected: 
+/<FormDraftGuard name="produto" result=\{state\} \/>/
+
++ Received: 
+"\"use client\";
+import { useActionState, useCallback, useEffect, useRef } from \"react\";
+import { ChevronDown } from \"lucide-react\";
+import type { ActionState } from \"@/lib/admin-action\";
+import { FieldLabel, inputClass, Button, Alert } from \"./ui\";
+import { DEFAULT_WARRANTY_TEXT } from \"@config/warranty\";
+import { useKeepForm } from \"../use-keep-form\";
+
+type Opt = { id: string; name: string };
+type Values = Partial<Record<string, string | number | boolean | null>>;
+
+/** Grupo recolhível (prévia UI/UX): o avançado fica atrás de um título claro (docs/01-negocio-e-dados/06-PRINCIPIOS-UX.md §2 — \"mais opções\"). */
+function Group({ title, hint, children, open = false }: { title: string; hint: string; children: React.ReactNode; open?: boolean }) {
+  return (
+    <details open={open} className=\"group rounded-xl border border-ad-line bg-ad-raised md:col-span-2\">
+      <summary className=\"flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden\">
+        <span><span className=\"block text-sm font-semibold\">{title}</span><span className=\"block text-xs text-ad-muted\">{hint}</span></span>
+        <ChevronDown aria-hidden=\"true\" className=\"h-4 w-4 shrink-0 text-ad-muted transition-transform group-open:rotate-180\" />
+      </summary>
+      <div className=\"grid gap-4 border-t border-ad-line px-4 pb-4 pt-4 md:grid-cols-2\">{children}</div>
+    </details>
+  );
+}
+
+/**
+ * Cadastro de produto. Prévia UI/UX: 6 campos essenciais à vista; descrição, frete/estoque e opções avançadas em grupos
+ * recolhíveis; rótulos agora envolvem o campo (antes não ficavam associados). MESMOS campos (`name`) e validações de
+ * antes — só a apresentação mudou; o servidor revalida tudo.
+ */
+export function ProductForm({ action, values = {}, categories, brands, mode }: { action: (s: ActionState, fd: FormData) => Promise<ActionState>; values?: Values; categories: Opt[]; brands: Opt[]; mode: \"create\" | \"edit\" }) {
+  const [state, act, pending] = useActionState<ActionState, FormData>(action, {});
+  const keep = useKeepForm(!!state.error);
+  const v = (k: string) => (values[k] == null ? \"\" : String(values[k]));
+  const chk = (k: string) => Boolean(values[k]);
+  const check = \"h-4 w-4 accent-[var(--ad-accent)]\";
+  // campo inválido dentro de um grupo FECHADO: o navegador não consegue mostrar o erro e o envio parece travado.
+  // `invalid` não borbulha, mas passa pela fase de captura do formulário: abre o grupo antes do aviso do navegador.
+  const formRef = useRef<HTMLFormElement>(null);
+  const setForm = useCallback((el: HTMLFormElement | null) => { formRef.current = el; return keep(el); }, [keep]);
+  useEffect(() => {
+    const form = formRef.current; if (!form) return;
+    const open = (e: Event) => { (e.target as HTMLElement).closest(\"details\")?.setAttribute(\"open\", \"\"); };
+    form.addEventListener(\"invalid\", open, true);
+    return () => form.removeEventListener(\"invalid\", open, true);
+  }, []);
+  return (
+    <form ref={setForm} action={act} className=\"grid gap-4 md:grid-cols-2\">
+      {values.id && <input type=\"hidden\" name=\"$id\" value={String(values.id)} />}
+      {state.error && <div className=\"md:col-span-2\"><Alert kind=\"error\">{state.error}</Alert></div>}
+      {state.ok && <div className=\"md:col-span-2\"><Alert kind=\"ok\">Salvo.</Alert></div>}
+
+      {/* ===== essenciais ===== */}
+      <FieldLabel label=\"Nome\" hint=\"Como o cliente vê na loja.\" className=\"md:col-span-2\"><input name=\"name\" required defaultValue={v(\"name\")} className={inputClass} /></FieldLabel>
+      {mode === \"create\" ? (
+        <>
+          <FieldLabel label=\"Código (SKU)\" hint=\"Não muda depois de criado. Maiúsculas, números e hífen. Ex.: PCB-P39\"><input name=\"sku\" required className={`${inputClass} font-mono`} pattern=\"[A-Z0-9][A-Z0-9-]*\" /></FieldLabel>
+          <FieldLabel label=\"Tipo\"><select name=\"kind\" className={inputClass} defaultValue=\"simple\"><option value=\"simple\">Peça avulsa</option><option value=\"bundle\">Kit (várias peças)</option></select></FieldLabel>
+        </>
+      ) : <div className=\"text-sm md:col-span-2\">Código: <span className=\"font-mono\">{v(\"sku\")}</span> · tipo: {v(\"kind\")}</div>}
+      <FieldLabel label=\"Categoria\"><select name=\"categoryId\" defaultValue={v(\"categoryId\")} className={inputClass}><option value=\"\">— escolher —</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></FieldLabel>
+      <FieldLabel label=\"Como vender\"><select name=\"saleMode\" defaultValue={v(\"saleMode\") || \"both\"} className={inputClass}><option value=\"direct\">Compra direta</option><option value=\"quote\">Só orçamento</option><option value=\"both\">Compra direta e orçamento</option></select></FieldLabel>
+      <FieldLabel label=\"Resumo\" hint=\"Uma frase que aparece junto do preço.\" className=\"md:col-span-2\"><input name=\"shortDescription\" defaultValue={v(\"shortDescription\")} className={inputClass} /></FieldLabel>
+
+      {/* ===== recolhíveis ===== */}
+      <Group title=\"Descrição e especificações\" hint=\"Texto completo e ficha técnica da página do produto (HTML simples).\">
+        <div className=\"md:col-span-2\"><FieldLabel label=\"Descrição\"><textarea name=\"descriptionHtml\" defaultValue={v(\"descriptionHtml\")} rows={5} className={`${inputClass} h-auto py-2`} /></FieldLabel></div>
+        <div className=\"md:col-span-2\"><FieldLabel label=\"Especificações técnicas\"><textarea name=\"technicalHtml\" defaultValue={v(\"technicalHtml\")} rows={4} className={`${inputClass} h-auto py-2`} /></FieldLabel></div>
+      </Group>
+
+      <Group title=\"Frete e estoque\" hint=\"Peso e medidas para o cálculo do frete, prazo de despacho e alerta de estoque.\">
+        <FieldLabel label=\"Peso (g) por unidade base\"><input name=\"weightGrams\" type=\"number\" min={1} defaultValue={v(\"weightGrams\")} className={inputClass} /></FieldLabel>
+        <FieldLabel label=\"Unidade base\"><select name=\"baseUnit\" defaultValue={v(\"baseUnit\") || \"un\"} className={inputClass}>{[\"un\", \"kit\", \"m\", \"kg\"].map((u) => <option key={u} value={u}>{u}</option>)}</select></FieldLabel>
+        <FieldLabel label=\"Altura (mm)\"><input name=\"heightMm\" type=\"number\" min={1} defaultValue={v(\"heightMm\")} className={inputClass} /></FieldLabel>
+        <FieldLabel label=\"Largura (mm)\"><input name=\"widthMm\" type=\"number\" min={1} defaultValue={v(\"widthMm\")} className={inputClass} /></FieldLabel>
+        <FieldLabel label=\"Comprimento (mm)\"><input name=\"lengthMm\" type=\"number\" min={1} defaultValue={v(\"lengthMm\")} className={inputClass} /></FieldLabel>
+        <FieldLabel label=\"Prazo de despacho (dias)\" hint=\"Vazio = padrão da loja\"><input name=\"leadTimeDays\" type=\"number\" min={1} defaultValue={v(\"leadTimeDays\")} className={inputClass} /></FieldLabel>
+        <FieldLabel label=\"Estoque mínimo (alerta)\"><input name=\"stockMin\" type=\"number\" min={0} defaultValue={v(\"stockMin\") || \"0\"} className={inputClass} /></FieldLabel>
+        {mode === \"edit\" && <FieldLabel label=\"Estoque do kit\"><select name=\"bundleStockMode\" defaultValue={v(\"bundleStockMode\") || \"from_components\"} className={inputClass}><option value=\"from_components\">Derivado dos componentes</option><option value=\"own\">Próprio</option></select></FieldLabel>}
+        <label className=\"flex min-h-10 items-center gap-2 text-sm md:col-span-2\"><input type=\"checkbox\" name=\"allowBackorder\" defaultChecked={chk(\"allowBackorder\")} className={check} />Permitir venda sem estoque</label>
+      </Group>
+
+      <Group title=\"Mais opções\" hint=\"Marca, código de barras, endereço da página, garantia, busca (SEO) e destaque.\">
+        <FieldLabel label=\"Marca\"><select name=\"brandId\" defaultValue={v(\"brandId\")} className={inputClass}><option value=\"\">— sem marca —</option>{brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></FieldLabel>
+        <FieldLabel label=\"Código de barras (GTIN / EAN)\"><input name=\"gtin\" defaultValue={v(\"gtin\")} className={inputClass} pattern=\"\\d{8,14}\" /></FieldLabel>
+        <FieldLabel label=\"Endereço da página (slug)\" hint=\"Vazio = gerado do nome\"><input name=\"slug\" defaultValue={v(\"slug\")} className={inputClass} pattern=\"[a-z0-9-]+\" /></FieldLabel>
+        <FieldLabel label=\"Origem\"><input name=\"origin\" defaultValue={v(\"origin\")} className={inputClass} /></FieldLabel>
+        <div className=\"md:col-span-2\"><FieldLabel label=\"Garantia\" hint={`Vazio = texto padrão da loja: ${DEFAULT_WARRANTY_TEXT}.`}><input name=\"warrantyText\" defaultValue={v(\"warrantyText\")} className={inputClass} /></FieldLabel></div>
+        <FieldLabel label=\"Título para buscadores (SEO)\"><input name=\"seoTitle\" defaultValue={v(\"seoTitle\")} className={inputClass} /></FieldLabel>
+        <FieldLabel label=\"Descrição para buscadores (SEO)\"><input name=\"seoDescription\" defaultValue={v(\"seoDescription\")} className={inputClass} /></FieldLabel>
+        <FieldLabel label=\"Palavras-chave\" className=\"md:col-span-2\"><input name=\"seoKeywords\" defaultValue={v(\"seoKeywords\")} className={inputClass} /></FieldLabel>
+        <div className=\"flex flex-wrap gap-x-6 gap-y-2 text-sm md:col-span-2\">
+          <label className=\"flex min-h-10 items-center gap-2\"><input type=\"checkbox\" name=\"isFeatured\" defaultChecked={chk(\"isFeatured\")} className={check} />Destaque na Home</label>
+          <label className=\"flex min-h-10 items-center gap-2\"><input type=\"checkbox\" name=\"needsReview\" defaultChecked={chk(\"needsReview\")} className={check} />Precisa de revisão (bloqueia a publicação)</label>
+        </div>
+      </Group>
+
+      <div className=\"flex flex-wrap items-center gap-3 md:col-span-2\">
+        <Button type=\"submit\" disabled={pending}>{pending ? \"Salvando…\" : mode === \"create\" ? \"Criar produto (rascunho)\" : \"Salvar\"}</Button>
+        {mode === \"create\" && <p className=\"text-xs text-ad-muted\">Fica como rascunho: fotos, preço e estoque podem vir depois.</p>}
+      </div>
+    </form>
+  );
+}
+"
+
+ ❯ src/components/admin/__tests__/rascunho-local.test.ts:56:79
+     54| 
+     55| describe("ligado só onde combinado: produto, políticas, parceiros e gu…
+     56|   it("produto", () => { expect(read("src/components/admin/product-form…
+       |                                                                               ^
+     57|   it("políticas (um rascunho por política)", () => { expect(read("src/…
+     58|   it("parceiros", () => { expect(read("src/components/admin/partner-fo…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/11]⎯
+
+ FAIL  src/components/admin/__tests__/rascunho-local.test.ts > ligado só onde combinado: produto, políticas, parceiros e guias > políticas (um rascunho por política)
+AssertionError: expected 'import Link from "next/link";\nimport…' to match /<FormDraftGuard name=\{`politica-\$\…/>
+
+- Expected: 
+/<FormDraftGuard name=\{`politica-\$\{atual\.key\}`\} \/>/
+
++ Received: 
+"import Link from \"next/link\";
+import { requireCurrentUser } from \"@/lib/auth\";
+import { getPolicies } from \"@/modules/store-settings/store-settings.service\";
+import { PageHeader, Section, Textarea, Button, Badge, Feedback } from \"@/components/admin/ui\";
+import { ImpactPanel } from \"@/components/admin/impact-panel\";
+import { StepUpField } from \"@/components/admin/step-up-field\";
+import { stepUpView } from \"@/modules/auth/step-up\";
+import { PageFeedback } from \"@/components/admin/page-feedback\";
+import { savePolicyAction } from \"../empresa/actions\";
+
+export const dynamic = \"force-dynamic\";
+
+export default async function PoliciesPage({ searchParams }: { searchParams: Promise<{ msg?: string; erro?: string; p?: string }> }) {
+  const user = await requireCurrentUser();
+  const su = stepUpView(user);   // B1 (revisão do #69, P-11): publicar política pede o código
+  const sp = await searchParams;
+  const policies = await getPolicies(user);
+  const atual = policies.find((x) => x.key === sp.p) ?? policies[0];
+  return (<div>
+    <PageHeader title=\"Políticas\" description=\"Textos institucionais exibidos na loja. Escreva em texto simples; deixe uma linha em branco entre parágrafos.\" />
+    <PageFeedback sp={sp} />
+    <Feedback kind=\"info\">As políticas e os Termos de uso têm efeito jurídico (Código de Defesa do Consumidor e LGPD). O painel não gera nem sugere texto — use o conteúdo revisado pela empresa. O “Sobre a empresa” é um texto de apresentação, sem efeito jurídico, mas também vale na loja assim que for publicado.</Feedback>
+    <div className=\"grid gap-4 md:grid-cols-[14rem_1fr]\">
+      <nav aria-label=\"Políticas\" className=\"flex flex-row flex-wrap gap-1 md:flex-col\">
+        {policies.map((p) => (
+          <Link key={p.key} href={`?p=${encodeURIComponent(p.key)}`} aria-current={p.key === atual.key ? \"page\" : undefined}
+            className={`flex items-center justify-between gap-2 rounded-md px-3 py-2 text-sm ${p.key === atual.key ? \"bg-sky-50 font-medium dark:bg-sky-950\" : \"hover:bg-slate-100 dark:hover:bg-slate-800\"}`}>
+            <span>{p.label}</span><Badge tone={p.pending ? \"warning\" : \"success\"}>{p.pending ? \"Pendente\" : \"Publicada\"}</Badge>
+          </Link>))}
+      </nav>
+      <Section title={atual.label} className=\"mt-0\" description={atual.pending ? (atual.slug === \"sobre\" ? \"Ainda sem texto: a página pública mostra um aviso de que mais informações serão publicadas em breve.\" : \"Ainda sem texto: a página pública informa que a política está em elaboração.\") : `Publicada em /institucional/${atual.slug}`}>
+        {/* `key` por política (bug relatado pelo dono, 25/10): trocar de política é navegação no navegador (mesma página, outro `?p=`);
+            sem a chave o React reaproveitava a caixa, e o texto digitado numa política aparecia na outra — risco de publicar no lugar errado */}
+        <form key={atual.key} action={savePolicyAction} className=\"space-y-3\">
+          <ImpactPanel action=\"store.policy\" compact />
+          <input type=\"hidden\" name=\"key\" value={atual.key} /><input type=\"hidden\" name=\"$label\" value={atual.label} />
+          <label htmlFor=\"texto-politica\" className=\"sr-only\">Texto de {atual.label}</label>
+          <Textarea id=\"texto-politica\" name=\"text\" rows={18} defaultValue={atual.value} placeholder=\"Cole aqui o texto definitivo.\" />
+          <StepUpField stepUp={su} id=\"su-politica\" />
+          <div className=\"flex flex-wrap items-center gap-3\"><Button type=\"submit\">Salvar e publicar</Button>
+            {!atual.pending && <Link href={`/institucional/${atual.slug}`} target=\"_blank\" className=\"text-sm underline\">Ver na loja</Link>}</div>
+        </form>
+      </Section>
+    </div>
+  </div>);
+}
+"
+
+ ❯ src/components/admin/__tests__/rascunho-local.test.ts:57:111
+     55| describe("ligado só onde combinado: produto, políticas, parceiros e gu…
+     56|   it("produto", () => { expect(read("src/components/admin/product-form…
+     57|   it("políticas (um rascunho por política)", () => { expect(read("src/…
+       |                                                                                                               ^
+     58|   it("parceiros", () => { expect(read("src/components/admin/partner-fo…
+     59|   it("guias (o conteúdo inteiro, em modo controlado)", () => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/11]⎯
+
+ FAIL  src/components/admin/__tests__/rascunho-local.test.ts > ligado só onde combinado: produto, políticas, parceiros e guias > parceiros
+AssertionError: expected '"use client";\nimport { useActionStat…' to match /<FormDraftGuard name=\{editing \? "p…/>
+
+- Expected: 
+/<FormDraftGuard name=\{editing \? "parceiro-editar" : "parceiro-novo"\} result=\{state\} \/>/
+
++ Received: 
+"\"use client\";
+import { useActionState, useState } from \"react\";
+import type { ActionState } from \"@/lib/admin-action\";
+import type { StepUpView } from \"@/modules/auth/step-up\";
+import { couponsConfig as C } from \"@config/coupons\";
+import { partnersConfig as P } from \"@config/partners\";
+import { PARTNER_POSITIONS, POSITION_LABELS, type PartnerLogo, type PartnerPositions } from \"@/modules/partners/partner-display\";
+import type { LookFormValues } from \"@/modules/partners/partner-look\";
+import { PartnerLookEditor } from \"./partner-look-editor\";
+import { PartnerPreview } from \"./partner-preview\";
+import { Button, Feedback, Field, Input } from \"./ui\";
+import { StepUpField } from \"./step-up-field\";
+import { useKeepForm } from \"../use-keep-form\";
+
+export type PartnerFormValues = { name: string; slug: string; percent: string; cookieDays: string; startsAt: string; endsAt: string;
+  notifyEnabled: boolean; notifyEmail: string; positions: PartnerPositions; look: LookFormValues };
+const FIELDS = [\"name\", \"slug\", \"percent\", \"cookieDays\", \"startsAt\", \"endsAt\", \"notifyEmail\", \"colorBg\", ...PARTNER_POSITIONS.map((p) => `text_${p}`)];
+
+/**
+ * Formulário do parceiro (criar e editar — docs/03-funcionalidades/LINK_PARCEIRO.md §5). Cada campo explica o efeito em linguagem simples;
+ * o SERVIDOR confere tudo de novo (teto do % em `config/coupons.ts`, dias do clique, datas, apelido único) e pede o código do aplicativo.
+ * Sem hover. `fingerprint` = a \"foto\" que a tela mostrou (duas abas: a segunda é recusada).
+ */
+export function PartnerForm({ action, stepUp, initial, id, fingerprint, siteUrl, logo = null }: {
+  action: (s: ActionState, fd: FormData) => Promise<ActionState>; stepUp: StepUpView; initial: PartnerFormValues; id?: string; fingerprint?: string; siteUrl: string; logo?: PartnerLogo | null;
+}) {
+  const [state, formAction, pending] = useActionState(action, {});
+  const keep = useKeepForm(true);
+  const [v, setV] = useState<PartnerFormValues>(initial);
+  const set = (k: keyof PartnerFormValues) => (e: React.ChangeEvent<HTMLInputElement>) => setV((o) => ({ ...o, [k]: e.target.value }));
+  const err = (f: string) => (state.field === f ? state.error : undefined);
+  const editing = !!id;
+  const p = editing ? \"pte\" : \"ptn\";
+  const link = `${siteUrl.replace(/\\/$/, \"\")}${P.linkPath}/${v.slug || \"apelido\"}`;
+  return (<form ref={keep} action={formAction} className=\"grid gap-5\" id={editing ? \"partner-edit\" : \"partner-new\"} noValidate>
+    {id && <input type=\"hidden\" name=\"id\" value={id} />}
+    {fingerprint && <input type=\"hidden\" name=\"fingerprint\" value={fingerprint} />}
+    {state.error && (!state.field || !FIELDS.includes(state.field)) && <Feedback kind=\"error\">{state.error}</Feedback>}
+
+    <div className=\"grid gap-4 md:grid-cols-2\">
+      <Field label=\"Nome do parceiro\" htmlFor={`${p}-name`} error={err(\"name\")} hint=\"Como aparece para o cliente na faixa, no carrinho e no pedido (ex.: RGBTech).\">
+        <Input id={`${p}-name`} name=\"name\" value={v.name} onChange={set(\"name\")} maxLength={60} autoComplete=\"off\" />
+      </Field>
+      <Field label=\"Apelido do link\" htmlFor={`${p}-slug`} error={err(\"slug\")}
+        hint={`Letras minúsculas sem acento, números e hífen (ex.: rgbtech). O link fica: ${link}${editing ? \" — trocar o apelido faz o link antigo parar de dar desconto.\" : \"\"}`}>
+        <Input id={`${p}-slug`} name=\"slug\" value={v.slug} onChange={(e) => setV((o) => ({ ...o, slug: e.target.value.toLowerCase().replace(/\\s+/g, \"\") }))} maxLength={40}
+          autoComplete=\"off\" spellCheck={false} autoCapitalize=\"none\" className=\"font-mono\" />
+      </Field>
+      <Field label=\"Desconto (%)\" htmlFor={`${p}-percent`} error={err(\"percent\")} hint={`De 1% a ${C.maxPercent}%, sobre o valor dos produtos (o frete não muda). Automático, sem digitar cupom.`}>
+        <Input id={`${p}-percent`} name=\"percent\" value={v.percent} onChange={set(\"percent\")} inputMode=\"numeric\" autoComplete=\"off\" placeholder=\"10\" />
+      </Field>
+      <Field label=\"Validade do clique (dias)\" htmlFor={`${p}-days`} error={err(\"cookieDays\")} hint={`Depois de clicar no link, o desconto fica guardado no aparelho do cliente por estes dias (1 a ${P.maxCookieDays}).`}>
+        <Input id={`${p}-days`} name=\"cookieDays\" value={v.cookieDays} onChange={set(\"cookieDays\")} inputMode=\"numeric\" autoComplete=\"off\" placeholder={String(P.defaultCookieDays)} />
+      </Field>
+      <Field label=\"Começa em\" htmlFor={`${p}-start`} error={err(\"startsAt\")} hint=\"Horário de Brasília. Vazio = vale a partir de agora.\">
+        <Input id={`${p}-start`} name=\"startsAt\" type=\"datetime-local\" value={v.startsAt} onChange={set(\"startsAt\")} />
+      </Field>
+      <Field label=\"Termina em\" htmlFor={`${p}-end`} error={err(\"endsAt\")} hint=\"Horário de Brasília. Vale até este minuto. Vazio = sem data para acabar.\">
+        <Input id={`${p}-end`} name=\"endsAt\" type=\"datetime-local\" value={v.endsAt} onChange={set(\"endsAt\")} />
+      </Field>
+    </div>
+
+    <fieldset className=\"grid gap-2 rounded-xl border border-ad-line-strong p-3\">
+      <legend className=\"px-1 text-sm font-medium\">Onde o desconto aparece para o cliente</legend>
+      <p className=\"text-xs text-ad-muted\">Nos cartões, na página do produto, no carrinho e no checkout, a posição liga o preço cortado com o valor da parceria. Para os valores não se contradizerem, deixe as quatro ligadas ou desligadas juntas. Desligar uma posição só esconde o aviso daquele lugar. O valor do desconto e o total continuam aparecendo no carrinho, no checkout e no pedido.</p>
+      <div className=\"grid gap-2 sm:grid-cols-2\">{PARTNER_POSITIONS.map((pos) => (
+        <label key={pos} className=\"flex min-h-11 items-center gap-3 rounded-lg border border-ad-line px-3 text-sm\">
+          <input type=\"checkbox\" name={`pos_${pos}`} checked={v.positions[pos]} onChange={(e) => setV((o) => ({ ...o, positions: { ...o.positions, [pos]: e.target.checked } }))}
+            className=\"h-5 w-5 shrink-0 accent-[var(--ad-accent)]\" />{POSITION_LABELS[pos]}
+        </label>))}</div>
+    </fieldset>
+
+    <PartnerLookEditor value={v.look} onChange={(next) => setV((o) => ({ ...o, look: next(o.look) }))} logo={logo} serverError={err} />
+    <PartnerPreview name={v.name} percent={v.percent} cookieDays={v.cookieDays} positions={v.positions} look={v.look} logo={logo} />
+
+    <fieldset className=\"grid gap-3 rounded-xl border border-ad-line-strong p-3\">
+      <legend className=\"px-1 text-sm font-medium\">Aviso de venda por e-mail</legend>
+      <label className=\"flex min-h-11 items-start gap-3 text-sm\">
+        <input type=\"checkbox\" name=\"notifyEnabled\" checked={v.notifyEnabled} onChange={(e) => setV((o) => ({ ...o, notifyEnabled: e.target.checked }))} className=\"mt-0.5 h-5 w-5 shrink-0 accent-[var(--ad-accent)]\" />
+        <span>Mandar um e-mail a cada venda <strong>paga</strong> que veio deste link (só número do pedido, valores e desconto — sem dados do cliente).</span>
+      </label>
+      <Field label=\"Para qual e-mail\" htmlFor={`${p}-email`} error={err(\"notifyEmail\")} hint=\"Vazio = o e-mail de avisos da loja (Painel › Empresa).\">
+        <Input id={`${p}-email`} name=\"notifyEmail\" type=\"email\" value={v.notifyEmail} onChange={set(\"notifyEmail\")} autoComplete=\"off\" disabled={!v.notifyEnabled} />
+      </Field>
+      {!v.notifyEnabled && <input type=\"hidden\" name=\"notifyEmail\" value={v.notifyEmail} />}
+    </fieldset>
+
+    {!editing && <label className=\"flex min-h-11 items-start gap-3 rounded-xl border border-ad-line-strong p-3 text-sm\">
+      <input type=\"checkbox\" name=\"isActive\" defaultChecked className=\"mt-0.5 h-5 w-5 shrink-0 accent-[var(--ad-accent)]\" />
+      <span><strong>Ativo</strong>: o link dá o desconto assim que for criado (dentro das datas). Desmarcado, nasce pausado.</span>
+    </label>}
+    {editing && <p className=\"text-xs text-ad-muted\">Pedidos já feitos mantêm o desconto e a marca que tiveram; a mudança vale para os próximos.</p>}
+
+    <StepUpField stepUp={stepUp} id={`${p}-stepup`} />
+    <div><Button type=\"submit\" disabled={pending}>{pending ? \"Salvando…\" : editing ? \"Salvar parceiro\" : \"Criar parceiro\"}</Button></div>
+  </form>);
+}
+
+/** Botão \"Copiar link\" (sem hover; mostra o link escrito também, para quem não puder copiar). */
+export function CopyLink({ link }: { link: string }) {
+  const [done, setDone] = useState(false);
+  return (<div className=\"flex flex-wrap items-center gap-2\">
+    <code className=\"break-all rounded-md bg-ad-subtle px-2 py-1 text-sm\">{link}</code>
+    <Button type=\"button\" variant=\"secondary\" size=\"sm\" onClick={async () => { try { await navigator.clipboard.writeText(link); setDone(true); setTimeout(() => setDone(false), 2500); } catch { /* sem área de transferência: o link está escrito ao lado */ } }}>
+      {done ? \"Copiado!\" : \"Copiar link\"}</Button>
+    <span className=\"sr-only\" role=\"status\">{done ? \"Link copiado\" : \"\"}</span>
+  </div>);
+}
+"
+
+ ❯ src/components/admin/__tests__/rascunho-local.test.ts:58:81
+     56|   it("produto", () => { expect(read("src/components/admin/product-form…
+     57|   it("políticas (um rascunho por política)", () => { expect(read("src/…
+     58|   it("parceiros", () => { expect(read("src/components/admin/partner-fo…
+       |                                                                                 ^
+     59|   it("guias (o conteúdo inteiro, em modo controlado)", () => {
+     60|     const s = read("src/components/admin/guides/guide-editor.tsx");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/11]⎯
+
+ FAIL  src/components/admin/__tests__/rascunho-local.test.ts > ligado só onde combinado: produto, políticas, parceiros e guias > guias (o conteúdo inteiro, em modo controlado)
+AssertionError: expected '"use client";\nimport Link from "next…' to match /useDraftGuard\(/
+
+- Expected: 
+/useDraftGuard\(/
+
++ Received: 
+"\"use client\";
+import Link from \"next/link\";
+import { startTransition, useActionState, useEffect, useRef, useState } from \"react\";
+import { slugify } from \"@/lib/slug\";
+import type { StepUpView } from \"@/modules/auth/step-up\";
+import { hasSentence, isConfirmed, reconcileChecks, textMark, type GuideCheck, type GuideDoc, type ResolvedLink } from \"@/modules/guides/guides.model\";
+import type { GuideTargets } from \"@/modules/guides/guides.service\";
+import { guideLimits as L, type GuideTexts } from \"@config/guides\";
+import { ImpactPanel } from \"../impact-panel\";
+import { StepUpField } from \"../step-up-field\";
+import { SuccessToast } from \"../toast\";
+import { useKeepForm } from \"../../use-keep-form\";
+import { Badge, Button, Card, Feedback, Input, PageHeader, Select, Textarea } from \"../ui\";
+import { BlocksEditor, type EditorBlock } from \"./blocks-editor\";
+import { GuidePreview } from \"./guide-preview\";
+import { Field, Segmented, TextField, offline, riskyWords, useUnsavedGuard, when, type GuideAction as Action } from \"./shared\";
+
+export type EditorGuide = {
+  id: string; status: \"draft\" | \"published\" | \"archived\"; slug: string; version: number; updatedAt: string; publishedAt: string | null;
+  doc: GuideDoc; hasUnpublishedChanges: boolean;
+};
+
+/** O conteúdo como vai para o servidor. A conferência NÃO vai junto: quem vale é a lista gravada no banco. */
+const fieldsOf = (d: Omit<GuideDoc, \"checks\" | \"blocks\">) => ({
+  kind: d.kind, crumb: d.crumb, title: d.title, cardTitle: d.cardTitle, cardSummary: d.cardSummary, seoTitle: d.seoTitle,
+  seoDescription: d.seoDescription, slug: d.slug, answer: d.answer, maintenance: d.maintenance !== false,
+});
+const contentOf = (d: Omit<GuideDoc, \"checks\">) => ({ ...fieldsOf(d), blocks: d.blocks });
+const typedSlug = (v: string) => v.normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g, \"\").toLowerCase().replace(/[^a-z0-9-]+/g, \"-\").slice(0, L.slug);
+
+export function GuideEditor({ guide, targets, texts, others, siteHost, stepUp, saveAction, publishAction, checkAction }: {
+  guide: EditorGuide; targets: GuideTargets; texts: GuideTexts; others: ResolvedLink[]; siteHost: string; stepUp: StepUpView;
+  saveAction: Action; publishAction: Action; checkAction: Action;
+}) {
+  const [fields, setFields] = useState(() => fieldsOf(guide.doc));
+  const [blocks, setBlocks] = useState<EditorBlock[]>(() => guide.doc.blocks.map((block, i) => ({ key: i + 1, block })));
+  const [checks, setChecks] = useState<GuideCheck[]>(guide.doc.checks);
+  const [version, setVersion] = useState(guide.version);
+  const content = { ...fields, blocks: blocks.map((b) => b.block) };
+  const payload = JSON.stringify(contentOf(content));
+  const [saved, setSaved] = useState(() => JSON.stringify(contentOf(guide.doc)));
+  const dirty = payload !== saved;
+  const savedRef = useRef(saved);
+  const mark = textMark(content);
+  const shown = reconcileChecks(checks, JSON.parse(saved) as ReturnType<typeof contentOf>, content);   // a frase entrou ou saiu: pede nova resposta
+  const follow = useRef(!guide.publishedAt && /^novo-guia(-\\d+)?$/.test(guide.doc.slug));
+  const sent = useRef(payload);
+  const asked = useRef<{ id: string; answer: \"sim\" | \"nao\" } | null>(null);
+  const [last, setLast] = useState<\"save\" | \"publish\" | \"check\">(\"save\");
+  const [tab, setTab] = useState<\"editar\" | \"previa\">(\"editar\");
+
+  const [saveState, save, saving] = useActionState(offline(saveAction), {});
+  const [publishState, publish, publishing] = useActionState(offline(publishAction), {});
+  const [checkState, answerCheck, checking] = useActionState(offline(checkAction), {});
+  const form = useKeepForm(true);
+  const pending = saving || publishing || checking;
+  const state = last === \"save\" ? saveState : last === \"publish\" ? publishState : checkState;
+  const archived = guide.status === \"archived\";
+
+  /** O servidor gravou o que foi enviado: passa a ser o \"salvo\" (e as respostas seguem a mesma conta do servidor). */
+  const accept = (newVersion: string) => {
+    const before = JSON.parse(savedRef.current) as ReturnType<typeof contentOf>; const after = JSON.parse(sent.current) as ReturnType<typeof contentOf>;
+    savedRef.current = sent.current; setSaved(sent.current); setVersion(Number(newVersion));
+    setChecks((list) => reconcileChecks(list, before, after));
+    return after;
+  };
+  useEffect(() => { if (saveState.ok && saveState.id) accept(saveState.id); }, [saveState]);
+  useEffect(() => { if (publishState.ok && publishState.id) accept(publishState.id); }, [publishState]);
+  useEffect(() => {
+    const a = asked.current;
+    if (!checkState.ok || !checkState.id || !a) return;
+    const after = accept(checkState.id);
+    setChecks((list) => list.map((c) => (c.id === a.id ? { ...c, answer: a.answer, done: a.answer === \"sim\", answeredAt: new Date().toISOString(), seen: textMark(after) } : c)));
+  }, [checkState]);
+  useEffect(() => { if (publishState.field === \"stepUpCode\") document.getElementById(\"su-guia\")?.focus(); }, [publishState]);
+  useUnsavedGuard(dirty);
+
+  const set = <K extends keyof typeof fields>(k: K, v: (typeof fields)[K]) => setFields((f) => ({ ...f, [k]: v }));
+  const setTitle = (title: string) => setFields((f) => ({ ...f, title, ...(follow.current ? { slug: slugify(title).slice(0, L.slug).replace(/-+$/, \"\") || guide.doc.slug } : {}) }));
+  const remember = (what: \"save\" | \"publish\") => { sent.current = payload; setLast(what); };
+  const answer = (id: string, value: \"sim\" | \"nao\") => {
+    if (pending) return;
+    asked.current = { id, answer: value }; sent.current = payload; setLast(\"check\");
+    const fd = new FormData();
+    fd.set(\"id\", guide.id); fd.set(\"version\", String(version)); fd.set(\"check\", id); fd.set(\"answer\", value); fd.set(\"payload\", payload);
+    startTransition(() => answerCheck(fd));
+  };
+  const addSentence = (sentence: string) => setBlocks((list) => {
+    const at = list.findIndex((b) => b.block.type === \"cta\" || b.block.type === \"links\");
+    const item: EditorBlock = { key: list.reduce((m, b) => Math.max(m, b.key), 0) + 1, block: { type: \"paragraph\", text: sentence } };
+    return at < 0 ? [...list, item] : [...list.slice(0, at), item, ...list.slice(at)];
+  });
+
+  const confirmed = shown.filter(isConfirmed).length;
+  const ready = confirmed === shown.length;
+  const risky = riskyWords(content);
+  const publishDisabled = pending || archived || !ready;
+  const goToPublish = () => { setTab(\"editar\"); requestAnimationFrame(() => { const el = document.getElementById(\"su-guia\"); el?.scrollIntoView({ block: \"center\" }); el?.focus(); }); };
+  // r266 B-2: Enter (ou \"Ir\" no celular) no campo do código publica, em vez de cair no primeiro botão do formulário
+  const enterPublishes = (e: React.KeyboardEvent) => {
+    if (e.key !== \"Enter\" || (e.target as HTMLElement).id !== \"su-guia\") return;
+    e.preventDefault(); document.getElementById(\"g-publicar\")?.click();
+  };
+  const buttons = (top: boolean) => (<>
+    <Button type=\"submit\" variant=\"secondary\" formAction={save} onClick={() => remember(\"save\")} disabled={pending || archived}>{saving ? \"Salvando…\" : \"Salvar rascunho\"}</Button>
+    {top && stepUp.required
+      ? <Button type=\"button\" onClick={goToPublish} disabled={publishDisabled}>Publicar</Button>
+      : <Button type=\"submit\" id={top ? undefined : \"g-publicar\"} formAction={publish} onClick={() => remember(\"publish\")} disabled={publishDisabled}>{publishing ? \"Publicando…\" : \"Publicar\"}</Button>}
+  </>);
+  const status = guide.status === \"published\"
+    ? `Publicado em ${when(guide.publishedAt!)}. ${dirty ? \"Há mudanças não salvas.\" : guide.hasUnpublishedChanges ? \"Há mudanças salvas que ainda não estão no ar.\" : \"A loja mostra esta versão.\"}`
+    : archived ? \"Arquivado: recupere na lista para editar.\"
+      : `${dirty ? \"Há mudanças não salvas.\" : `Salvo em ${when(guide.updatedAt)}.`} A loja ainda não mostra este guia.`;
+  const mine = texts.categoryLines.filter((l) => l.guideId === guide.id).flatMap((l) => l.categories)
+    .flatMap((c) => targets.categories.filter((x) => x.id === c || x.slug === c).map((x) => x.name));
+  // r266b B-5: erro de resposta é anunciado dentro do item (no celular o topo fica fora da tela); só uma cópia é anunciada
+  const failedItem = last === \"check\" && !checking ? asked.current?.id : undefined;
+  const errorCopy = (quiet: boolean) => state.error && <Feedback kind=\"error\" quiet={quiet}>{state.error}</Feedback>;
+
+  return (<form ref={form} action={save} onSubmit={() => { sent.current = payload; }} noValidate>
+    <input type=\"hidden\" name=\"id\" value={guide.id} />
+    <input type=\"hidden\" name=\"version\" value={version} />
+    <input type=\"hidden\" name=\"payload\" value={payload} />
+    {saveState.ok && last === \"save\" && <SuccessToast key={saveState.id} text=\"Rascunho salvo. A loja não mudou.\" />}
+    {publishState.ok && last === \"publish\" && <SuccessToast key={publishState.id} text=\"Publicado. O guia já está na loja.\" />}
+
+    <PageHeader title={fields.title || \"Guia sem título\"} breadcrumbs={[{ label: \"Guias\", href: \"/admin/guias\" }, { label: fields.crumb || \"Guia\" }]}
+      meta={<><Badge tone={guide.status === \"published\" ? \"success\" : \"neutral\"}>{guide.status === \"published\" ? \"Publicado\" : archived ? \"Arquivado\" : \"Rascunho\"}</Badge>
+        <span className=\"text-sm text-ad-muted\" data-testid=\"situacao\">{status}</span></>}
+      actions={buttons(true)} />
+    {errorCopy(last === \"check\")}
+    <Segmented label=\"Editar ou ver a prévia\" value={tab} onChange={setTab} options={[[\"editar\", \"Editar\"], [\"previa\", \"Prévia\"]]} className=\"mb-4 lg:hidden\" />
+
+    <div className=\"grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]\">
+      <div className={`grid min-w-0 grid-cols-1 gap-5 ${tab === \"editar\" ? \"\" : \"max-lg:hidden\"}`}>
+        {risky.length > 0 && <Feedback kind=\"warning\" className=\"mb-0\">O texto fala em {risky.join(\", \")}. Enquanto o Google analisa a loja, é melhor o guia não falar de preço, estoque nem frete.</Feedback>}
+
+        {checks.length > 0 && <Card as=\"section\" className=\"grid grid-cols-1 gap-3 p-4 sm:p-5\" aria-labelledby=\"g-confira\">
+          <div><h2 id=\"g-confira\" className=\"text-base font-semibold\">Confira antes de publicar</h2>
+            <p className=\"text-xs text-ad-muted\">{confirmed} de {checks.length} conferidos. Se algo não estiver certo, mude o texto abaixo e depois responda “Sim”. Responder também salva o rascunho; a loja não muda.</p></div>
+          <ol className=\"grid grid-cols-1 gap-3\">{shown.map((c) => {
+            const inText = !!c.sentence && hasSentence(content, c.sentence);
+            return (<li key={c.id} data-testid={`conferencia-${c.id}`} className={`grid grid-cols-1 gap-2 rounded-lg border p-3 ${c.answer === \"nao\" ? \"border-ad-warning/40\" : \"border-ad-line\"}`}>
+              <p className=\"text-sm font-semibold\">{c.question}</p>
+              {c.sentence && <>
+                <p className=\"text-sm text-ad-muted\">&ldquo;{c.sentence}&rdquo;</p>
+                <div className=\"flex flex-wrap items-center gap-2\">
+                  <Button type=\"button\" variant=\"secondary\" size=\"sm\" disabled={inText || archived} onClick={() => addSentence(c.sentence!)}>{inText ? \"A frase está no texto\" : \"Acrescentar a frase\"}</Button>
+                  <span className=\"text-xs text-ad-muted\">“Sim” quer dizer que o texto está certo como está agora, {inText ? \"com\" : \"sem\"} a frase.</span>
+                </div>
+              </>}
+              {failedItem === c.id && state.error && <Feedback kind=\"error\" className=\"mb-0\">{state.error}</Feedback>}
+              <div className=\"flex flex-wrap gap-2\">
+                <Button type=\"button\" variant={isConfirmed(c) ? \"primary\" : \"secondary\"} aria-pressed={isConfirmed(c)} disabled={pending || archived} onClick={() => answer(c.id, \"sim\")}>Sim, está certo</Button>
+                <Button type=\"button\" variant={c.answer === \"nao\" ? \"primary\" : \"secondary\"} aria-pressed={c.answer === \"nao\"} disabled={pending || archived} onClick={() => answer(c.id, \"nao\")}>Não, vou mudar o texto</Button>
+              </div>
+              {c.answer && <p className=\"text-xs text-ad-muted\">Respondido “{c.answer === \"sim\" ? \"Sim\" : \"Não\"}”{c.answeredAt ? ` em ${when(c.answeredAt)}` : \"\"}.{c.answer === \"nao\" ? \" Enquanto for “Não”, o guia não é publicado.\" : \"\"}</p>}
+              {c.answer && c.seen && c.seen !== mark && <p className=\"text-xs font-medium text-ad-warning\">O texto mudou depois desta resposta: confira de novo.</p>}
+            </li>);
+          })}</ol>
+        </Card>}
+
+        <Card as=\"section\" className=\"grid grid-cols-1 gap-3 p-4 sm:p-5\" aria-labelledby=\"g-conteudo\">
+          <div><h2 id=\"g-conteudo\" className=\"text-base font-semibold\">Conteúdo da página</h2>
+            <p className=\"text-xs text-ad-muted\">Blocos prontos, na ordem em que aparecem. Para negrito, ponha entre asteriscos: *assim*. Sem código (HTML).</p></div>
+          <TextField label=\"Título da página\" value={fields.title} max={L.title} onChange={setTitle} />
+          <TextField label=\"Resposta curta (no topo)\" rows={4} value={fields.answer} max={L.answer} onChange={(v) => set(\"answer\", v)} />
+          <BlocksEditor blocks={blocks} onChange={setBlocks} targets={targets} self={guide.id} />
+        </Card>
+
+        <Card as=\"section\" className=\"grid grid-cols-1 gap-3 p-4 sm:p-5\" aria-labelledby=\"g-google\">
+          <div><h2 id=\"g-google\" className=\"text-base font-semibold\">Endereço e Google</h2><p className=\"text-xs text-ad-muted\">É o que aparece no resultado da busca.</p></div>
+          <Field label=\"Endereço do guia\" hint=\"Depois de publicado, se você mudar, o endereço antigo leva para o novo.\">
+            <span className=\"flex items-center gap-2\"><span className=\"text-sm text-ad-muted\">/guias/</span>
+              <Input value={fields.slug} maxLength={L.slug} autoCapitalize=\"none\" spellCheck={false} onChange={(e) => { follow.current = false; set(\"slug\", typedSlug(e.target.value)); }}
+                onBlur={() => set(\"slug\", fields.slug.replace(/^-+|-+$/g, \"\"))} /></span>
+          </Field>
+          <TextField label=\"Título no Google\" value={fields.seoTitle} max={L.seoTitle} onChange={(v) => set(\"seoTitle\", v)} />
+          <TextField label=\"Descrição no Google\" rows={3} value={fields.seoDescription} max={L.seoDescription} onChange={(v) => set(\"seoDescription\", v)} />
+          <div className=\"grid gap-0.5 rounded-lg border border-ad-line bg-ad-subtle p-3\">
+            <span className=\"text-xs text-ad-muted\">{siteHost} › guias</span>
+            <span className=\"text-base font-semibold text-ad-info\">{fields.seoTitle || \"Título no Google\"}</span>
+            <span className=\"text-xs text-ad-muted\">{fields.seoDescription || \"Descrição no Google\"}</span>
+            <span className=\"mt-1 text-[0.7rem] text-ad-muted\">Exemplo. O Google pode mostrar de outro jeito.</span>
+          </div>
+        </Card>
+
+        <Card className=\"p-4 sm:p-5\">
+          <details>
+            <summary className=\"flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden\">
+              <span><span className=\"block text-base font-semibold\">Cartão e lugares onde aparece</span>
+                <span className=\"block text-xs text-ad-muted\">Tipo ({fields.kind === \"defeito\" ? \"Defeito\" : \"Peça\"}), resumo do cartão{fields.maintenance !== false ? \", Página de Manutenção\" : \"\"}{mine.length ? ` e categoria ${mine.join(\", \")}` : \"\"}.</span></span>
+              <span className=\"shrink-0 text-sm text-ad-muted\" aria-hidden>Abrir ▾</span>
+            </summary>
+            <div className=\"mt-3 grid gap-3\">
+              <Field label=\"Tipo\"><Select value={fields.kind} onChange={(e) => set(\"kind\", e.target.value as GuideDoc[\"kind\"])}><option value=\"defeito\">Defeito</option><option value=\"peca\">Peça</option></Select></Field>
+              <TextField label=\"Nome curto (no caminho do topo da página)\" value={fields.crumb} max={L.crumb} onChange={(v) => set(\"crumb\", v)} />
+              <TextField label=\"Título do cartão\" value={fields.cardTitle} max={L.title} onChange={(v) => set(\"cardTitle\", v)} />
+              <Field label=\"Resumo do cartão\" hint={`${fields.cardSummary.length}/${L.cardSummary} caracteres.`}><Textarea rows={2} value={fields.cardSummary} maxLength={L.cardSummary} onChange={(e) => set(\"cardSummary\", e.target.value)} /></Field>
+              <label className=\"flex min-h-11 items-center gap-2.5 text-sm\"><input type=\"checkbox\" checked={fields.maintenance !== false} onChange={(e) => set(\"maintenance\", e.target.checked)} className=\"h-5 w-5 accent-[var(--ad-accent)]\" />Mostrar na página de Manutenção</label>
+              <p className=\"text-xs text-ad-muted\">Frase nas categorias: escolhida em <Link href=\"/admin/guias/textos\" className=\"ui-link\">Textos que levam aos guias</Link>.</p>
+            </div>
+          </details>
+        </Card>
+
+        <div className=\"grid gap-3\">
+          <p className=\"text-xs text-ad-muted\">{ready ? \"“Publicar” põe na loja o que está na tela e pede o código do aplicativo.\" : `“Publicar” libera quando os ${checks.length} itens estiverem com “Sim” e pede o código do aplicativo.`}</p>
+          <div onKeyDown={enterPublishes}><StepUpField stepUp={stepUp} id=\"su-guia\" /></div>
+          {errorCopy(true)}
+          <div className=\"flex flex-wrap gap-2\">{buttons(false)}</div>
+          <ImpactPanel action=\"guide.publish\" compact />
+          <ImpactPanel action=\"guide.draft\" compact />
+        </div>
+      </div>
+
+      <div className={`min-w-0 lg:sticky lg:top-4 ${tab === \"previa\" ? \"\" : \"max-lg:hidden\"}`}>
+        <GuidePreview doc={{ ...content, checks: [] }} targets={targets} texts={texts} others={others} />
+      </div>
+    </div>
+  </form>);
+}
+"
+
+ ❯ src/components/admin/__tests__/rascunho-local.test.ts:61:15
+     59|   it("guias (o conteúdo inteiro, em modo controlado)", () => {
+     60|     const s = read("src/components/admin/guides/guide-editor.tsx");
+     61|     expect(s).toMatch(/useDraftGuard\(/); expect(s).toMatch(/name: "gu…
+       |               ^
+     62|   });
+     63|   it("nenhum outro arquivo usa o rascunho (formulários com dado de cli…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/11]⎯
+
+ FAIL  src/components/admin/__tests__/rascunho-local.test.ts > ligado só onde combinado: produto, políticas, parceiros e guias > nenhum outro arquivo usa o rascunho (formulários com dado de cliente ficam de fora)
+AssertionError: expected [] to deeply equal [ …(4) ]
+
+- Expected
++ Received
+
+- Array [
+-   "src/app/(admin)/admin/politicas/page.tsx",
+-   "src/components/admin/guides/guide-editor.tsx",
+-   "src/components/admin/partner-form.tsx",
+-   "src/components/admin/product-form.tsx",
+- ]
++ Array []
+
+ ❯ src/components/admin/__tests__/rascunho-local.test.ts:66:18
+     64|     const usam = walk("src").filter((f) => !f.replace(/\\/g, "/").ends…
+     65|       && /FormDraftGuard|useDraftGuard/.test(readFileSync(f, "utf8")))…
+     66|     expect(usam).toEqual([
+       |                  ^
+     67|       "src/app/(admin)/admin/politicas/page.tsx",
+     68|       "src/components/admin/guides/guide-editor.tsx",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/11]⎯
+
+ FAIL  src/components/admin/__tests__/rascunho-local.test.ts > textos que dependem do rascunho > a tela de erro do PAINEL promete as 12 horas só para os textos longos; a loja e a tela de último recurso nunca
+AssertionError: expected 'Pode ser a internet ou um problema no…' to match /12 horas/
+
+- Expected: 
+/12 horas/
+
++ Received: 
+"Pode ser a internet ou um problema nosso. Tente de novo em instantes."
+
+ ❯ src/components/admin/__tests__/rascunho-local.test.ts:82:35
+     80| describe("textos que dependem do rascunho", () => {
+     81|   it("a tela de erro do PAINEL promete as 12 horas só para os textos l…
+     82|     expect(ERROR_TEXT.admin.body).toMatch(/12 horas/);
+       |                                   ^
+     83|     expect(ERROR_TEXT.admin.body).toMatch(/guardado neste computador/);
+     84|     expect(ERROR_TEXT.admin.offline).toMatch(/12 horas/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/11]⎯
+
+ FAIL  src/components/admin/__tests__/rascunho-local.test.ts > textos que dependem do rascunho > o erro genérico das ações do painel não manda "verificar os logs" a quem não é técnico
+AssertionError: expected 'import { ZodError } from "zod";\nimpo…' not to match /Verifique os logs/
+
+- Expected: 
+/Verifique os logs/
+
++ Received: 
+"import { ZodError } from \"zod\";
+import { currentUser } from \"@/lib/auth\";
+import { DomainError } from \"@/lib/errors\";
+import { ForbiddenError } from \"@/modules/auth/rbac\";
+import type { AdminSessionUser } from \"@/modules/auth/admin-sessions.service\";
+
+export type ActionState = { ok?: boolean; error?: string; field?: string; id?: string };
+
+/**
+ * Envelopa uma Server Action do painel: exige sessão (a do servidor — B1), converte erros de domínio em mensagens, nunca vaza
+ * stack. O usuário traz a reautenticação (`requireStepUp`) e a situação do 2FA.
+ */
+export async function runAdminAction(fn: (user: AdminSessionUser) => Promise<ActionState | void>): Promise<ActionState> {
+  const user = await currentUser();
+  if (!user) return { error: \"Sessão expirada. Entre novamente.\" };
+  try {
+    return (await fn(user)) ?? { ok: true };
+  } catch (e) {
+    if (e instanceof ZodError) { const i = e.issues[0]; return { error: `${i.path.join(\".\") || \"campo\"}: ${i.message}`, field: String(i.path[0] ?? \"\") }; }
+    if (e instanceof ForbiddenError || e instanceof DomainError) return { error: e.message, field: (e as DomainError).field };
+    if (e && typeof e === \"object\" && \"digest\" in e) throw e; // NEXT_REDIRECT
+    console.error(e);
+    return { error: \"Erro inesperado. Verifique os logs.\" };
+  }
+}
+
+/** FormData → objeto simples (checkbox ausente = false; vazio = undefined). */
+export function formToObject(fd: FormData, checkboxes: string[] = []): Record<string, unknown> {
+  const o: Record<string, unknown> = {};
+  for (const [k, v] of fd.entries()) if (typeof v === \"string\" && !k.startsWith(\"$\")) o[k] = v === \"\" ? undefined : v;
+  for (const c of checkboxes) o[c] = fd.get(c) === \"on\" || fd.get(c) === \"true\";
+  return o;
+}
+"
+
+ ❯ src/components/admin/__tests__/rascunho-local.test.ts:89:19
+     87|   it("o erro genérico das ações do painel não manda \"verificar os log…
+     88|     const s = read("src/lib/admin-action.ts");
+     89|     expect(s).not.toMatch(/Verifique os logs/);
+       |                   ^
+     90|     expect(s).toMatch(/Algo deu errado do nosso lado/);
+     91|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/11]⎯
+
+ FAIL  src/components/admin/__tests__/rascunho-local.test.ts > ação do painel sem internet não vira tela de erro > existe um envoltório único (`offlineAction`) e produto e parceiro o usam
+AssertionError: expected 'ARQUIVO AUSENTE' to match /unstable_rethrow/
+
+- Expected: 
+/unstable_rethrow/
+
++ Received: 
+"ARQUIVO AUSENTE"
+
+ ❯ src/components/admin/__tests__/rascunho-local.test.ts:97:15
+     95|   it("existe um envoltório único (`offlineAction`) e produto e parceir…
+     96|     const o = read("src/lib/offline-action.ts");
+     97|     expect(o).toMatch(/unstable_rethrow/);
+       |               ^
+     98|     expect(o).toMatch(/O que você digitou continua aqui/);
+     99|     expect(read("src/components/admin/product-form.tsx")).toMatch(/use…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/11]⎯
+
+ Test Files  1 failed (1)
+      Tests  11 failed | 4 passed (15)
+   Start at  14:59:15
+   Duration  13.75s (transform 184ms, setup 69ms, collect 264ms, tests 12.31s, environment 0ms, prepare 346ms)
+

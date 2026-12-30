@@ -7,6 +7,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { ImageResponse } from "next/og";
 import sharp from "sharp";
+import { storeBrandFiles, storeDefaults } from "@config/store";
 import { uploadRoot } from "@/integrations/storage/local/local-storage";
 import { localProductPhotoRel } from "@/modules/photo-variants/photo-url";
 
@@ -14,7 +15,7 @@ export const CARD_WIDTH = 1200;
 export const CARD_HEIGHT = 630;
 export const CARD_TYPE = "image/jpeg";
 const FEATURED = 3;
-const brandFile = (name: string) => path.join(process.cwd(), "public", "brand", name);
+const brandFile = (file: string) => path.join(process.cwd(), "public", file);
 
 export type CardKind = "fotos" | "nomes" | "loja";
 /** `amount` = o total físico já por extenso ("4 unidades", "1 unidade", "5 metros"), como a loja escreve. */
@@ -55,7 +56,7 @@ async function photoData(url: string | null, size: number): Promise<string | nul
 let symbol: Promise<string | null> | null = null;
 /** o ∞ da marca (arquivo do site, próprio para fundo escuro) */
 function symbolData() {
-  return (symbol ??= readFile(brandFile("infinity-simbolo-escuro.svg"))
+  return (symbol ??= readFile(brandFile(storeBrandFiles.symbolOnDark))
     .then((svg) => sharp(svg, { density: 300 }).resize({ height: 72 }).png().toBuffer())
     .then((png) => `data:image/png;base64,${png.toString("base64")}`)
     .catch(() => null));
@@ -71,7 +72,7 @@ const Header = ({ mark }: { mark: string | null }) => (
   <div style={{ display: "flex", flexDirection: "column" }}>
     <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
       {mark && <img src={mark} height={44} alt="" />}
-      <div style={{ display: "flex", fontSize: 34 }}>Infinity LED</div>
+      <div style={{ display: "flex", fontSize: 34 }}>{storeDefaults.name}</div>
     </div>
     <div style={{ display: "flex", fontSize: 46, marginTop: 18 }}>Separamos estes produtos para você</div>
   </div>
@@ -127,25 +128,25 @@ export async function renderNamesCard(items: CardItem[]): Promise<Buffer> {
   );
 }
 
-/** 3) desenho da imagem fixa (`public/brand/separado-reserva.jpg`, gerada uma vez e guardada no projeto). */
+/** 3) desenho da imagem fixa (`storeBrandFiles.sharedCartReserve`, gerada uma vez e guardada no projeto). */
 export async function renderReserveArt(): Promise<Buffer> {
   const mark = await symbolData();
   return toJpeg(
     <div style={{ ...frame, alignItems: "center", justifyContent: "center" }}>
       {mark && <img src={mark} height={120} alt="" />}
-      <div style={{ display: "flex", fontSize: 56, marginTop: 36 }}>Infinity LED</div>
+      <div style={{ display: "flex", fontSize: 56, marginTop: 36 }}>{storeDefaults.name}</div>
       <div style={{ display: "flex", fontSize: 44, marginTop: 24 }}>Separamos estes produtos para você</div>
     </div>,
   );
 }
 
 /** A imagem fixa: não depende de montar nada. */
-export const reserveCard = () => readFile(brandFile("separado-reserva.jpg"));
+export const reserveCard = () => readFile(brandFile(storeBrandFiles.sharedCartReserve));
 
 let neutral: Promise<Buffer> | null = null;
 /** Imagem da loja para link vencido, desligado ou inexistente. */
 export function neutralCard(): Promise<Buffer> {
-  return (neutral ??= readFile(brandFile("og-infinity.png"))
+  return (neutral ??= readFile(brandFile(storeBrandFiles.shareDefault))
     .then((png) => sharp(png).resize(CARD_WIDTH, CARD_HEIGHT, { fit: "cover" }).flatten({ background: "#0e0e14" }).jpeg({ quality: 82, mozjpeg: true }).toBuffer())
     .catch((e) => { neutral = null; throw e; }));
 }

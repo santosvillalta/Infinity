@@ -275,6 +275,18 @@ async function assertKitPartsUnchanged(tx: Prisma.TransactionClient, productIds:
     throw new CheckoutBlockedError(["A composição de um kit mudou enquanto o pedido era feito. Tente de novo."]);
 }
 
+/** R-238: o que o cliente lê de um kit à venda sem as peças informadas (texto aprovado pelo dono, 28/12). */
+const kitUnavailable = (name: string) => `${name}: indisponível no momento. Tire este kit do carrinho para continuar ou fale com a gente no WhatsApp.`;
+
+/** Os problemas das linhas, já por extenso; o kit sem peças tem o texto dele (o carrinho o mostra como sem estoque). */
+async function lineIssues(lines: Awaited<ReturnType<typeof getCart>>["lines"]): Promise<string[]> {
+  if (!lines.some((l) => l.problems.length)) return [];
+  const offers = new Map((await db.productOffer.findMany({ where: { id: { in: lines.map((l) => l.offerId) } }, select: { id: true, productId: true } })).map((o) => [o.id, o.productId]));
+  const withoutParts = new Set((await kitParts(db, [...offers.values()])).kitsWithoutParts);
+  return [...new Set(lines.flatMap((l) => (l.problems.length && withoutParts.has(offers.get(l.offerId)!)
+    ? [kitUnavailable(l.productName)] : l.problems.map((p) => `${l.productName} (${l.offerLabel}): ${p.message}`))))];
+}
+
 /** R-227: a linha travada inclui as PEÇAS — kit com peça excluída não está mais disponível. Só lê a composição quando há excluído. */
 async function usesDeleted(tx: Prisma.TransactionClient, productId: string, excluidos: ReadonlySet<string>) {
   if (excluidos.has(productId)) return true;   // o próprio item: nem lê a composição (de um excluído ela não se lê)
@@ -304,7 +316,7 @@ export async function placeOrder(cartToken: string, customerId: string | null, r
 async function orderFromCart(cartToken: string, customerId: string | null, input: CheckoutInput, partner: PartnerContext | null): Promise<CheckoutResult> {
   const view = await getCart(cartToken, customerId, partner);
   if (view.lines.length === 0) throw new CheckoutBlockedError(["Seu carrinho está vazio."]);
-  const issues = view.lines.flatMap((l) => l.problems.map((p) => `${l.productName} (${l.offerLabel}): ${p.message}`));
+  const issues = await lineIssues(view.lines);
   if (issues.length) throw new CheckoutBlockedError(issues);
   const minOrderCents = await getSetting<number>("checkout.min_order_cents", checkoutConfig.minOrderCentsFallback);
 
@@ -322,9 +334,11 @@ async function orderFromCart(cartToken: string, customerId: string | null, input
   let recusadas: GuestHoldOver[] = [];   // R-230: o rastro da recusa é gravado depois da transação, sem pedir outra conexão com ela aberta
   try {
     const out = await db.$transaction(async (tx): Promise<CheckoutResult> => {
-      // R-231: um envio do carrinho por vez — a linha fica travada até o fim e os itens são lidos depois. Com sessão, o cadastro é pego
-      // ANTES (trava leve): a anonimização trava o cadastro e depois apaga o carrinho, e a ordem tem de ser a mesma
+      // R-231: um envio do carrinho por vez — a linha fica travada até o fim e os itens são lidos depois. O cadastro é pego ANTES: a
+      // anonimização trava o cadastro e depois apaga o carrinho, e a ordem tem de ser a mesma. Sem sessão (R-242), o do e-mail digitado.
+      // Trava LEVE nos dois: a mais forte trocaria a ordem com a compra com conta, que atualiza o cadastro depois de travar os produtos
       if (customerId) await tx.$queryRaw`SELECT id FROM customers WHERE id = ${customerId}::uuid FOR KEY SHARE`;
+      else await tx.$queryRaw`SELECT id FROM customers WHERE email = ${input.email} AND deleted_at IS NULL FOR KEY SHARE`;
       await tx.$queryRaw`SELECT id FROM carts WHERE session_token = ${cartToken} FOR UPDATE`;
       const cart = await tx.cart.findUnique({ where: { sessionToken: cartToken }, include: { items: { include: { offer: { include: { product: true } } } } } });
       if (!cart || cart.items.length === 0) {
@@ -338,7 +352,7 @@ async function orderFromCart(cartToken: string, customerId: string | null, input
       const productIds = [...new Set(cart.items.map((i) => i.offer.productId))];
       const kp = await kitParts(tx, productIds);
       const semComposicao = cart.items.find((i) => kp.kitsWithoutParts.includes(i.offer.productId));
-      if (semComposicao) throw new CheckoutBlockedError([`${semComposicao.offer.product.name}: composição do kit não confirmada.`]);
+      if (semComposicao) throw new CheckoutBlockedError([kitUnavailable(semComposicao.offer.product.name)]);
       const excluidos = await lockProductRows(tx, [...productIds, ...kp.partIds]);
       await assertKitPartsUnchanged(tx, productIds, kp);
 

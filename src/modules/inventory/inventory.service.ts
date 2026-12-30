@@ -124,6 +124,12 @@ export async function kitParts(tx: Tx, productIds: readonly string[]): Promise<{
   return { partIds: [...new Set(kits.flatMap((k) => k.bundleItems.map((b) => b.componentProductId)))], kitsWithoutParts: kits.filter((k) => k.bundleItems.length === 0).map((k) => k.id) };
 }
 
+/** R-238: kits À VENDA sem as peças informadas — o cliente não consegue comprar (mesma regra de `kitParts`). Para o painel. */
+export async function kitsOnSaleWithoutParts(tx: Tx | Db = db): Promise<{ id: string; name: string }[]> {
+  return tx.product.findMany({ where: { kind: "bundle", bundleStockMode: "from_components", status: "active", deletedAt: null, bundleItems: { none: {} } },
+    select: { id: true, name: true }, orderBy: { name: "asc" }, take: 20 });
+}
+
 /**
  * R-188 (docs/03-funcionalidades/R-188_KIT_ENCOMENDA_PECAS.md) — FONTE ÚNICA de "vender sem estoque": um produto FÍSICO só passa do livre
  * quando o ITEM vendido aceita encomenda (o próprio produto, ou o kit que o tem como peça — RG-2) E a PEÇA também aceita (a regra do

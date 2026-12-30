@@ -9,6 +9,7 @@
  *  - Arq 51: o desconto do PARCEIRO (link) é o cupom do parceiro, pelo MESMO motor (`resolveOrderDiscount`): entre ele e o cupom digitado
  *    vale o MAIOR (dono, 20/12). O parceiro vem do cookie, conferido por quem chama (`currentPartner`), nunca do formulário.
  */
+import { stockAdjustment } from "./stock-adjustment";
 import { z } from "zod";
 import { db, Prisma, type Db } from "@/lib/db";
 import { DomainError, NotFoundError, ValidationError } from "@/lib/errors";
@@ -349,6 +350,19 @@ export async function setQuantity(token: string, rawOfferId: unknown, rawQuantit
   const { count } = await db.cartItem.updateMany({ where: { cartId: cart.id, offerId, product: { deletedAt: null } }, data: { quantity } });
   // R-238: ou o item saiu do carrinho durante a conferência, ou o produto foi excluído no meio (aí a linha continua lá)
   if (!count) throw (await noCarrinho()) ? new ValidationError("Este produto não está disponível na loja.", "product") : new ValidationError(CART_ITEM_GONE, "cart");
+}
+
+/**
+ * R-243 (BAIXA 2 da r274): o estoque caiu com itens no carrinho — reduz, de uma vez, cada linha ao máximo que ainda dá para comprar.
+ * Teto calculado aqui (o mesmo de `getCart`), só DIMINUI (condição na própria gravação) e não apaga nada.
+ */
+export async function adjustToStock(token: string) {
+  const cart = await db.cart.findUnique({ where: { sessionToken: token }, select: { id: true } });
+  if (!cart) return;
+  for (const l of (await getCart(token)).lines) {
+    const target = stockAdjustment(l);
+    if (target != null) await db.cartItem.updateMany({ where: { cartId: cart.id, offerId: l.offerId, quantity: { gt: target } }, data: { quantity: target } });
+  }
 }
 
 export async function removeItem(token: string, rawOfferId: unknown) {

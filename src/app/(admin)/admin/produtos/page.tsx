@@ -7,7 +7,9 @@ import { ProductThumb } from "@/components/admin/product-thumb";
 import { formatBRL } from "@/lib/money";
 import { ButtonLink, Input, Select, Button, StatusBadge, PageHeader, Toolbar, FieldLabel, DataTable, THead, TH, TBody, TR, TD, EmptyState, Badge, Card } from "@/components/admin/ui";
 import { productStatusLabels } from "@config/labels";
-import { quickProductAction } from "./actions";
+import { deleteProductAction, quickProductAction } from "./actions";
+import { deletionBlockers } from "@/modules/products/delete-product";
+import { DeleteProductButton } from "@/components/admin/delete-product-button";
 import { ConfirmButton } from "@/components/admin/confirm-button";
 import { PageFeedback } from "@/components/admin/page-feedback";
 import { ImpactPanel } from "@/components/admin/impact-panel";
@@ -42,6 +44,9 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   }
   const overview = await productListOverview(user, items.map((p) => p.id));      // preço na loja e estoque disponível (só leitura)
   const pages = Math.max(1, Math.ceil(total / pageSize));
+  // R-227 B2: "Excluir" só na aba Arquivados e só para quem pode; o motivo que impede vem da mesma regra que o servidor aplica
+  const canDelete = archived && user.permissions.includes("products.delete");
+  const blockers = canDelete ? await deletionBlockers(user, items.map((p) => p.id)) : null;
   return (
     <div>
       <PageHeader title="Produtos" description={archived ? `${total} produto(s) arquivado(s). Ficam fora da loja e da lista de produtos.` : `${total} produto(s) no catálogo. Publique um produto para que ele apareça na loja.`}
@@ -63,7 +68,10 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       </Toolbar></form>
       {/* painel de impacto das ações rápidas das linhas (uma vez, não por linha) — config/admin-actions.ts */}
       {!archived && archivedMatches > 0 && <p className="mb-3 text-sm"><Link href={tabHref(sp, true)} className="ui-link">{archivedMatches === 1 ? "1 resultado em Arquivados" : `${archivedMatches} resultados em Arquivados`}</Link></p>}
-      {canWrite && archived && items.length > 0 && <div className="mb-3 md:max-w-xl"><p className="mb-1 text-xs font-medium">Voltar para a lista</p><ImpactPanel action="product.restore" compact /></div>}
+      {canWrite && archived && items.length > 0 && <div className={`mb-3 grid gap-2 ${canDelete ? "md:grid-cols-2" : "md:max-w-xl"}`}>
+        <div><p className="mb-1 text-xs font-medium">Voltar para a lista</p><ImpactPanel action="product.restore" compact /></div>
+        {canDelete && <div><p className="mb-1 text-xs font-medium">Excluir</p><ImpactPanel action="product.delete" compact /></div>}
+      </div>}
       {canWrite && !archived && items.length > 0 && <div className="mb-3 grid gap-2 md:grid-cols-2" role="group" aria-label="O que as ações rápidas fazem">
         <div><p className="mb-1 text-xs font-medium">Publicar</p><ImpactPanel action="product.publish" compact /></div>
         <div><p className="mb-1 text-xs font-medium">Tirar da loja</p><ImpactPanel action="product.unpublish" compact /></div>
@@ -95,7 +103,10 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
               <TD label="Preço" className="md:max-xl:hidden"><span className={o?.price ? "tabular-nums" : "text-xs text-ad-muted"}>{price}</span>{o?.price?.onSale && <Badge tone="info">promoção</Badge>}</TD>
               <TD label="Disponível" className="md:max-xl:hidden"><span className="tabular-nums">{stock}</span></TD>
               <TD label="Situação" m="badge"><StatusBadge value={p.status} dict={productStatusLabels} /></TD>
-              <TD label="Ações">{canWrite && p.status === "archived" && <form action={quickProductAction}><input type="hidden" name="$id" value={p.id} /><input type="hidden" name="$qs" value={qs} /><input type="hidden" name="op" value="restore" /><Button size="sm" variant="secondary" type="submit" aria-label={`Voltar “${p.name}” para a lista`}>Voltar para a lista</Button></form>}
+              <TD label="Ações">{canWrite && p.status === "archived" && <div className="flex flex-wrap items-center gap-1">
+                <form action={quickProductAction}><input type="hidden" name="$id" value={p.id} /><input type="hidden" name="$qs" value={qs} /><input type="hidden" name="op" value="restore" /><Button size="sm" variant="secondary" type="submit" aria-label={`Voltar “${p.name}” para a lista`}>Voltar para a lista</Button></form>
+                {blockers && <DeleteProductButton action={deleteProductAction} id={p.id} qs={qs} name={p.name} sku={p.sku} imageUrl={img?.url ?? null} categoryName={p.category?.name ?? null} blocker={blockers.get(p.id) ?? null} />}
+              </div>}
                 {canWrite && p.status !== "archived" && <div className="flex flex-wrap items-center gap-1 min-[900px]:flex-nowrap min-[900px]:whitespace-nowrap">
                 {/* prévia UI/UX: ordem fixa em todas as linhas (consultas → destaque → publicação) e destaque com texto, não só ☆ */}
                 <ButtonLink size="sm" variant="ghost" href={`/admin/produtos/${p.id}?aba=venda`}>Preço</ButtonLink>

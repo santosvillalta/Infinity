@@ -65,6 +65,12 @@ export async function updateCartQuantityAction(offerId: string, quantity: number
   const ip = await trustedRequestIp();
   return run(async () => { assertCartWrite(token, ip); await Cart.setQuantity(token, offerId, quantity); });
 }
+/** R-243: o estoque caiu em uma ou várias linhas → um ajuste só, contado como UMA alteração no limite. O navegador não manda quantidade. */
+export async function adjustCartToStockAction(): Promise<CartActionState> {
+  const token = await readCartToken(); if (!token) return { ok: true };
+  const ip = await trustedRequestIp();
+  return run(async () => { assertCartWrite(token, ip); await Cart.adjustToStock(token); });
+}
 export async function removeCartLineAction(offerId: string): Promise<CartActionState> {
   const token = await readCartToken(); if (!token) return { ok: true };
   const r = await run(async () => { await Cart.removeItem(token, offerId); });

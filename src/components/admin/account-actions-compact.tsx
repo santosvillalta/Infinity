@@ -61,7 +61,7 @@ export function AccountActionsCompact({ signOutAction }: { signOutAction: (formD
         <Link href="/admin/seguranca" aria-label="Segurança" className={alvo}><ShieldCheck aria-hidden="true" className="h-4 w-4" /></Link>
       </Rotulado>
       <Rotulado rotulo="Sair">
-        <form action={signOutAction}>
+        <form action={signOutAction} data-sign-out>
           <button type="submit" aria-label="Sair" className={alvo}><LogOut aria-hidden="true" className="h-4 w-4" /></button>
         </form>
       </Rotulado>
