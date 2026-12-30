@@ -377,3 +377,5 @@ PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 
 - Carrinho por link: nome e arquivos da marca vêm de `config/store.ts`; a imagem saiu idêntica (conferida por impressão digital antes e depois).
 - Documentos: ordem da volta do R-232; `last_order_id` no modelo de dados.
 - Teste intermitente de acesso de emergência: a causa era a data do registro sair alguns milissegundos à frente do relógio usado como fim do período; a janela do teste ganhou folga. O produto não mudou.
+
+- 30/12: foto atualizada com a instalação de `003b6bbe` (#272 a #277), a pedido da coordenação.
