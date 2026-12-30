@@ -11,6 +11,7 @@ import { AiPanel } from "@/components/admin/ai-panel";
 import { PageFeedback } from "@/components/admin/page-feedback";
 import { getStoredInterpretations, aiAvailable } from "@/modules/ai/ai-insights.service";
 import { generateAiAction } from "./actions";
+import { brand } from "@/lib/brand-text";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,7 @@ export default async function InsightsPage({ searchParams }: { searchParams: Pro
       {Object.entries(keep).map(([k, v]) => (v ? <input key={k} type="hidden" name={k} value={v} /> : null))}
       <label><span className="block text-slate-500">Severidade</span><select name="severidade" defaultValue={f.severidade ?? ""} className={sel}><option value="">Todas</option><option value="importante">Importante</option><option value="atencao">Atenção</option><option value="informacao">Informação</option></select></label>
       <label><span className="block text-slate-500">Tipo</span><select name="tipo" defaultValue={f.tipo ?? ""} className={sel}><option value="">Todos</option>{INSIGHT_TYPES.map((t) => <option key={t} value={t}>{INSIGHT_TYPE_LABEL[t]}</option>)}</select></label>
-      <label><span className="block text-slate-500">Canal</span><select name="canal" defaultValue={f.canal} className={sel}><option value="all">Todos</option><option value="site">Site Infinity</option><option value="mercado_livre">Mercado Livre</option></select></label>
+      <label><span className="block text-slate-500">Canal</span><select name="canal" defaultValue={f.canal} className={sel}><option value="all">Todos</option><option value="site">{`Site ${brand.name}`}</option><option value="mercado_livre">Mercado Livre</option></select></label>
       <label><span className="block text-slate-500">Categoria</span><select name="categoria" defaultValue={f.categoria ?? ""} className={sel}><option value="">Todas</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
       <button type="submit" className="h-8 rounded-md border border-slate-300 px-3 text-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-slate-700">Filtrar</button>
       {produto && <Link className="ui-link self-center" href={`/admin/insights${qs({ ...f, produto: undefined })}`}>remover filtro de produto</Link>}

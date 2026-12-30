@@ -12,6 +12,7 @@ import { AttentionActions } from "@/components/admin/attention-actions";
 import { PageFeedback } from "@/components/admin/page-feedback";
 import { ATTENTION_STATES, STATE_LABEL } from "@config/attention";
 import { changeStateAction } from "./actions";
+import { brand } from "@/lib/brand-text";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,7 @@ export default async function AttentionPage({ searchParams }: { searchParams: Pr
       {Object.entries(keep).map(([k, v]) => (v ? <input key={k} type="hidden" name={k} value={v} /> : null))}
       <label><span className="block text-slate-500">Estado</span><select name="estado" defaultValue={f.estado} className={sel}><option value="ativos">Em aberto (padrão)</option>{ATTENTION_STATES.map((st) => <option key={st} value={st}>{STATE_LABEL[st]}</option>)}<option value="todos">Todos</option></select></label>
       <label><span className="block text-slate-500">Prioridade</span><select name="prioridade" defaultValue={f.prioridade ?? ""} className={sel}><option value="">Todas</option><option value="alta">Alta</option><option value="media">Média</option><option value="baixa">Baixa</option></select></label>
-      <label><span className="block text-slate-500">Canal</span><select name="canal" defaultValue={f.canal} className={sel}><option value="all">Todos</option><option value="site">Site Infinity</option><option value="mercado_livre">Mercado Livre</option></select></label>
+      <label><span className="block text-slate-500">Canal</span><select name="canal" defaultValue={f.canal} className={sel}><option value="all">Todos</option><option value="site">{`Site ${brand.name}`}</option><option value="mercado_livre">Mercado Livre</option></select></label>
       <label><span className="block text-slate-500">Tipo</span><select name="tipo" defaultValue={f.tipo ?? ""} className={sel}><option value="">Todos</option>{r.types.map((t) => <option key={t} value={t}>{INSIGHT_TYPE_LABEL[t]}</option>)}</select></label>
       <button type="submit" className="h-8 rounded-md border border-slate-300 px-3 text-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 dark:border-slate-700">Filtrar</button>
       {produto && <Link className="ui-link self-center" href={`/admin/atencao${qs({ ...f, produto: undefined })}`}>remover filtro de produto</Link>}

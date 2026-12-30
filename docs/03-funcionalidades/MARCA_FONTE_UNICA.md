@@ -1,0 +1,61 @@
+# Marca em um lugar só (Etapa 1 — passo 1: fonte única, catraca e textos do painel)
+
+> [Índice da documentação](../README.md) › Funcionalidades · Arquiteto 43 · 30/12/2026 · **vivo**
+
+**Regra de ouro:** a loja no ar **não muda nada à vista** (texto, cor, e-mail, título, preço, feed, JSON-LD, sitemap). Este passo só troca
+"o nome escrito no texto" por "o nome lido da configuração da marca". Sem migration, sem dado novo, sem mudança de comportamento.
+
+## Como usar
+- **`config/store.ts › storeBrand`** guarda o nome curto como aparece nos textos corridos (`shortName`), o gênero da marca em português
+  (`article`: `"a"` ou `"o"`) e o `slug` (para nomes de arquivo baixados). O nome completo de exibição continua em `storeDefaults.name`
+  e no banco (`settings › store.name`). Fica em **arquivo** de propósito: tela de erro, 404 e modo manutenção nunca dependem do banco.
+- **`src/lib/brand-text.ts`** dá as formas em português a partir dele: `brand.name` ("Infinity"), `brand.the` ("a Infinity"),
+  `brand.of` ("da Infinity"), `brand.in` ("na Infinity"), `brand.by` ("pela Infinity"), `brand.to` ("à Infinity"). Marca masculina
+  vira "do/no/pelo/ao". Serve a servidor e a componentes de navegador (`"use client"`). Um teste fixa que, para a Infinity, saem
+  **exatamente** os textos que já estavam nas telas.
+- **Texto novo não escreve o nome da marca**: use `brand`. A catraca (abaixo) barra.
+
+## A catraca (`config/__tests__/brand-ratchet.test.ts`)
+Conta, por arquivo, as **menções** ao nome da marca escritas em texto de `src/` e `config/` (texto entre aspas, texto de modelo e texto solto do JSX; o nome todo em maiúsculas também conta). Quem separa texto de
+código é o **analisador do TypeScript** (r297 B1): **não conta** comentário, teste, nome de variável ou de campo, o `Infinity` numérico do JavaScript (`Math.min(Infinity, …)`, `a < Infinity && b`), nem os prefixos internos em minúscula. Os arquivos da "casa" da marca (`config/store.ts`,
+`config/seo-business.ts`, `config/env.ts`: nome, contato e padrões) ficam de fora. O baseline (`config/brand-baseline.json`, arquivo → menções)
+**só desce**: falha se um arquivo passar do número dele, se entrar arquivo novo, ou se o número real ficar menor que o baseline (obriga a
+anotar o progresso: `BRAND_BASELINE_UPDATE=1 pnpm vitest run config/__tests__/brand-ratchet.test.ts`; o modo de atualização recusa subir).
+Detector: `scripts/ops/brand-ratchet.ts`. Partida na `main` deste passo (contagem antiga, por linha): **189 linhas em 84 arquivos** → **169 em 70** depois dele.
+**Contagem refeita na r297 (menções, analisador do TypeScript): 184 menções em 70 arquivos.** A diferença de 169 para 184 não é texto novo: são +15 menções que o detector antigo
+não via (segunda menção na mesma linha, o nome em maiúsculas em `fixture-ml.ts`, texto depois de um `/*`) e −1 que ele contava por engano (`respostaDaInfinity` em `reviews.service.ts`, nome de campo, não texto).
+
+## Impacto, falhas e reversão
+- **Impacto:** só texto do painel (dono e equipe; não é público, não entra em Google/Merchant Center): "Site Infinity", "Análise da Infinity",
+  "Resposta da Infinity", "Campanha da Infinity", código de recuperação do painel, QR do autenticador, selo da parceria. Nenhum desses textos
+  muda; nenhuma lógica, rota, permissão, dinheiro, estoque, pedido ou dado pessoal é tocado.
+- **Falhas consideradas:** (1) texto diferente do original por erro de digitação → coberto pelo teste das formas e pela comparação das telas;
+  (2) componente de navegador importar algo de servidor → `brand-text.ts` só importa uma constante de `config/store.ts`; (3) artigo errado em
+  marca masculina → teste; (4) a catraca dar falso alarme → o analisador do TypeScript ignora comentário, teste e `Infinity` numérico em qualquer posição da linha (testado).
+- **Prova:** as telas do painel foram abertas **antes (na `main`) e depois**, com o mesmo banco de teste, e o texto de todas é igual; o HTML
+  também (só difere o elemento `next-route-announcer`, que o Next acrescenta depois de uma navegação). Resumo em
+  `docs/evidence/etapa-1-marca/pr1-comparacao-painel.txt`.
+- **Reversão:** reverter o commit (nada a desfazer no banco; sem migration; sem variável de ambiente nova).
+
+## O que ficou de fora deste passo (e por quê)
+- **Dinheiro (PR 6, com revisão financeira):** `empresa/page.tsx` (texto do alerta de estorno), `pedidos/[id]/page.tsx`, `pedidos/actions.ts`,
+  `pos-venda/actions.ts`, `components/admin/observed-refunds.tsx`, `components/admin/refund-entry.tsx`, `config/payments.ts`,
+  `config/checkout-pro.ts` e os serviços de pagamento/estorno.
+- **Arquivos que já mudam em PRs abertos (#278, #281, #282):** `error-screen.ts` (#278), `checkout-flow.tsx`, `share-card.tsx` e
+  `separado/[codigo]/page.tsx` (#281). Entram depois que esses PRs forem para a `main`.
+- **Páginas e textos públicos** (PR 4: espera o veredito do Merchant Center), **e-mails** (PR 2: espera #279 e #280), conta do cliente e
+  atendimento (PR 3), mensagens de servidor (PR 5), logo e cores (PR 7), `scripts/deploy` e seed (Etapa 3).
+
+## Prefixos internos — NÃO trocar (perderiam sessão, carrinho, backup ou banco)
+Não são texto de tela e não saem na catraca (minúsculas). Trocar qualquer um deles quebra algo que já existe:
+- **Cookies:** `infinity_conta` e as variantes (`_confirmacao`, `_orders`, `_google`, `_orcamentos`, `_parceiro`, `_sid`, `_stats`, `_consent`, `_cart`…).
+- **Navegador (localStorage/sessionStorage):** `infinity:aviso-carrinho:<id>`, `infinity.wa-note`, `infinity_ads_conv_<id>`.
+- **Backup e privacidade — os mais perigosos:** o parâmetro de criptografia `infinity-backup v1` (trocar = **não abrir mais os backups já feitos**),
+  o prefixo `infinity/` dos objetos no Drive, o nome `infinity-<data>-….ibk` e a expressão que o reconhece, as pastas temporárias
+  (`infinity-backup-`, `infinity-restore-`, `infinity-lapides-`), a marca `.infinity-tmp`, os recibos (`kind: "infinity-backup-…"`,
+  `"infinity-privacy-tombstones"`), `appProperties.infinityKey`.
+- **Banco:** `set_config('infinity.privacy_anonymize')` (usado por gatilho de migration).
+- **Código e serviço:** `refundChannel: "infinity"` (valor de enumeração) e `service: "infinity-store"` em `/api/health` (healthcheck e scripts leem).
+- **Arquivos:** `public/brand/infinity-*`, `public/email/infinity-mark.png` e os scripts de instalação (Etapa 3).
+Esses nomes são internos e estáveis. Não há motivo para trocá-los, só para não criar novos
+com o nome (o `slug` serve se um dia fizer falta).

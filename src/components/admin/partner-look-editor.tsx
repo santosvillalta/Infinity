@@ -6,6 +6,7 @@ import type { LookFormValues } from "@/modules/partners/partner-look";
 import { chosenColor } from "@/modules/partners/partner-preview";
 import { TEXT_SPECS, VAR_HINTS, hasTypedPercent, parseTemplate } from "@/modules/partners/partner-text";
 import { Button, Field, Input, Textarea } from "./ui";
+import { brand } from "@/lib/brand-text";
 
 /**
  * Aparência do parceiro no formulário (Arq 51, PR 2 — docs/03-funcionalidades/LINK_PARCEIRO.md §14): textos de cada posição (com variáveis,
@@ -75,8 +76,8 @@ export function PartnerLookEditor({ value: v, onChange: setV, logo, serverError 
     </fieldset>
 
     <fieldset className="grid gap-3 rounded-xl border border-ad-line-strong p-3">
-      <legend className="px-1 text-sm font-medium">Selo da parceria (Infinity + parceiro)</legend>
-      <p className="text-xs text-ad-muted">{logo ? "O selo mostra a logo da Infinity, o aperto de mão e a logo enviada, numa plaquinha arredondada." : "Nenhuma logo enviada ainda: o selo mostra o nome do parceiro. Envie a logo na seção “Logo” desta página (depois de criar o parceiro)."} Escolha onde o selo aparece. Só quem veio pelo link vê o selo; ele nunca vai para o Google.</p>
+      <legend className="px-1 text-sm font-medium">{`Selo da parceria (${brand.name} + parceiro)`}</legend>
+      <p className="text-xs text-ad-muted">{logo ? `O selo mostra a logo ${brand.of}, o aperto de mão e a logo enviada, numa plaquinha arredondada.` : "Nenhuma logo enviada ainda: o selo mostra o nome do parceiro. Envie a logo na seção “Logo” desta página (depois de criar o parceiro)."} Escolha onde o selo aparece. Só quem veio pelo link vê o selo; ele nunca vai para o Google.</p>
       <div className="grid gap-2 sm:grid-cols-3">{LOGO_SPOTS.map((s) => (
         <label key={s} className="flex min-h-11 items-center gap-3 rounded-lg border border-ad-line px-3 text-sm">
           <input type="checkbox" name={`logo_${s}`} checked={v.logo.show[s]} onChange={(e) => setV((x) => ({ ...x, logo: { ...x.logo, show: { ...x.logo.show, [s]: e.target.checked } } }))} className="h-5 w-5 shrink-0 accent-[var(--ad-accent)]" />

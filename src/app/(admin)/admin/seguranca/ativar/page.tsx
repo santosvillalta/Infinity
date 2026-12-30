@@ -6,6 +6,7 @@ import { ImpactPanel } from "@/components/admin/impact-panel";
 import { EnrollConfirmForm } from "@/components/admin/mfa-forms";
 import { enrollmentView } from "@/modules/auth/admin-mfa.service";
 import { confirmMfaAction } from "../actions";
+import { brand } from "@/lib/brand-text";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Ativar a verificação em duas etapas" };
@@ -25,7 +26,7 @@ export default async function ActivateMfaPage() {
       </Card>
     );
   }
-  const svg = qrSvg(view.uri, { label: "QR code para cadastrar a Infinity no aplicativo autenticador" });
+  const svg = qrSvg(view.uri, { label: `QR code para cadastrar ${brand.the} no aplicativo autenticador` });
   const ate = view.expiresAt.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
   const continueHref = view.change ? "/admin/seguranca" : "/admin";
   return (

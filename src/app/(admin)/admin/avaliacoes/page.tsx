@@ -8,6 +8,7 @@ import { ProductThumb } from "@/components/admin/product-thumb";
 import { productReviews as cfg, RATING_LABELS, REVIEW_HIDE_REASONS } from "@config/product-feedback";
 import { reviewInviteStats, reviewInvitesState } from "@/modules/product-feedback/review-invites.service";
 import { hideReviewTextAction, replyReviewAction, showReviewTextAction, toggleReviewInvitesAction, toggleReviewsAction } from "./actions";
+import { brand } from "@/lib/brand-text";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Avaliações" };
@@ -86,10 +87,10 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
           {it.hiddenReason && <p><Badge>{`Texto oculto na loja · motivo: ${it.hiddenReason}${it.hiddenBy ? ` · por ${it.hiddenBy}` : ""} em ${fmt(it.hiddenAt)}`}</Badge></p>}
           {it.editedAfterHidden && <p role="note" className="rounded-lg bg-ad-warning-bg px-3.5 py-2.5 text-sm text-ad-warning"><b>O cliente editou depois de ocultado.</b> O texto continua oculto na loja.
             Confira o texto acima: se estiver tudo certo, clique em &quot;Mostrar o texto de novo&quot;; se não, use &quot;Manter oculto…&quot; (o cliente recebe o motivo de novo).</p>}
-          {it.reply && <div className="rounded-lg border-l-4 border-ad-line-strong px-3.5 py-2 text-sm"><p className="text-xs font-semibold text-ad-muted">Resposta da Infinity · {fmt(it.replyAt)}</p>
+          {it.reply && <div className="rounded-lg border-l-4 border-ad-line-strong px-3.5 py-2 text-sm"><p className="text-xs font-semibold text-ad-muted">{`Resposta ${brand.of} · ${fmt(it.replyAt)}`}</p>
             <p className="whitespace-pre-line [overflow-wrap:anywhere]">{it.reply}</p></div>}
           <form action={replyReviewAction} className="grid gap-2">{hidden(it.id, it.version, it.product.slug)}
-            <label className="grid gap-1"><span className="text-sm font-medium">{it.reply ? "Corrigir a resposta pública" : "Resposta pública da Infinity"}</span>
+            <label className="grid gap-1"><span className="text-sm font-medium">{it.reply ? "Corrigir a resposta pública" : `Resposta pública ${brand.of}`}</span>
               <Textarea name="reply" required minLength={cfg.replyMin} maxLength={cfg.replyMax} rows={2} defaultValue={it.reply ?? ""} placeholder="Ex.: Obrigado pelo retorno! Mandamos o passo a passo pelo atendimento." /></label>
             <p className="text-xs text-ad-muted">A resposta é pública: não escreva o nome completo, o telefone nem o pedido do cliente.</p>
             <div className="flex flex-wrap gap-2"><Button type="submit" variant="primary" className="min-h-11">{it.reply ? "Salvar resposta" : "Publicar resposta"}</Button>
