@@ -1,0 +1,69 @@
+# R-243 — cliques seguidos no + e no − do carrinho
+
+Análise aceita pela coordenação em 30/12, com cinco acréscimos (abaixo). Sem migration e sem mudança de preço, estoque ou regra.
+
+## Hoje
+
+- Cada clique grava na hora e os botões ficam desligados até a resposta: cliques seguidos se perdem.
+- A linha é recriada a cada gravação (`key` com a quantidade): o foco do teclado vai para o topo da página.
+- Falha de rede na gravação não é tratada na linha.
+- Quando o estoque cai, cada linha grava o seu ajuste (várias alterações contam no limite de uma vez).
+
+## Como passa a ser
+
+1. O número muda na hora (mínimo, passo e máximo pelas funções que já existem; o servidor confere tudo de novo).
+2. Grava cerca de 0,6 s depois do último clique; nunca duas gravações da mesma linha ao mesmo tempo; o que mudar durante uma vai na seguinte.
+3. Enquanto houver mudança pendente, os valores que ainda são os antigos (preço da linha, total físico, resumo e barra do celular) mostram
+   "Atualizando…" no mesmo espaço. Nenhum preço é calculado no navegador.
+4. Ir para o checkout (ou outra página da loja) com mudança pendente: grava na hora, o botão mostra "Atualizando…" e a página segue quando o
+   servidor responder. A pendência é do carrinho inteiro. Recusa: fica no carrinho com a mensagem.
+5. Fechar ou recarregar com pendência: aviso do navegador. "Voltar": o que faltava é enviado.
+6. "Remover" cancela o que estava pendente; entra na mesma fila, com o mesmo prazo e o mesmo aviso.
+7. Recusa: a linha volta ao último número confirmado, com a mensagem do servidor.
+8. Sem resposta em 10 s (ou falha de rede): nada é suposto. Sai o "Atualizando…", a mensagem "Não foi possível atualizar o carrinho. Tente
+   de novo." aparece e a tela relê o carrinho se o servidor responder. O checkout nunca fica preso.
+9. Estoque menor que o carrinho: um ajuste só, calculado no servidor, que apenas diminui e conta 1 no limite.
+
+## Impacto
+
+- **Arquivos:** `cart-line-controls.tsx`, um módulo novo para a fila (`quantity-sync.ts`) e um para a tela (`cart-sync.tsx`),
+  `carrinho/page.tsx`, `sticky-total-bar.tsx`, `carrinho/actions.ts`, `cart.service.ts`.
+- **Dinheiro e estoque:** a quantidade continua gravada pela mesma função (`setQuantity`), com as mesmas conferências. O pedido continua
+  protegido pelo que a tela de revisão envia (`expected`): se o carrinho for outro, o servidor recusa ("Seu carrinho mudou").
+- **Resposta atrasada depois do aviso de 10 s:** pode gravar depois. A tela relida mostra o que o servidor tem; no pior caso vale o item acima.
+- **Duas abas:** continua valendo a última gravação, como hoje.
+- **Limite do R-236:** uma rajada de cliques conta 1.
+- **Acesso e dados pessoais:** nada muda; a ação nova usa o cookie do carrinho, como as outras.
+
+## Depois da revisão (30/12)
+
+| Achado | Acerto |
+|---|---|
+| Voltar em seguida aos cliques e avançar mostrava o número velho, e o clique seguinte apagava o aumento | Se algo ainda gravava quando o carrinho fechou, a abertura seguinte relê do servidor antes de aceitar cliques; até lá, tudo mostra "Atualizando…". Vale também para a tela que o navegador guarda inteira (voltar no celular) |
+| "Você economiza" mostrava o valor antigo | Espera junto com o total |
+| O prazo de 10 s contava o tempo de fila | Uma gravação por vez no carrinho inteiro; o prazo conta de quando ela sai. A espera inteira tem teto de 30 s |
+| Uma linha travada recarregava a página e perdia a mudança da outra | A tela relê sem recarregar a página (sem pergunta de saída) e a outra linha é gravada depois |
+| "Remover" sem resposta ficava girando | Aviso e botão de volta em 10 s |
+| A busca do topo perdia a mudança | Grava antes de sair, como os links |
+
+A releitura insiste por até 10 s até o servidor mostrar o número pedido (o Next descarta a resposta de uma gravação quando a pessoa usa
+voltar ou avançar). Releitura que não volta em 15 s deixa de segurar o checkout. Nada disso calcula preço no navegador nem muda o que o
+checkout confere.
+
+**Cuidado para quem mexer aqui (Next 15.5.25):** quando uma navegação interrompe a única ação pendente, o roteador não atualiza o fim da
+fila, e uma ação enviada enquanto a navegação corre nunca é executada. Por isso a próxima gravação só sai quando a releitura termina, e ao
+fechar a tela o que falta é enviado de uma vez (a fila do Next executa em ordem).
+
+## Testes (antes e depois)
+
+- Regra da fila (unidade): junta cliques, uma por vez, recusa, sem resposta, várias linhas, remover.
+- Navegador, computador e celular: 5 cliques = +5 com uma gravação e foco no botão; checkout logo em seguida mostra o número novo; recusa;
+  servidor sem resposta; remover com pendência; duas linhas acima do estoque com um ajuste só.
+
+## Volta
+
+Reverter o PR. Sem banco e sem configuração.
+
+## O que é só da Infinity
+
+Nada: não há marca, texto de ramo nem configuração nova.
