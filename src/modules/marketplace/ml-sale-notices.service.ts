@@ -66,9 +66,12 @@ export async function afterMirrorOrderSaved(o: { id: string; externalOrderId: st
     if (!(await mlSaleNoticesOn()) || !(await ownerNoticeEmail())) return "skipped";
     const key = groupKey(o);
     if (becameCancelled) {
-      // r231 B-1: só se o aviso da venda realmente SAIU (status "sent") — senão o dono receberia o cancelamento de uma venda que nunca viu
-      const sold = await db.notificationDelivery.findUnique({ where: { eventKey: `owner.ml_sale:${key}` }, select: { status: true } });
-      if (!sold || sold.status !== "sent") return "skipped";
+      // r231 B-1: só se o aviso da venda realmente SAIU — senão o dono receberia o cancelamento de uma venda que nunca viu.
+      // r288 M1: "saiu" também é a venda reservada que JÁ TEVE tentativa de envio (`pending` com `attempts > 0`): com a reserva de 1 h do
+      // R-241 B-1, "e-mail saiu e a gravação de enviado caiu" deixa a venda assim por até 1 h. Na dúvida, avisa. Fica de fora a venda
+      // que nunca foi tentada (cancelou antes: a venda também não sai — ela confere o pedido na hora) e a que falhou (`failed`).
+      const sold = await db.notificationDelivery.findUnique({ where: { eventKey: `owner.ml_sale:${key}` }, select: { status: true, attempts: true } });
+      if (!sold || !(sold.status === "sent" || (sold.status === "pending" && sold.attempts > 0))) return "skipped";
       // r231 M-2: a chave é por PEDIDO (um pedido cancelado de um carrinho não pode virar "o carrinho foi cancelado")
       await enqueue(`owner.ml_sale_cancelled:order:${o.externalOrderId}`, "owner_ml_sale_cancelled", o.id, now);
       return "cancel_queued";

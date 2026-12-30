@@ -121,7 +121,7 @@ export async function sendReviewInvites(now = new Date(), batch: number = cfg.in
 // =============================================================================================== E-MAIL (montado na hora do envio)
 export type InvitePlan = { to: string; orderNumber: string; kind: "delivered" | "pickup" | "shipped"; products: { name: string; slug: string; photo: string | null; token: string }[]; optOutToken: string };
 /** Tudo conferido DE NOVO na hora do envio. `entity_missing` = não manda (pedido mudou, descadastrou, interruptor desligado, nada a avaliar). */
-export async function planInviteEmail(orderId: string, now = new Date()): Promise<InvitePlan | { error: "no_recipient" | "entity_missing" }> {
+export async function planInviteEmail(orderId: string, now = new Date(), signedAt: Date = now): Promise<InvitePlan | { error: "no_recipient" | "entity_missing" }> {
   const st = await reviewInvitesState();
   if (!reviewInvitesActive(st)) return { error: "entity_missing" };
   const o = await db.order.findUnique({ where: { id: orderId }, select: { id: true, number: true, customerId: true, ...FACTS, pickupHandoff: { select: { status: true } },
@@ -135,7 +135,7 @@ export async function planInviteEmail(orderId: string, now = new Date()): Promis
   const ids = pickProducts(o.items, reviewed);
   if (ids.length === 0) return { error: "entity_missing" };
   const byId = new Map(o.items.map((i) => [i.productId, i.product]));
-  const products = ids.map((id) => { const p = byId.get(id)!; return { name: p.name, slug: p.slug, photo: toThumb(p).url, token: signInviteToken(o.id, id, now.getTime()) }; });
+  const products = ids.map((id) => { const p = byId.get(id)!; return { name: p.name, slug: p.slug, photo: toThumb(p).url, token: signInviteToken(o.id, id, signedAt.getTime()) }; });
   const kind = o.pickupHandoff?.status === "collected" ? "pickup" : factsOf(o).deliveredAt || o.shipments.some((s) => s.deliveredAt) ? "delivered" : "shipped";
   return { to: o.customer.email, orderNumber: String(o.number), kind, products, optOutToken: signOptOutToken(o.id) };
 }

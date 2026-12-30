@@ -4,6 +4,8 @@ Pedido do dono (15/10/2026), inspirado no e-mail "Prepare o pacote e imprima a e
 pagamento** (o aviso sai no mesmo ponto em que o pedido vira pago) → rito completo: este documento (impacto, falhas e rollback)
 vem **antes** do código; teste antes; revisão independente; capturas do e-mail em `coordenacao/capturas/aviso-venda/`.
 
+> **Fila de envio (R-241):** o aviso que já saiu não sai de novo quando a gravação de "enviado" falha, e o provedor recebe uma chave de idempotência — ver `AVISOS_FILA_DE_ENVIO.md`.
+
 ## 1. O que o dono recebe
 
 - **Venda** — assunto `Nova venda nº N — prepare o pacote e despache até DD/MM` (sem prazo configurado: `Nova venda nº N —

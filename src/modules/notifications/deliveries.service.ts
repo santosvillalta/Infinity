@@ -8,6 +8,7 @@
  *    registraria o destinatário no log).
  * Nada de destinatário, assunto, corpo ou mensagem do provedor gravado aqui: só template, entidade, status e código.
  */
+import { createHash } from "node:crypto";
 import { db, Prisma } from "@/lib/db";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { NotFoundError, ValidationError } from "@/lib/errors";
@@ -56,21 +57,39 @@ async function renderSupport(template: SupportTemplate, caseId: string, eventKey
 }
 
 /**
+ * Chave de idempotência do provedor (R-241 B-1): `<event_key>:<hash do conteúdo>`. Mesmo aviso e mesmo conteúdo → o provedor não envia
+ * de novo (24 h no Resend); conteúdo diferente (o texto é montado na hora) → chave diferente, o aviso sai ("na dúvida, enviar" — e evita
+ * o 409 do provedor para a mesma chave com outro corpo). r288 B3: o conteúdo é TUDO que o provedor recebe — destinatário, assunto, texto,
+ * HTML e cabeçalhos (foto trocada entre duas tentativas = chave nova, não 409). Destinatário só entra no hash. Cabe em 256 caracteres.
+ */
+export function deliveryIdempotencyKey(eventKey: string, m: { to: string; subject: string; text: string; html?: string; headers?: Record<string, string> }) {
+  const headers = m.headers ? JSON.stringify(Object.entries(m.headers).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : "-";
+  const h = createHash("sha256").update(`${m.to}\n${m.subject}\n${m.text}\n${m.html ?? ""}\n${headers}`).digest("hex").slice(0, 24);
+  return `${eventKey.slice(0, 200)}:${h}`;
+}
+
+/** Espera curta (injetável nos testes). */
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/**
  * Tenta UMA entrega. `force` (reenvio manual) ignora a espera, nunca o "já enviado". Devolve o status final.
  * Nunca lança por falha do provedor.
  */
-export async function deliver(id: string, opts: { force?: boolean; now?: Date } = {}): Promise<"sent" | "failed" | "skipped"> {
+export async function deliver(id: string, opts: { force?: boolean; now?: Date; recordRetryMs?: readonly number[] } = {}): Promise<"sent" | "failed" | "skipped"> {
   const now = opts.now ?? new Date();
-  const next = new Date(now.getTime() + supportConfig.emailRetry.minDelayMs);
+  // R-241 B-1: a linha fica reservada por `sendLockMs` (1 h) ENQUANTO o envio acontece. Se o e-mail sair e a gravação de "enviado" não
+  // for possível, o job não reenvia na hora; se o envio falhar de verdade, `fail()` traz a linha de volta para `minDelayMs` (5 min).
+  const next = new Date(now.getTime() + supportConfig.emailRetry.sendLockMs);
+  const backAt = new Date(now.getTime() + supportConfig.emailRetry.minDelayMs);
   // claim atômico: duas chamadas simultâneas (pós-commit + job) → só uma passa
-  const claimed = await db.$queryRaw<{ id: string; template: string; entity_id: string; event_key: string; attempts: number }[]>`
+  const claimed = await db.$queryRaw<{ id: string; template: string; entity_id: string; event_key: string; attempts: number; created_at: Date }[]>`
     UPDATE notification_deliveries SET attempts = attempts + 1, next_attempt_at = ${next}, updated_at = ${now}
     WHERE id = ${id}::uuid AND status <> 'sent' AND (${!!opts.force} OR next_attempt_at <= ${now})
-    RETURNING id, template, entity_id::text, event_key, attempts`;
+    RETURNING id, template, entity_id::text, event_key, attempts, created_at`;
   const d = claimed[0];
   if (!d) return "skipped";
   const fail = async (code: DeliveryError, provider: string | null = null) => {
-    await db.notificationDelivery.update({ where: { id: d.id }, data: { status: "failed", lastError: code, provider, updatedAt: new Date() } });
+    await db.notificationDelivery.update({ where: { id: d.id }, data: { status: "failed", lastError: code, provider, nextAttemptAt: backAt, updatedAt: new Date() } });
     console.warn(`[entrega] ${d.template} falhou: ${code}`);                       // só template + código (sem PII)
     return "failed" as const;
   };
@@ -80,30 +99,48 @@ export async function deliver(id: string, opts: { force?: boolean; now?: Date } 
     : isAlertTemplate(d.template) ? renderAlertDelivery(d.template, d.entity_id, d.event_key)
     // perguntas públicas (PR 2): avisos ao cliente, sem o texto (product-feedback/question-notices.ts)
     // avaliações (PR 3): convite e texto ocultado, sem o texto (product-feedback/review-notices.ts)
-    : d.template.startsWith("review_") ? import("@/modules/product-feedback/review-notices").then((m) => (m.isReviewTemplate(d.template) ? m.renderReviewNotice(d.template, d.entity_id) : { error: "entity_missing" as const }))
+    : d.template.startsWith("review_") ? import("@/modules/product-feedback/review-notices").then((m) => (m.isReviewTemplate(d.template) ? m.renderReviewNotice(d.template, d.entity_id, d.created_at) : { error: "entity_missing" as const }))
     : d.template.startsWith("product_question_") ? import("@/modules/product-feedback/question-notices").then((m) => (m.isQuestionTemplate(d.template) ? m.renderQuestionNotice(d.template, d.entity_id) : { error: "entity_missing" as const }))
     : renderSupport(d.template as SupportTemplate, d.entity_id, d.event_key)).catch(() => ({ error: "send_failed" as const }));
   if ("error" in r && r.error) return fail(r.error);
   if (!("to" in r) || !r.to || !r.mail) return fail("send_failed");
   const sender = getEmailSender();
   if (sender.id === "console") return fail("not_configured", "console");
+  // 1) ENVIO: só aqui uma falha é "falha de envio" (recuperável)
   try {
-    await sender.send({ to: r.to, ...r.mail });
-    await db.notificationDelivery.update({ where: { id: d.id }, data: { status: "sent", provider: sender.id, lastError: null, sentAt: new Date(), updatedAt: new Date() } });
-    return "sent";
+    await sender.send({ to: r.to, ...r.mail, idempotencyKey: deliveryIdempotencyKey(d.event_key, { to: r.to, subject: r.mail.subject, text: r.mail.text, html: r.mail.html, headers: r.mail.headers }) });
   } catch {
     return fail("send_failed", sender.id);
   }
+  // 2) GRAVAÇÃO de "enviado": o e-mail JÁ SAIU. Nunca volta para o caminho de falha (o job reenviaria); repete só a gravação, UMA vez
+  //    e depressa (r288 B1): quem chamou (cliente, aviso do Mercado Pago, tarefa da fila) não fica preso; a reserva + a chave do provedor cobrem o resto.
+  const waits = opts.recordRetryMs ?? supportConfig.emailRetry.recordRetryMs;
+  for (let i = 0; i <= waits.length; i++) {
+    try {
+      await db.notificationDelivery.update({ where: { id: d.id }, data: { status: "sent", provider: sender.id, lastError: null, sentAt: new Date(), updatedAt: new Date() } });
+      return "sent";
+    } catch {
+      if (i < waits.length) await sleep(waits[i]);
+    }
+  }
+  // sem gravar: a linha continua reservada (1 h) e o provedor barra a mesma chave por 24 h; só o template vai para o log (sem destinatário)
+  console.error(`[entrega] ${d.template}: e-mail enviado, mas não foi possível gravar "enviado"`);
+  return "sent";
 }
 
 /** Job `retry-notifications`: pendentes esquecidas (processo caiu antes do envio) e falhas recuperáveis, com teto de tentativas. */
-export async function retryDeliveries(now = new Date()) {
+export async function retryDeliveries(now = new Date(), opts: { budgetMs?: number } = {}) {
   const due = await db.notificationDelivery.findMany({
     where: { nextAttemptAt: { lte: now }, attempts: { lt: supportConfig.emailRetry.maxAttempts },
       OR: [{ status: "pending" }, { status: "failed", lastError: { in: RETRYABLE } }] },
     orderBy: { nextAttemptAt: "asc" }, take: supportConfig.emailRetry.batch, select: { id: true } });
   const out = { sent: 0, failed: 0, skipped: 0 };
-  for (const x of due) out[await deliver(x.id, { now })] += 1;
+  // r288 B1: teto de tempo por rodada (a fila de tarefas roda uma de cada vez). Estourou → o resto fica vencido e entra na próxima rodada (5 min).
+  const budget = opts.budgetMs ?? supportConfig.emailRetry.workerBudgetMs; const t0 = Date.now();
+  for (const x of due) {
+    if (Date.now() - t0 >= budget && out.sent + out.failed + out.skipped > 0) break;
+    out[await deliver(x.id, { now })] += 1;
+  }
   return out;
 }
 
