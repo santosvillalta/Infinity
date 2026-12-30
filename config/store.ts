@@ -25,12 +25,12 @@ export const storeDefaults = {
   locale: "pt-BR",
 } as const;
 
-/** Arquivos da marca usados pelo servidor, em `public/`. Outra loja troca os arquivos ou aponta para os dela. */
+/** Arquivos da marca usados pelo servidor, em `public/`. Para mudar a marca, trocam-se os arquivos ou os caminhos aqui. */
 export const storeBrandFiles = {
   symbolOnDark: "brand/infinity-simbolo-escuro.svg",
   /** imagem de compartilhamento da loja (páginas sem foto; link vencido ou desligado) */
   shareDefault: "brand/og-infinity.png",
-  /** imagem fixa do carrinho por link: traz o nome desenhado — outra loja gera a dela (`renderReserveArt`) */
+  /** imagem fixa do carrinho por link: traz o nome desenhado — se o nome mudar, gerar de novo (`renderReserveArt`) */
   sharedCartReserve: "brand/separado-reserva.jpg",
   sharedCartDownloadName: "carrinho-infinity.jpg",
 } as const;
