@@ -397,5 +397,5 @@ PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 
 
 ## Acertos pequenos depois da integração (Arq 56, 30/12)
 
-- Carrinho com a rede falhando (r296): a gravação perdida na saída avisa; avançar sem internet não troca o carrinho pela página de erro; o número antigo fica coberto desde a conferência. A ordem trocada na saída (rara) ficou só registrada no R-243.
+- Carrinho com a rede falhando (r296): a gravação perdida na saída avisa; avançar sem internet não troca o carrinho pela página de erro; o número antigo fica coberto desde a conferência. A ordem trocada na saída (rara) ficou só registrada no R-243. Depois da r306: o aviso também continua quando a releitura passa de 15 s e a página recarrega.
 - Código de barras repetido no painel: criação e edição dizem de qual produto é.

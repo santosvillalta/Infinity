@@ -10,6 +10,18 @@ import { createQuantitySync, type QuantitySync } from "./quantity-sync";
 const NO_ANSWER = "Não foi possível atualizar o carrinho. Tente de novo.";
 const errorKey = (id: string) => `infinity:erro-carrinho:${id}`;
 const keepError = (id: string, message: string) => { try { sessionStorage.setItem(errorKey(id), message); } catch { /* sem armazenamento: a releitura mostra só o número */ } };
+/** gravação sem resposta que a recarga dos 15 s não pode apagar: guarda o que foi PEDIDO, para comparar com o carrinho recarregado */
+const LOST = "infinity:perdido-carrinho:";
+const keepLost = (id: string, want: number | null) => { try { sessionStorage.setItem(LOST + id, JSON.stringify(want)); } catch { /* idem */ } };
+function takeKeptLost(): [string, number | null][] {
+  try {
+    return Object.keys(sessionStorage).filter((k) => k.startsWith(LOST)).map((k) => {
+      const want = JSON.parse(sessionStorage.getItem(k) ?? "null") as number | null;
+      sessionStorage.removeItem(k);
+      return [k.slice(LOST.length), want];
+    });
+  } catch { return []; }
+}
 /** releitura que não volta neste prazo deixa de segurar o checkout */
 const REREAD_LIMIT_MS = 15_000;
 /** quanto tempo se insiste até o servidor mostrar o que foi pedido (a gravação pode estar no caminho) */
@@ -92,6 +104,8 @@ export function CartSyncProvider({ server, children }: { server: Record<string, 
     },
   }));
   useSyncExternalStore(store.subscribe, store.version, () => 0);
+  const latest = useRef({ feedback, syncing });
+  latest.current = { feedback, syncing };
   const pending = store.pending();
   const held = syncing && !late;
   const holding = useRef(held);
@@ -130,9 +144,22 @@ export function CartSyncProvider({ server, children }: { server: Record<string, 
 
   useEffect(() => {
     if (!syncing) { setLate(false); return; }
-    const limit = setTimeout(() => { setLate(true); void ifServerAnswers(() => window.location.reload()); }, REREAD_LIMIT_MS);
+    const reload = () => {
+      if (!mounted.current || !latest.current.syncing) return;   // a releitura terminou enquanto se perguntava ao servidor
+      // a recarga apaga a memória da tela: o aviso que está nela e o que ficou sem resposta na saída vão para o navegador
+      for (const [id, f] of Object.entries(latest.current.feedback)) if (f.error) keepError(id, f.error);
+      for (const id of owed?.lost ?? []) keepLost(id, owed?.want.get(id) ?? null);
+      window.location.reload();
+    };
+    const limit = setTimeout(() => { setLate(true); void ifServerAnswers(reload); }, REREAD_LIMIT_MS);
     return () => clearTimeout(limit);
   }, [syncing]);
+
+  // depois da recarga: avisa só se a loja não mostra o que tinha sido pedido (uma gravação que valeu não gera aviso)
+  useEffect(() => {
+    for (const [id, want] of takeKeptLost()) if (id in server && server[id] !== want) tell(id, { error: NO_ANSWER });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     mounted.current = true;

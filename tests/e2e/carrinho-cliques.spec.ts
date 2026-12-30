@@ -357,6 +357,82 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
       await p.context().close();
     });
 
+    // ——— r306: a releitura passa do teto de 15 s e a página recarrega; o aviso não pode sumir junto ———
+    /**
+     * A primeira gravação fica sem resposta (`chega` = o servidor grava mesmo assim). `sai` = "voltar" e "avançar" depois dos cliques.
+     * Cada pedido demora `demora` ms; `releitura` é quanto demora a releitura que vem depois de a loja perguntar se o servidor responde.
+     */
+    async function redeLenta(browser: Browser, o: { chega?: boolean; sai: boolean; demora: number; releitura?: number }) {
+      const p = o.sai ? await carrinhoPelaVitrine(browser, unidade.sku) : await carrinho(browser, unidade.sku);
+      let uma = true, lento = false, perguntou = false;
+      await p.route("**/carrinho**", async (r) => {
+        const q = r.request();
+        if (q.method() === "POST" && uma) { uma = false; if (o.chega) await r.fetch(); return; }
+        if (lento) {
+          // depois da pergunta, o que traz a página (releitura, ou a busca antecipada que ela aproveita) demora `releitura`
+          const releitura = o.releitura !== undefined && perguntou && !!q.headers()["rsc"];
+          if (q.method() === "HEAD") perguntou = true;
+          await new Promise((ok) => setTimeout(ok, releitura ? o.releitura : o.demora));
+        }
+        await r.continue().catch(() => undefined);
+      });
+      await p.evaluate(() => { (window as unknown as { marca: boolean }).marca = true; });
+      if (!o.sai) lento = true;
+      for (let i = 0; i < 4; i++) await mais(p, unidade.name).click();
+      if (o.sai) {
+        await p.waitForTimeout(900);
+        await p.goBack();
+        await p.waitForURL(/\/c$/);
+        await p.waitForTimeout(500);
+        lento = true;
+        await p.goForward();
+        await p.waitForURL(/\/carrinho$/);
+      }
+      return p;
+    }
+    const recarregou = async (p: Page) => !(await p.evaluate(() => (window as unknown as { marca?: boolean }).marca).catch(() => undefined));
+    async function acabou(p: Page, numero: string, avisa: boolean) {
+      await expect(atualizando(p)).toHaveCount(0, { timeout: 30_000 });
+      await expect(campo(p, unidade.name)).toHaveValue(numero);
+      await p.waitForTimeout(2_000);
+      await expect(semResposta(p)).toHaveCount(avisa ? 1 : 0);
+    }
+
+    for (const demora of [1_500, 2_500, 3_500]) {
+      test(`gravação perdida na saída com cada pedido demorando ${demora} ms: o aviso aparece e fica`, async ({ browser }) => {
+        test.setTimeout(120_000);
+        const p = await redeLenta(browser, { sai: true, demora });
+        await p.waitForTimeout(30_000);
+        await acabou(p, "1", true);
+        await p.context().close();
+      });
+    }
+
+    for (const [nome306, opcoes, numero, avisa] of [
+      ["gravação perdida na saída: o aviso aparece depois da recarga", { sai: true }, "1", true],
+      ["gravação que valeu: a recarga não inventa aviso", { sai: true, chega: true }, "5", false],
+      ["carrinho aberto, sem resposta: o aviso continua depois da recarga", { sai: false }, "1", true],
+    ] as const) {
+      test(`releitura além de 15 s, ${nome306}`, async ({ browser }) => {
+        test.setTimeout(120_000);
+        const p = await redeLenta(browser, { ...opcoes, demora: 1_500, releitura: 60_000 });
+        await expect.poll(() => recarregou(p), { timeout: 60_000 }).toBe(true);
+        await p.waitForLoadState("load");
+        await acabou(p, numero, avisa);
+        await p.context().close();
+      });
+    }
+
+    test("releitura que termina enquanto se pergunta ao servidor: não recarrega a página", async ({ browser }) => {
+      test.setTimeout(120_000);
+      // pergunta 3 s + releitura 13,5 s = 16,5 s; o teto dos 15 s pergunta de novo e só tem resposta aos 18 s
+      const p = await redeLenta(browser, { sai: true, chega: true, demora: 3_000, releitura: 13_500 });
+      await p.waitForTimeout(30_000);
+      await acabou(p, "5", false);
+      expect(await recarregou(p)).toBe(false);
+      await p.context().close();
+    });
+
     test("avançar sem internet: o carrinho fica na tela, 'Atualizando…', e se acerta quando a rede volta", async ({ browser }) => {
       test.setTimeout(90_000);
       const p = await carrinhoPelaVitrine(browser, unidade.sku);

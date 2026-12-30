@@ -69,6 +69,11 @@ fechar a tela o que falta é enviado de uma vez (a fila do Next executa em ordem
   atraso de rede. Numerar as gravações exigiria mudar o banco.
 - Nada muda em preço, estoque, limite ou pedido. Volta: reverter o PR; sem banco e sem configuração.
 
+**Depois da r306 (escrito antes do código).** Com a rede lenta, a releitura passa de 15 s, a página recarrega e o aviso some junto, porque o que
+se perdeu só está na memória. Passa a ser: antes de recarregar, o aviso que está na tela é guardado; o que ficou sem resposta na saída é guardado
+como **o que foi pedido**, e comparado com o carrinho já recarregado (assim não há aviso de gravação que valeu). E não recarrega se a releitura
+terminou enquanto se perguntava ao servidor. Nada muda em preço, estoque, limite ou pedido. Volta: reverter o PR.
+
 ## Testes (antes e depois)
 
 - Regra da fila (unidade): junta cliques, uma por vez, recusa, sem resposta, várias linhas, remover.
