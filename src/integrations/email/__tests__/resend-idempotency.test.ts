@@ -25,6 +25,15 @@ describe("Resend — Idempotency-Key", () => {
   });
 });
 
+describe("Resend — limite de tempo (r294)", () => {
+  it("provedor que aceita a conexão e não responde: a chamada é abortada dentro do limite (o sinal é passado ao fetch)", async () => {
+    const fetchImpl = ((_url: string, init: { signal: AbortSignal }) => new Promise((_, reject) => init.signal.addEventListener("abort", () => reject(new Error("abortado"))))) as unknown as typeof fetch;
+    const t = Date.now();
+    await expect(new ResendEmailSender("re_chave_de_teste", "Loja <loja@exemplo.com>", fetchImpl, 300).send({ to: "ana@exemplo.com", subject: "S", html: "<p>h</p>", text: "t" })).rejects.toThrow();
+    expect(Date.now() - t).toBeLessThan(3_000);
+  });
+});
+
 describe("deliveryIdempotencyKey", () => {
   const m = { to: "ana@exemplo.com", subject: "Assunto", text: "Corpo" };
   it("mesmo aviso e mesmo conteúdo → mesma chave; conteúdo ou destinatário diferente → chave diferente", () => {
