@@ -4,6 +4,7 @@ import { requireCurrentUser } from "@/lib/auth";
 import { NotFoundError } from "@/lib/errors";
 import { formatBRL } from "@/lib/money";
 import { formatPhone, whatsappDigits } from "@/lib/phone";
+import { plural } from "@/lib/pt-format";
 import { hasPermission } from "@/modules/auth/rbac";
 import { openCustomerProfile, type CustomerProfile, type TimelineEvent } from "@/modules/customers/customer-profile.service";
 import { customerSituationLabels, labelFor, orderStatusLabels } from "@config/labels";
@@ -19,8 +20,7 @@ export const metadata = { title: "Ficha do cliente" }; // sem o nome: o título 
  * abertura fica no histórico do painel. Nada depende de hover; textos sem o nome da loja (recurso vendável a outras lojas).
  */
 const dt = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
-const n = (k: number, um: string, varios: string) => `${k} ${k === 1 ? um : varios}`;
-const ago = (d: Date, now: Date) => { const days = Math.floor((now.getTime() - d.getTime()) / 86_400_000); return days <= 0 ? "hoje" : `há ${n(days, "dia", "dias")}`; };
+const ago = (d: Date, now: Date) => { const days = Math.floor((now.getTime() - d.getTime()) / 86_400_000); return days <= 0 ? "hoje" : `há ${plural(days, "dia", "dias")}`; };
 const BY_EMAIL = "pelo e-mail digitado";
 const WITHOUT_ACCOUNT = "feito sem entrar na conta";
 
@@ -43,7 +43,7 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
   return (<Card as="section" className="p-4" aria-labelledby={id}><h2 id={id} className="text-sm font-semibold text-ad-ink">{title}</h2><div className="mt-3">{children}</div></Card>);
 }
 function Rows({ rows }: { rows: [string, React.ReactNode][] }) {
-  return (<dl className="grid gap-2 text-sm">{rows.map(([k, v]) => (<div key={k} className="grid grid-cols-[8.5rem_1fr] gap-2">
+  return (<dl className="grid gap-2 text-sm">{rows.map(([k, v]) => (<div key={k} className="grid grid-cols-[6.5rem_1fr] gap-2 sm:grid-cols-[8.5rem_1fr]">
     <dt className="text-ad-muted">{k}</dt><dd className="min-w-0 break-words text-ad-ink">{v}</dd></div>))}</dl>);
 }
 const Note = ({ children }: { children: React.ReactNode }) => <span className="block text-xs text-ad-muted">{children}</span>;
@@ -72,10 +72,10 @@ export default async function CustomerProfilePage({ params }: { params: Promise<
 
     <section aria-label="Totais do cliente" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
       <StatCard label="Total pago" value={formatBRL(t.paidCents)} hint="sem estornos" />
-      <StatCard label="Pedidos pagos" value={t.paidOrders} hint={n(t.orders, "pedido feito", "pedidos feitos")} />
+      <StatCard label="Pedidos pagos" value={t.paidOrders} hint={plural(t.orders, "pedido feito", "pedidos feitos")} />
       <StatCard label="Gasto médio" value={t.avgCents === null ? "—" : formatBRL(t.avgCents)} hint="por pedido" />
       <StatCard label="Última compra" value={t.lastPaidAt ? ago(t.lastPaidAt, now) : "—"} hint={t.firstPaidAt ? `primeira em ${dt(t.firstPaidAt)}` : "ainda não comprou"} />
-      <StatCard label="Compra a cada" value={t.everyDays === null ? "—" : n(t.everyDays, "dia", "dias")} hint={t.everyDays === null ? "precisa de 2 compras" : "em média"} />
+      <StatCard label="Compra a cada" value={t.everyDays === null ? "—" : plural(t.everyDays, "dia", "dias")} hint={t.everyDays === null ? "precisa de 2 compras" : "em média"} />
     </section>
 
     <div className="mt-4 grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
@@ -88,7 +88,7 @@ export default async function CustomerProfilePage({ params }: { params: Promise<
                 <span className="font-semibold tabular-nums">{formatBRL(o.totalCents)}</span>
               </p>
               <ul className="mt-1 text-sm text-ad-ink-2">{o.items.map((i, k) => <li key={k}>{i.quantity} × {i.name}{i.offer ? ` (${i.offer})` : ""}</li>)}</ul>
-              {o.moreItems > 0 && <Note>e mais {n(o.moreItems, "item", "itens")}</Note>}
+              {o.moreItems > 0 && <Note>e mais {plural(o.moreItems, "item", "itens")}</Note>}
               <p className="mt-2 flex flex-wrap items-center gap-2"><StatusBadge value={o.status} dict={orderStatusLabels} />{o.withoutAccount && <span className="text-xs text-ad-muted">{WITHOUT_ACCOUNT}</span>}</p>
             </li>))}</ul>
             {t.orders > c.orders.length && <p className="mt-3 text-xs text-ad-muted">Mostrando os {c.orders.length} mais recentes de {t.orders}.</p>}
@@ -96,7 +96,7 @@ export default async function CustomerProfilePage({ params }: { params: Promise<
         </Block>
         <Block title="Produtos que mais comprou">
           {c.topProducts.length === 0 ? <p className="text-sm text-ad-muted">Nenhuma compra paga ainda.</p> : (
-            <ol className="space-y-2 text-sm">{c.topProducts.map((p, k) => (<li key={k} className="flex justify-between gap-3"><span className="min-w-0 break-words">{p.name}</span><span className="shrink-0 tabular-nums text-ad-muted">{n(p.units, "unidade", "unidades")}</span></li>))}</ol>)}
+            <ol className="space-y-2 text-sm">{c.topProducts.map((p, k) => (<li key={k} className="flex justify-between gap-3"><span className="min-w-0 break-words">{p.name}</span><span className="shrink-0 tabular-nums text-ad-muted">{plural(p.units, "unidade", "unidades")}</span></li>))}</ol>)}
         </Block>
         <Block title="Linha do tempo">
           <ol className="space-y-3 border-l border-ad-line pl-4 text-sm">{c.timeline.map((e, k) => (<li key={k} className="relative">
@@ -110,7 +110,7 @@ export default async function CustomerProfilePage({ params }: { params: Promise<
       <div className="grid min-w-0 gap-4">
         <Block title="Contato">
           <Rows rows={[
-            ["E-mail", <span key="e" className="break-all">{c.email}</span>],
+            ["E-mail", <span key="e" className="[overflow-wrap:anywhere]">{c.email}</span>],
             ["Telefone", c.phone ? formatPhone(c.phone) : "sem telefone"],
             [c.documentKind === "cnpj" ? "CNPJ" : c.documentKind === "cpf" ? "CPF" : "CPF/CNPJ", c.document ?? "não informado"],
             ["Endereço", c.address ? (<>{c.address.street}, {c.address.number}<span className="block">{c.address.city} / {c.address.uf}</span>{c.address.fromOrder && <Note>da entrega do último pedido pago</Note>}</>) : "sem endereço"],
@@ -121,13 +121,13 @@ export default async function CustomerProfilePage({ params }: { params: Promise<
           <Rows rows={[
             ["Carrinho agora", c.interest.cart.length === 0 ? "vazio" : <ul key="c">{c.interest.cart.map((i, k) => <li key={k}>{i.quantity} × {i.name}</li>)}</ul>],
             ["Orçamentos", c.interest.quotes.count === 0 ? "nenhum" : (<>{c.interest.quotes.count}, o último em {dt(c.interest.quotes.lastAt!)}
-              {c.interest.quotes.typedEmail > 0 && <Note>{n(c.interest.quotes.typedEmail, "pedido pelo site, juntado", "pedidos pelo site, juntados")} {BY_EMAIL}: não prova quem pediu.</Note>}</>)],
+              {c.interest.quotes.typedEmail > 0 && <Note>{plural(c.interest.quotes.typedEmail, "pedido pelo site, juntado", "pedidos pelo site, juntados")} {BY_EMAIL}: não prova quem pediu.</Note>}</>)],
             ["Equipamento informado", c.interest.equipment ? (<>{c.interest.equipment}{c.interest.equipmentTypedEmail && <Note>{BY_EMAIL}</Note>}</>) : "nenhum"],
           ]} />
         </Block>
         <Block title="Relacionamento">
           <Rows rows={[
-            ["Atendimentos", r.supportCases === 0 ? "nenhum" : `${r.supportCases}, ${r.openSupportCases ? n(r.openSupportCases, "aberto", "abertos") : "nenhum aberto"}`],
+            ["Atendimentos", r.supportCases === 0 ? "nenhum" : `${r.supportCases}, ${r.openSupportCases ? plural(r.openSupportCases, "aberto", "abertos") : "nenhum aberto"}`],
             ["Perguntas", r.questions || "nenhuma"],
             ["Avaliações", r.reviews === 0 ? "nenhuma" : `${r.reviews}, nota ${r.avgRating!.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}`],
             ["Trocas e devoluções", r.afterSales || "nenhuma"],

@@ -158,6 +158,11 @@ describe("7. blocos", () => {
     expect(datas).toEqual([...datas].sort((a, b) => b - a));
     expect(new Set(f.timeline.map((t) => t.kind))).toEqual(new Set(["account", "verified", "order", "quote", "question", "review", "support", "afterSales", "lastSeen"]));
   });
+  it("cadastro e confirmação no mesmo instante: a confirmação vem acima", async () => {
+    const quando = new Date("2026-12-01T12:00:00Z");
+    await db.customer.update({ where: { id: ids.semPedido }, data: { createdAt: quando, emailVerifiedAt: quando } });
+    expect((await openCustomerProfile(admin, ids.semPedido)).timeline.map((t) => t.kind)).toEqual(["verified", "account"]);
+  });
   it("pedidos e linha do tempo têm limite, com o total de pedidos escrito", async () => {
     const molde = await db.order.findUniqueOrThrow({ where: { id: ids.pedido1 } });
     const { id: _id, number: _n, idempotencyKey: _k, quoteId: _q, settledPaymentId: _s, ...resto } = molde;

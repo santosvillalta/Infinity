@@ -126,10 +126,10 @@ A condição do §7 sobre o log do Nginx (não gravar o texto depois do `?` nas 
 (`scripts/deploy`) e **não** é feita aqui; fica registrada para quem cuida do servidor. A ficha em si não leva dado pessoal no endereço.
 
 ### 9.6 Testes e provas do PR B
-- `tests/db/r223b-clientes-ficha.test.ts` (10), escrito antes do código: só a Administração; excluído, visitante sem pedido e id forjado não
+- `tests/db/r223b-clientes-ficha.test.ts` (11), escrito antes do código: só a Administração; excluído, visitante sem pedido e id forjado não
   têm ficha; estornado e cancelado não somam (mesmo número da lista); documento mascarado e sem resumo de sessão; histórico antes de ler e
   sem dado pessoal; falha do histórico = sem ficha; "sem entrar na conta" e "pelo e-mail digitado" marcados; e-mail parecido não entra; limites.
   Antes: `docs/evidence/r223b-ficha/before.log`; depois: `after.log` (junto com os 11 testes da lista).
 - `tests/e2e/clientes-ficha.spec.ts`: Atendimento sem acesso; nome e cartão abrem; "Voltar" devolve filtros e posição; vazios; fotos.
-- Dados de exemplo da ficha: `scripts/e2e/prepare-customers.ts` (só banco `_test`).
+- Dados de exemplo da ficha: `scripts/e2e/customer-profile-data.ts`, criados e apagados pelo próprio spec (só banco `_test`).
 

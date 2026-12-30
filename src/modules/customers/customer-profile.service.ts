@@ -102,8 +102,9 @@ async function readProfile(tx: Prisma.TransactionClient, id: string, now: Date):
     items: o.items.map((i) => ({ name: i.nameSnapshot, offer: i.offerLabelSnapshot, quantity: i.quantity })), moreItems: o._count.items - o.items.length,
   }));
   const timeline: TimelineEvent[] = [
-    { kind: "account" as const, at: h.created_at, unproven: h.is_guest },
+    // no mesmo instante, a confirmação aparece ACIMA do cadastro (a ordenação é estável e vai da mais nova para a mais antiga)
     ...(h.email_verified_at ? [{ kind: "verified" as const, at: h.email_verified_at, unproven: false }] : []),
+    { kind: "account" as const, at: h.created_at, unproven: h.is_guest },
     ...(h.last_seen_at ? [{ kind: "lastSeen" as const, at: h.last_seen_at, unproven: false }] : []),
     ...list.map((o) => ({ kind: "order" as const, at: o.placedAt, unproven: o.withoutAccount, number: o.number, status: o.status, cents: o.totalCents })),
     ...quotes.map((q) => ({ kind: "quote" as const, at: q.createdAt, unproven: q.source === "site", number: Number(q.number) })),
