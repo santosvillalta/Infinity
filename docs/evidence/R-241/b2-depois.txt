@@ -1,0 +1,12 @@
+# R-241 B-2 — depois do conserto (banco só de teste, dados inventados; tempos limite da CI: --testTimeout=30000)
+tests/db/r241-b2-aviso-no-pagamento.test.ts: 13 de 13 passam (antes: 12 falhavam — ver b2-antes.txt).
+Testes antigos que contavam as linhas da fila por pedido ou usavam o remetente de console foram ajustados ao novo desenho
+(o aviso ao cliente também mora na fila; a fila não finge envio com o console): owner-sale-notice (3 contagens só do dono),
+orders (remetente de teste), r230b-espera-conexao (remetente de teste). Os três passam.
+Vizinhos: owner-sale-notice, orders, r230b-espera-conexao, r241-b1, r241-b2 = 61 passam; arq51-link-parceiro, ml-sale-notice,
+pickup-express-checkout, privacy-*, product-questions, review-invites, security-alerts*, staff-conversation*, stage26-support,
+support-product, l3-painel-quebrado, fiscal-notice, email-texts = passam (583 no total na rodada ampla; as 7 falhas daquela rodada
+eram as acima, de contagem/remetente, e 2 testes de conjunto de conexões que precisam do tempo limite de 30 s da CI).
+admin-2fa não roda neste ambiente local (falta o e-mail do administrador do seed); não é desta mudança.
+Unitários: src/modules/notifications + src/integrations + src/modules/payments + config: 59 arquivos, 558 passam, 100 ignorados (já eram).
+tsc limpo; eslint sem erro (3 avisos antigos em payments.service.ts).

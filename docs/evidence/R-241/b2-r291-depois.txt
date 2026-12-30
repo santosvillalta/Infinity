@@ -1,0 +1,24 @@
+# R-241 B-2 r291 — os mesmos 16 casos contra o código de DEPOIS: passam. Medida: confirmação do pagamento com a fila travada = 1,3 s (antes ~9,6 s).
+# Vizinhos, um arquivo por vez (banco de teste local):
+=== r241-b2-r291  Test Files  1 passed (1)       Tests  16 passed (16)
+=== r241-b2-aviso-no-pagamento  Test Files  1 passed (1)       Tests  13 passed (13)
+=== r241-b1-r288  Test Files  1 passed (1)       Tests  9 passed (9)
+=== r241-b1-deliver  Test Files  1 passed (1)       Tests  8 passed (8)
+=== r121-refund-emails-contacts  Test Files  1 passed (1)       Tests  4 passed (4)
+=== r230b-espera-conexao  Test Files  1 passed (1)       Tests  12 passed (12)
+=== owner-sale-notice  Test Files  1 passed (1)       Tests  14 passed (14)
+=== orders  Test Files  1 passed (1)       Tests  14 passed (14)
+=== payments  Test Files  1 passed (1)       Tests  16 passed (16)
+=== r37-review-blockers  Test Files  1 passed (1)       Tests  22 passed (22)
+=== r37-stock-settlement  Test Files  1 passed (1)       Tests  17 passed (17)
+=== r38-concurrency  Test Files  1 passed (1)       Tests  3 passed (3)
+=== r38-review2  Test Files  1 passed (1)       Tests  20 passed (20)
+=== checkout-pro-sessions  Test Files  1 passed (1)       Tests  33 passed (33)
+=== checkout-pro-charges  Test Files  1 passed (1)       Tests  51 passed (51)
+=== security-alerts  Test Files  1 passed (1)       Tests  27 passed (27)
+=== security-alerts-order  Test Files  1 passed (1)       Tests  4 passed (4)
+=== stage26-support  Test Files  1 passed (1)       Tests  24 passed (24)  Test Files  62 passed (62)       Tests  640 passed | 100 skipped (740)
+
+# Unidade (config, notifications, payments, security-alerts, integrations):
+ Test Files  62 passed (62)
+      Tests  640 passed | 100 skipped (740)

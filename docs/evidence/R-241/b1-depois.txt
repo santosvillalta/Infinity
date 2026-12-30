@@ -1,0 +1,5 @@
+# R-241 B-1 — depois do conserto (banco só de teste, dados inventados)
+tests/db/r241-b1-deliver.test.ts: 8 de 8 passam (antes: 5 falhavam — ver b1-antes.txt).
+Vizinhos que usam a mesma fila, sem regressão: stage26-support, owner-sale-notice, security-alerts, review-invites, ml-sale-notice,
+staff-conversation-review (127 passam, 14 já ignorados antes). Unitários: src/integrations + src/modules/notifications + config:
+57 arquivos, 540 passam, 100 ignorados (já eram). tsc e eslint limpos.

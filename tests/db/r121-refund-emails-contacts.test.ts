@@ -34,7 +34,9 @@ class InstantRefunds implements PaymentGateway {
 }
 
 const EMAIL = "lia.r121@exemplo.com";
-const mailer = new ConsoleEmailSender();
+/** R-241 B-2: a fila de avisos NÃO finge envio com o remetente de console (fica `not_configured`); o teste usa um provedor de teste que só registra, como r230b. */
+class RecordingMailer extends ConsoleEmailSender { id = "teste"; }
+const mailer = new RecordingMailer();
 const CONTACTS = /wa\.me|mailto:|WhatsApp:|E-mail:|atendimento@r121\.exemplo|91234-5678/;
 /** M-3 (revisão do #68, 17/10): a página de Atendimento mostra o WhatsApp/e-mail de Empresa — os e-mails do R-121 não levam até ela. */
 const SEM_PAGINA_DE_CONTATO = /institucional\/contato|página de Atendimento/;

@@ -16,11 +16,12 @@ export const isReviewTemplate = (t: string): t is ReviewTemplate => (REVIEW_TEMP
 /** Foto do produto como endereço completo (o layout só aceita o próprio site ou a origem pública de imagens). */
 const absolute = (base: string, url: string | null) => (url ? (url.startsWith("/") ? `${base}${url}` : url) : null);
 
-export async function renderReviewNotice(template: ReviewTemplate, entityId: string): Promise<{ to: string; mail: RenderedEmail } | { error: "no_recipient" | "no_public_url" | "entity_missing" }> {
+/** `createdAt` = quando o aviso nasceu: os links do convite valem a partir DELE (r288 B2), então a mesma mensagem sai igual a cada tentativa. */
+export async function renderReviewNotice(template: ReviewTemplate, entityId: string, createdAt?: Date): Promise<{ to: string; mail: RenderedEmail } | { error: "no_recipient" | "no_public_url" | "entity_missing" }> {
   const base = publicBaseUrl();
   if (!base) return { error: "no_public_url" };
   if (template === "review_invite") {
-    const plan = await planInviteEmail(entityId);
+    const plan = await planInviteEmail(entityId, new Date(), createdAt);
     if ("error" in plan) return { error: plan.error };
     const brand = await loadEmailBrand();
     const intro = plan.kind === "pickup" ? `Você retirou o pedido nº ${plan.orderNumber} na loja.`
