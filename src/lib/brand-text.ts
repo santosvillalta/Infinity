@@ -9,6 +9,8 @@ export type BrandArticle = "a" | "o";
 export interface BrandForms {
   /** "Infinity" */ name: string;
   /** "a Infinity" */ the: string;
+  /** "A Infinity" (começo de frase) */ The: string;
+  /** "com a Infinity" */ with: string;
   /** "da Infinity" */ of: string;
   /** "na Infinity" */ in: string;
   /** "pela Infinity" */ by: string;
@@ -17,7 +19,7 @@ export interface BrandForms {
 
 export function brandForms(b: { shortName: string; article: BrandArticle }): BrandForms {
   const { shortName: n, article: a } = b;
-  return { name: n, the: `${a} ${n}`, of: `d${a} ${n}`, in: `n${a} ${n}`, by: `pel${a} ${n}`, to: `${a === "a" ? "à" : "ao"} ${n}` };
+  return { name: n, the: `${a} ${n}`, The: `${a.toUpperCase()} ${n}`, with: `com ${a} ${n}`, of: `d${a} ${n}`, in: `n${a} ${n}`, by: `pel${a} ${n}`, to: `${a === "a" ? "à" : "ao"} ${n}` };
 }
 
 /** Formas da marca desta loja. */

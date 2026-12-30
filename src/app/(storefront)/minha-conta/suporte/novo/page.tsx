@@ -6,6 +6,7 @@ import { NewProductQuestion, NewSupportCase } from "@/components/store/account/s
 import { ItemThumb } from "@/components/store/account/item-thumb";
 import { dateBR } from "@/components/store/account/order-ui";
 import { SUPPORT_CATEGORIES, SUPPORT_INTENTS, supportConfig } from "@config/support";
+import { brand } from "@/lib/brand-text";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Nova conversa", robots: { index: false } };
@@ -24,7 +25,7 @@ export default async function NewCase({ searchParams }: { searchParams: Promise<
   if (product?.slug) return (<div className="grid grid-cols-[minmax(0,1fr)] max-w-3xl gap-6">
     <Link href={`/p/${product.slug}`} className="-mb-2 inline-flex min-h-10 w-fit items-center gap-1 text-sm text-st-muted hover:text-st-ink"><ArrowLeft className="h-4 w-4" aria-hidden />Voltar para o produto</Link>
     <header><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Tire sua dúvida sobre este produto</h1>
-      <p className="mt-1 text-st-muted">Só você e a equipe Infinity veem esta conversa. A equipe responde aqui e avisa você por e-mail.</p></header>
+      <p className="mt-1 text-st-muted">Só você e a equipe {brand.name} veem esta conversa. A equipe responde aqui e avisa você por e-mail.</p></header>
     <section className="grid gap-5 rounded-2xl border border-st-line bg-st-surface p-4 sm:p-6">
       <div className="flex items-center gap-3.5 rounded-2xl border border-st-line bg-st-bg p-3">
         <ItemThumb thumb={product.thumb} size="md" />
@@ -42,7 +43,7 @@ export default async function NewCase({ searchParams }: { searchParams: Promise<
   return (<div className="grid grid-cols-[minmax(0,1fr)] max-w-3xl gap-6">
     <Link href="/minha-conta/suporte" className="-mb-2 inline-flex min-h-10 w-fit items-center gap-1 text-sm text-st-muted hover:text-st-ink"><ArrowLeft className="h-4 w-4" aria-hidden />Atendimento</Link>
     <header><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Nova conversa</h1>
-      <p className="mt-1 text-st-muted">Este é um canal de conversa com a equipe Infinity: você envia a mensagem, a equipe responde aqui (e avisa por e-mail) e você pode responder quantas vezes precisar.</p></header>
+      <p className="mt-1 text-st-muted">Este é um canal de conversa com a equipe {brand.name}: você envia a mensagem, a equipe responde aqui (e avisa por e-mail) e você pode responder quantas vezes precisar.</p></header>
     <section className="rounded-2xl border border-st-line bg-st-surface p-4 sm:p-6">
       <NewSupportCase intents={SUPPORT_INTENTS.map(({ code, label, hint }) => ({ code, label, hint }))}
         categories={SUPPORT_CATEGORIES.map(({ code, label, needsOrder }) => ({ code, label, needsOrder }))}
