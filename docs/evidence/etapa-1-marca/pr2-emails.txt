@@ -22,3 +22,10 @@ Marca em um lugar só, passo 2 — e-mails (dados inventados, e-mail em memória
 4) Verificações
    tsc e eslint limpos; src/modules/notifications + product-feedback + config + quotes: 59 arquivos, 502 testes passam (100 pulados: dependem de serviços externos).
    Catraca da marca: 141 -> 91 menções (50 -> 46 arquivos).
+
+5) Testes de banco que o PR 5 (mensagens de servidor) não tinha podido rodar (banco só de teste, senha de seed de teste)
+   privacy-export (17), analytics, attention, attention-tracking, ai-guardrails-attention e lgpd-l3-account: 6 arquivos, todos passam.
+   O privacy-export estourou o tempo de preparo (10 s) na rodada com os outros 5 e passou sozinho com --hookTimeout=60000 (o preparo roda o seed).
+
+6) Conversor (r303 B1, O1): config/__tests__/brand-codemod.test.ts, 8 casos; os 2 novos falham sem a correção.
+   Verificação de nome ocupado: nos 38 arquivos que importam o ajudante, nenhum declara outro "brand" (0 conflitos).
