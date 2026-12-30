@@ -20,7 +20,7 @@ import { NotFoundError, ValidationError } from "@/lib/errors";
 import { civilDayBounds } from "@/lib/dates";
 import { hasPermission, requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { getSetting } from "@/modules/settings/settings.service";
-import { getStock } from "@/modules/inventory/inventory.service";
+import { getStock, kitsOnSaleWithoutParts } from "@/modules/inventory/inventory.service";
 import { pendingAfterSalesCount } from "@/modules/after-sales/after-sales.service";
 import { supportQueueSummary, waitingStaffCount } from "@/modules/support/support.service";
 import { nextActionFor } from "@/modules/orders/next-step";
@@ -202,6 +202,9 @@ export async function getOverview(user: SessionUser, raw: unknown) {
     ]);
     add({ key: "estoque_baixo", label: "Produtos no estoque mínimo", count: baixo, severity: baixo ? "acao" : "ok", href: "/admin/estoque?low=1", hint: "Disponível igual ou abaixo do mínimo." });
     add({ key: "rascunhos", label: "Produtos em rascunho", count: rascunhos, severity: rascunhos ? "atencao" : "ok", href: "/admin/produtos?status=draft", hint: "Ainda não aparecem na loja." });
+    // R-238: uma linha por kit, com o nome — o dono precisa saber QUAL conferir
+    for (const k of await kitsOnSaleWithoutParts())
+      add({ key: `kit_sem_pecas:${k.id}`, label: `Kit à venda sem as peças informadas: ${k.name}`, count: 1, severity: "acao", href: `/admin/produtos/${k.id}`, hint: "O cliente não consegue comprar. Abra o produto e informe as peças do kit." });
   }
   if (hasPermission(user, "costs.read")) {
     const semCusto = await db.$queryRaw<{ c: bigint }[]>`SELECT COUNT(*) AS c FROM v_products_without_cost`.then((x) => n(x[0]?.c)).catch(() => 0);

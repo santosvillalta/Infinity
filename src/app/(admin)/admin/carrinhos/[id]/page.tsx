@@ -1,3 +1,4 @@
+import { storeBrandFiles } from "@config/store";
 import { notFound } from "next/navigation";
 import { requireCurrentUser } from "@/lib/auth";
 import { hasPermission } from "@/modules/auth/rbac";
@@ -31,7 +32,7 @@ export default async function SharedCartDetailPage({ params }: { params: Promise
       <Card className="grid gap-3 p-4">
         <img src={imagePath} alt="Prévia da imagem que aparece no WhatsApp" width={1200} height={630} className="h-auto w-full rounded-lg border border-ad-line" />
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <a className="ui-link text-sm font-medium" href={imagePath} download="carrinho-infinity.jpg">Baixar imagem</a>
+          <a className="ui-link text-sm font-medium" href={imagePath} download={storeBrandFiles.sharedCartDownloadName}>Baixar imagem</a>
           <form action={rebuildSharedCardAction}><input type="hidden" name="id" value={c.id} /><Button type="submit" variant="secondary" size="sm">Montar imagem de novo</Button></form>
         </div>
       </Card>

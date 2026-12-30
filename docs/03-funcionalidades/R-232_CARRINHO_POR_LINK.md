@@ -64,8 +64,16 @@ Requisito do dono: **o que aparece na prévia do painel é o que o WhatsApp rece
 | Loja pública | rota nova; nenhuma página existente muda |
 
 ## Volta
-Reverter o PR. `docs/rollback/` tem o SQL que apaga as três tabelas e a permissão (perdem-se só os links). Com as tabelas paradas, o código
-antigo as ignora. A versão antiga também não conhece a tarefa `shared-cart-cards`: com ela no ar, as imagens de links vencidos apenas
+Caminho preferido, sem parar a loja: um commit novo que desfaz o código e **mantém** a migration; as tabelas ficam sem uso.
+
+Para voltar a um commit antigo, nesta ordem (a loja fica fora do ar até a construção terminar):
+1. conferir que a atualização **recusa** o commit antigo e lista só `20261229120000_shared_carts`;
+2. cópia do banco, conferida;
+3. parar `app`, `worker` e `backup` (o banco continua ligado);
+4. rodar `docs/rollback/20261229120000_shared_carts.down.sql` com `ON_ERROR_STOP=1`, **antes** de trocar o código (o arquivo só existe no
+   commit novo); apaga as três tabelas e a permissão — perdem-se só os links;
+5. conferir de novo (deve passar);
+6. atualizar para o commit antigo. A versão antiga também não conhece a tarefa `shared-cart-cards`: com ela no ar, as imagens de links vencidos apenas
 ficam guardadas (até o teto de 30 MB) e saem na primeira rodada depois de voltar a versão nova. O alerta de tarefa parada é do executor
 inteiro e o de tarefa com erro usa o nome dela: nenhum dos dois precisa de ajuste.
 

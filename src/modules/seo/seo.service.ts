@@ -9,7 +9,7 @@
  * o layout raiz é `noindex` por padrão, então página esquecida nunca vira indexável.
  */
 import { env } from "@config/env";
-import { storeDefaults } from "@config/store";
+import { storeBrandFiles, storeDefaults } from "@config/store";
 import { seoBusiness, type SeoBusiness } from "@config/seo-business";
 import { categoryServiceText } from "@config/category-service";
 import { kindText, PORTFOLIO_DEFAULT_KIND } from "@config/portfolio";
@@ -82,7 +82,7 @@ export function clamp(text: string | null | undefined, max: number) {
 /** Imagem de compartilhamento PADRÃO (1200×630, logo oficial sobre o fundo da marca): usada quando a página não tem foto própria. */
 /** Logo quadrado (512×512, zona segura) da Organization no JSON-LD quando o painel não define `seo.logo_url`. */
 export const DEFAULT_LOGO_PATH = "/brand/icon-512.png";
-export const DEFAULT_OG_IMAGE = { url: "/brand/og-infinity.png", alt: storeDefaults.name } as const;
+export const DEFAULT_OG_IMAGE = { url: `/${storeBrandFiles.shareDefault}`, alt: storeDefaults.name } as const;
 
 type PageMetaInput = {
   /** título da página (o layout raiz acrescenta " | Nome da loja"); `absolute` ignora o modelo */
