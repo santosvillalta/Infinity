@@ -29,3 +29,9 @@ Marca em um lugar só, passo 2 — e-mails (dados inventados, e-mail em memória
 
 6) Conversor (r303 B1, O1): config/__tests__/brand-codemod.test.ts, 8 casos; os 2 novos falham sem a correção.
    Verificação de nome ocupado: nos 38 arquivos que importam o ajudante, nenhum declara outro "brand" (0 conflitos).
+
+7) Acertos da r305
+   M1: o endereço do site agora é fixo dentro de email-golden.test.ts; a foto foi refeita com ele. Confere com NEXT_PUBLIC_SITE_URL = localhost:3200, 3252, 3000 e outro domínio (4 passam).
+   O conteúdo dos 82 modelos (assunto, texto, HTML) comparado com o de antes da troca, trocando só o endereço do site: 0 campos diferentes.
+   B1: em deliver só a trava vira "pulado" (isLockError); falta de conexão sobe como antes. tests/db/r305-deliver-conexao.test.ts: 5 casos de conexão falham antes; 4 de trava seguem passando.
+   O1: a frase "todos os modelos" saiu; ficam fora da foto avaliação, nota fiscal e alertas de segurança (incluí-los não é simples: avaliação planeja o envio lendo o banco).

@@ -62,9 +62,9 @@ ordem (`tests/e2e/helpers/comparar-telas.ts`, teste em `config/__tests__/compara
 
 ## Passo 2 — e-mails
 `notifications.service.ts` (códigos de acesso, segurança da conta, exclusão e troca de e-mail, 40 menções), `templates.ts` (atendimento e "a equipe enviou uma mensagem", 8), `email-copy.ts` (retirada expressa, 1) e
-`product-feedback/question-notices.ts` (pergunta respondida, 1) leem `brand`. **Nenhum e-mail muda: nem um byte.** A prova é a foto dourada `src/modules/notifications/__tests__/email-golden.test.ts`: 82 modelos
+`product-feedback/question-notices.ts` (pergunta respondida, 1) leem `brand`. **Nenhum e-mail muda: nem um byte.** A prova é a foto dourada `src/modules/notifications/__tests__/email-golden.test.ts` (endereço do site fixo dentro do teste: confere em qualquer máquina e na CI): 82 modelos
 (pedido nos 6 avisos, com e sem prazo/rastreio/desconto/retirada expressa; códigos; os 19 e-mails de segurança da conta; devolução e reembolso; lembrete de pagamento; orçamento; atendimento e conversa da equipe;
-avisos ao dono — venda, retirada expressa, parceiro, orçamento, dúvida, pergunta, Mercado Livre, privacidade; perguntas do cliente). Para cada um, o assunto e o hash do texto simples, do HTML e da chave de idempotência
+avisos ao dono — venda, retirada expressa, parceiro, orçamento, dúvida, pergunta, Mercado Livre, privacidade; perguntas do cliente). **Fora da foto:** convite e texto ocultado das avaliações (`review-notices.ts`), nota fiscal (`modules/fiscal/fiscal-notice-email.ts`) e alertas de segurança (`modules/security-alerts`); nenhum foi tocado neste passo. Para cada um dos 82, o assunto e o hash do texto simples, do HTML e da chave de idempotência
 do envio (`deliveryIdempotencyKey`, que depende do conteúdo) ficam em `email-golden.json`. A foto foi tirada ANTES da troca; depois da troca o conteúdo inteiro de cada modelo foi comparado byte a byte (0 campos
 diferentes) e a chave sai igual: um aviso que já estava na fila antes da instalação **não é enviado de novo**. O remetente e o endereço de resposta não passam por esses arquivos e não mudaram.
 **O que a foto pegou:** em `notifications.service.ts` e `question-notices.ts` já existe um parâmetro/variável chamado `brand` (a marca do layout do e-mail, com contatos). O conversor trocou "da Infinity" por `brand.of`,

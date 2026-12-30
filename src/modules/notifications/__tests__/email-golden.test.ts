@@ -1,5 +1,5 @@
 /**
- * Foto dourada de TODOS os modelos de e-mail (marca, PR 2): assunto, texto simples e HTML de cada um, mais a chave de idempotência
+ * Foto dourada de 82 modelos de e-mail (marca, PR 2): assunto, texto simples e HTML de cada um, mais a chave de idempotência
  * do envio (`deliveryIdempotencyKey`, que depende do conteúdo). A mudança do nome escrito "Infinity" para `brand` não pode mudar
  * NENHUM byte: o aviso que já estava na fila antes da instalação precisa gerar a MESMA chave, senão o provedor o enviaria de novo.
  *
@@ -7,6 +7,9 @@
  * `EMAIL_GOLDEN_DUMP=<arquivo.json>`: grava o conteúdo inteiro de cada e-mail (compare antes e depois com um diff).
  * `EMAIL_GOLDEN_UPDATE=1` regrava a foto (só quando um texto muda DE PROPÓSITO, num PR que diga isso).
  * Puro: sem banco (o único acesso, as perguntas do cliente, usa um banco falso).
+ * O endereço do site é FIXO aqui (os links dos e-mails levam o endereço): a foto confere em qualquer máquina e na CI, seja qual for `NEXT_PUBLIC_SITE_URL`.
+ * FORA da foto (não são os 82): convite e aviso de texto ocultado das avaliações (`review-notices.ts`, planejam o envio lendo o banco), nota fiscal
+ * (`modules/fiscal/fiscal-notice-email.ts`) e alertas de segurança (`modules/security-alerts`). Nenhum foi tocado pelo passo 2; quem os trocar por `brand` precisa incluí-los antes.
  */
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -22,6 +25,9 @@ import { mlSaleCancelledNoticeEmail, mlSaleNoticeEmail, partnerSaleNoticeEmail, 
   quoteRequestNoticeEmail, saleNoticeEmail } from "../owner-notices";
 import { quoteNoticeEmail, quoteNoticeLink } from "@/modules/quotes/quote-notice";
 import { renderQuestionNotice } from "@/modules/product-feedback/question-notices";
+
+// endereço fixo, definido antes de qualquer módulo carregar (`@config/env` lê no carregamento)
+vi.hoisted(() => { process.env.NEXT_PUBLIC_SITE_URL = "https://loja.exemplo.test"; });
 
 vi.mock("@/modules/settings/store-contact", () => ({ storeContact: async () => ({ name: "Infinity Technology", whatsappDigits: "11999990000", whatsappUrl: "https://wa.me/5511999990000", email: "contato@loja.exemplo.com" }) }));
 vi.mock("@/lib/db", async (orig) => ({ ...(await orig<typeof import("@/lib/db")>()), db: { productQuestion: { findUnique: async ({ where }: { where: { id: string } }) => ({
