@@ -8,6 +8,7 @@ import { publicBaseUrl, renderEmail, type RenderedEmail } from "@/modules/notifi
 import { loadEmailBrand } from "@/modules/notifications/email-brand";
 import { rejectReasonLabel } from "@config/product-feedback";
 import { storeDefaults } from "@config/store";
+import { brand as brandText } from "@config/brand-text";
 
 export const QUESTION_TEMPLATES = ["product_question_answered", "product_question_rejected"] as const;
 export type QuestionTemplate = (typeof QUESTION_TEMPLATES)[number];
@@ -27,7 +28,7 @@ export async function renderQuestionNotice(template: QuestionTemplate, questionI
   const brand = await loadEmailBrand();
   const published = q.product.status === "active" && !q.product.deletedAt;
   if (template === "product_question_answered") return { to: q.customer.email, mail: renderEmail({
-    subject: "Sua pergunta foi respondida", title: "A Infinity respondeu sua pergunta", brand, footer: FOOTER,
+    subject: "Sua pergunta foi respondida", title: `${brandText.The} respondeu sua pergunta`, brand, footer: FOOTER,
     paragraphs: [`Respondemos a pergunta que você fez sobre ${q.product.name}. A pergunta e a resposta estão na página do produto, sem o seu nome.`,
       "Se quiser apagar a sua pergunta, é só abrir \"Perguntas\" na sua conta."],
     cta: published ? { label: "Ver a resposta", href: `${base}/p/${q.product.slug}#perguntas` } : { label: "Ver na minha conta", href: `${base}/minha-conta/perguntas` } }) };

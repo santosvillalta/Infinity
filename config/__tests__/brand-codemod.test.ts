@@ -1,6 +1,6 @@
 /** Troca automática do nome da marca (scripts/ops/brand-codemod.ts): troca só texto, nunca comentário, número nem nome de código. */
 import { describe, expect, it } from "vitest";
-import { BRAND_IMPORT, convertBrandText } from "../../scripts/ops/brand-codemod";
+import { BRAND_IMPORT, BRAND_IMPORT_ALIAS, convertBrandText } from "../../scripts/ops/brand-codemod";
 
 const W = "Infin" + "ity";   // a palavra montada: o teste não conta a si mesmo na catraca
 const run = (src: string, file = "a.tsx") => convertBrandText(`import x from "x";\n${src}`, file);
@@ -37,5 +37,14 @@ describe("convertBrandText", () => {
     const crlf = convertBrandText(`import x from "x";\r\nconst a = "da ${W}";\r\n`, "a.ts");
     expect(crlf.code).toContain("\r\n");
     expect(crlf.code.replace(/\r\n/g, "").includes("\n")).toBe(false);
+  });
+  it("arquivo que já tem uma variável ou parâmetro `brand`: o ajudante entra com outro nome (senão leria o objeto errado)", () => {
+    for (const decl of [`function f(brand?: string) { return "Sobre a ${W}"; }`, `const brand = 1; const t = "Sobre a ${W}";`, `const { brand } = x; const t = "Sobre a ${W}";`]) {
+      const r = run(decl, "a.ts");
+      expect(r.code, decl).toContain("${brandText.the}");
+      expect(r.code, decl).toContain(BRAND_IMPORT_ALIAS);
+      expect(r.code, decl).not.toContain("${brand.");
+    }
+    expect(run(`const o = { brand: 1 }; const t = "Sobre a ${W}";`, "a.ts").code).toContain("${brand.the}");   // chave de objeto não ocupa o nome
   });
 });
