@@ -36,6 +36,17 @@ export function withinMs<T>(ms: number, p: Promise<T>): Promise<T> {
   return Promise.race([p, new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("tempo esgotado")), ms); })]).finally(() => { if (timer) clearTimeout(timer); });
 }
 
+/**
+ * r298 M2/B1: o erro é "fila travada / sem conexão" (trava que não veio no prazo `55P03`, impasse `40P01`/`P2034`, conexão que não veio `P2024`, transação `P2028`)?
+ * Só nesses casos vale parar a rodada (o resto vai para a rodada seguinte). Qualquer outro erro é daquele pedido: registra, pula e segue.
+ */
+export function isLockOrPoolError(e: unknown): boolean {
+  const x = e as { code?: unknown; meta?: { code?: unknown } } | null;
+  if (x?.code === "P2034" || x?.code === "P2024" || x?.code === "P2028") return true;
+  if (x?.meta?.code === "40P01" || x?.meta?.code === "55P03") return true;
+  return /40P01|55P03|deadlock detected|lock timeout|connection pool|Timed out fetching a new connection/i.test(String((e as Error)?.message ?? ""));
+}
+
 export const orderPaidKeys = (orderId: string) => ({ customer: `order.payment_approved:${orderId}`, owner: `owner.sale:${orderId}`, partner: `owner.partner_sale:${orderId}` });
 
 /**
@@ -87,7 +98,9 @@ export async function sweepMissingOrderNotices(now = new Date()): Promise<number
     const since = await installMarker(now);
     const cutoff = new Date(Math.max(now.getTime() - supportConfig.orderNoticeRetry.maxAgeMs, since.getTime()));
     const owner = !!(await ownerNoticeEmail());
-    const found = await db.$queryRaw<{ id: string; ref: Date }[]>`
+    // r294 B2: busca e gravações com o mesmo limite de espera por trava da gravação depois do pagamento (o `timeout` da transação não corta espera dentro do banco)
+    const lock = `SET LOCAL lock_timeout = ${Math.max(1, Math.floor(Number(supportConfig.orderNoticeRetry.afterCommit.lockTimeoutMs)))}`;   // número da config, nunca entrada externa
+    const found = await db.$transaction(async (tx) => { await tx.$executeRawUnsafe(lock); return tx.$queryRaw<{ id: string; ref: Date }[]>`
       SELECT o.id::text AS id, GREATEST(o.paid_at, e.resolved_at) AS ref
         FROM orders o
         LEFT JOIN LATERAL (SELECT pe.status, pe.resolution, pe.resolved_at FROM payment_exceptions pe
@@ -103,9 +116,18 @@ export async function sweepMissingOrderNotices(now = new Date()): Promise<number
          AND ( (dc.id IS NULL AND au.x IS NULL)
             OR (${owner}::boolean AND dw.id IS NULL)
             OR (p.notify_enabled AND (COALESCE(p.notify_email, '') <> '' OR ${owner}::boolean) AND dp.id IS NULL) )
-       ORDER BY ref ASC LIMIT ${supportConfig.orderNoticeRetry.sweepBatch}`;
-    for (const x of found) await db.$transaction((tx) => enqueueOrderPaidNotices(tx, x.id, now, x.ref), { timeout: 10_000 }).catch(() => undefined);
-    return found.length;
+       ORDER BY ref ASC LIMIT ${supportConfig.orderNoticeRetry.sweepBatch}`; }, { timeout: 10_000, maxWait: 2_000 });
+    let done = 0;
+    for (const x of found) {
+      try {
+        await db.$transaction(async (tx) => { await tx.$executeRawUnsafe(lock); await enqueueOrderPaidNotices(tx, x.id, now, x.ref); }, { timeout: 10_000, maxWait: 2_000 });
+        done++;
+      } catch (e) {
+        if (isLockOrPoolError(e)) break;                                    // fila travada ou sem conexão: para na primeira (as outras tarefas andam); o que faltou é completado na rodada seguinte
+        console.warn(`[aviso] varredura: um pedido foi pulado (${(e as Error)?.name ?? "erro"})`);   // r298 M2: erro deste pedido — pula e segue, para um pedido defeituoso não deixar os outros sem aviso (sem dado de cliente)
+      }
+    }
+    return done;
   } catch (e) { console.warn(`[aviso] varredura de avisos de pagamento falhou: ${(e as Error)?.name ?? "erro"}`); return 0; }
 }
 

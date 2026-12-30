@@ -19,7 +19,7 @@ import { publicBaseUrl, staffConversationEmail, supportTemplates, type SupportTe
 import { loadEmailBrand } from "./email-brand";
 import { staffCustomerLink, staffLinkInAccount, staffTargetForCase } from "@/modules/support/staff-target";
 import { isAlertTemplate, renderAlertDelivery } from "@/modules/security-alerts/alerts.service";
-import { ORDER_PAID_TEMPLATE, ORDER_PAID_TEMPLATES, isOrderPaidTemplate, sweepMissingOrderNotices } from "./order-notices";
+import { ORDER_PAID_TEMPLATE, ORDER_PAID_TEMPLATES, isOrderPaidTemplate, sweepMissingOrderNotices, withinMs, isLockOrPoolError } from "./order-notices";
 
 type Tx = Prisma.TransactionClient;
 export type DeliveryError = "not_configured" | "send_failed" | "no_recipient" | "no_public_url" | "entity_missing";
@@ -84,21 +84,29 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
  * Tenta UMA entrega. `force` (reenvio manual) ignora a espera, nunca o "já enviado". Devolve o status final.
  * Nunca lança por falha do provedor.
  */
-export async function deliver(id: string, opts: { force?: boolean; now?: Date; recordRetryMs?: readonly number[] } = {}): Promise<"sent" | "failed" | "skipped"> {
+export async function deliver(id: string, opts: { force?: boolean; now?: Date; recordRetryMs?: readonly number[]; sendTimeoutMs?: number } = {}): Promise<"sent" | "failed" | "skipped"> {
   const now = opts.now ?? new Date();
   // R-241 B-1: a linha fica reservada por `sendLockMs` (1 h) ENQUANTO o envio acontece. Se o e-mail sair e a gravação de "enviado" não
   // for possível, o job não reenvia na hora; se o envio falhar de verdade, `fail()` traz a linha de volta para `minDelayMs` (5 min).
   const next = new Date(now.getTime() + supportConfig.emailRetry.sendLockMs);
   // claim atômico: duas chamadas simultâneas (pós-commit + job) → só uma passa
-  const claimed = await db.$queryRaw<{ id: string; template: string; entity_id: string; event_key: string; attempts: number; created_at: Date }[]>`
-    UPDATE notification_deliveries SET attempts = attempts + 1, next_attempt_at = ${next}, updated_at = ${now}
-    WHERE id = ${id}::uuid AND status <> 'sent' AND (${!!opts.force} OR next_attempt_at <= ${now})
-    RETURNING id, template, entity_id::text, event_key, attempts, created_at`;
+  // r298 B1: espera por trava com o mesmo limite de 1 s do aviso depois do pagamento; fila travada → "skipped" (a linha segue vencida e entra na próxima rodada)
+  const lockMs = Math.max(1, Math.floor(Number(supportConfig.orderNoticeRetry.afterCommit.lockTimeoutMs)));
+  const claimed = await db.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe(`SET LOCAL lock_timeout = ${lockMs}`);                // número da config, nunca entrada externa
+    return tx.$queryRaw<{ id: string; template: string; entity_id: string; event_key: string; attempts: number; created_at: Date }[]>`
+      UPDATE notification_deliveries SET attempts = attempts + 1, next_attempt_at = ${next}, updated_at = ${now}
+      WHERE id = ${id}::uuid AND status <> 'sent' AND (${!!opts.force} OR next_attempt_at <= ${now})
+      RETURNING id, template, entity_id::text, event_key, attempts, created_at`;
+  }, { timeout: 10_000, maxWait: 2_000 }).catch((e: unknown) => { if (isLockOrPoolError(e)) return null; throw e; });
+  if (!claimed) return "skipped";
   const d = claimed[0];
   if (!d) return "skipped";
   const fail = async (code: DeliveryError, provider: string | null = null) => {
-    // r291 M2: o dono volta a ser alertado quando o e-mail de pagamento aprovado do cliente falha (antes: `email.failed` do envio direto). Uma vez por aviso, sem destinatário.
-    if (d.template === ORDER_PAID_TEMPLATE && d.attempts === 1 && (code === "send_failed" || code === "not_configured"))
+    // r291 M2 + r294 B1: o dono é alertado na PRIMEIRA falha do e-mail de pagamento aprovado do cliente (antes: `email.failed` do envio direto), uma vez por AVISO (r298 M1: o registro é o do "pagamento aprovado", não o de outro e-mail do mesmo pedido),
+    // sem destinatário. Olha o registro do pedido, não o número da tentativa: uma 1ª tentativa só segurada (estorno em andamento) não conta como falha.
+    if (d.template === ORDER_PAID_TEMPLATE && (code === "send_failed" || code === "not_configured")
+      && !(await db.auditLog.count({ where: { action: "email.failed", entityType: "order", entityId: d.entity_id, after: { path: ["kind"], equals: "payment_approved" } } }).then((n) => n > 0, () => false)))
       await audit({ actorType: "system", action: "email.failed", entityType: "order", entityId: d.entity_id, after: { kind: "payment_approved", error: code } }).catch(() => undefined);
     await db.notificationDelivery.update({ where: { id: d.id }, data: { status: "failed", lastError: code, provider, nextAttemptAt: new Date(now.getTime() + retryDelayMs(d.template, d.attempts)), updatedAt: new Date() } });
     console.warn(`[entrega] ${d.template} falhou: ${code}`);                       // só template + código (sem PII)
@@ -130,7 +138,7 @@ export async function deliver(id: string, opts: { force?: boolean; now?: Date; r
   // 1) ENVIO: só aqui uma falha é "falha de envio" (recuperável)
   let providerId: string | null = null;
   try {
-    providerId = (await sender.send({ to: r.to, ...r.mail, idempotencyKey: deliveryIdempotencyKey(d.event_key, { to: r.to, subject: r.mail.subject, text: r.mail.text, html: r.mail.html, headers: r.mail.headers }) })).id;
+    providerId = (await withinMs(Math.max(1, Math.min(supportConfig.emailRetry.sendTimeoutMs, opts.sendTimeoutMs ?? Infinity)), sender.send({ to: r.to, ...r.mail, idempotencyKey: deliveryIdempotencyKey(d.event_key, { to: r.to, subject: r.mail.subject, text: r.mail.text, html: r.mail.html, headers: r.mail.headers }) }))).id;      // r294: estourou o prazo = falha de envio (o e-mail PODE ter saído: a chave do provedor barra a repetição)
   } catch {
     return fail("send_failed", sender.id);
   }
@@ -161,12 +169,17 @@ async function expireStaleOrderNotices(now: Date) {
     where: { template: { in: [...ORDER_PAID_TEMPLATES] }, createdAt: { lt: cutoff }, nextAttemptAt: { lt: EXPIRED_AT },
       OR: [{ status: "pending" }, { status: "failed", lastError: { in: RETRYABLE } }] },
     take: supportConfig.emailRetry.batch, select: { id: true, template: true, entityId: true } });
+  const lockMs = Math.max(1, Math.floor(Number(supportConfig.orderNoticeRetry.afterCommit.lockTimeoutMs)));
   for (const x of stale) {
     // r291 O2: encerrar a linha e registrar o vencimento são UMA coisa só: se o registro falhar nada muda e a próxima rodada repete
+    // r298 B1: mesmo limite de 1 s de espera por trava; fila travada → para (as outras tarefas andam) e a próxima rodada repete
+    let lockedOut = false;
     await db.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(`SET LOCAL lock_timeout = ${lockMs}`);
       await tx.notificationDelivery.update({ where: { id: x.id }, data: { status: "failed", lastError: "send_failed", nextAttemptAt: EXPIRED_AT, updatedAt: now } });
       await audit({ actorType: "system", action: "notification.expired", entityType: "order", entityId: x.entityId, after: { template: x.template } }, tx);
-    }).catch(() => undefined);
+    }, { timeout: 10_000, maxWait: 2_000 }).catch((e: unknown) => { lockedOut = isLockOrPoolError(e); });
+    if (lockedOut) break;
   }
 }
 
@@ -184,8 +197,10 @@ export async function retryDeliveries(now = new Date(), opts: { budgetMs?: numbe
   // r288 B1: teto de tempo por rodada (a fila de tarefas roda uma de cada vez). Estourou → o resto fica vencido e entra na próxima rodada (5 min).
   const budget = opts.budgetMs ?? supportConfig.emailRetry.workerBudgetMs; const t0 = Date.now();
   for (const x of due) {
-    if (Date.now() - t0 >= budget && out.sent + out.failed + out.skipped > 0) break;
-    out[await deliver(x.id, { now })] += 1;
+    // r298 O1: o envio leva no máximo o que RESTA do teto da rodada; restando pouco (e já tendo feito algo), o resto fica para a rodada seguinte, sem contar como falha
+    const left = budget - (Date.now() - t0);
+    if (out.sent + out.failed + out.skipped > 0 && left < supportConfig.emailRetry.minSendMs) break;
+    out[await deliver(x.id, { now, sendTimeoutMs: left })] += 1;
   }
   return out;
 }
