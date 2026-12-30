@@ -1,6 +1,6 @@
 import type { StoredInterpretation } from "@/modules/ai/ai-insights.service";
 import { ACTION_LABEL } from "@/modules/ai/interpretation";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 const CONF = { alta: "alta", media: "média", baixa: "baixa" } as const;
 

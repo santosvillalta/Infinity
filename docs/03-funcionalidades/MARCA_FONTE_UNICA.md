@@ -9,7 +9,7 @@
 - **`config/store.ts › storeBrand`** guarda o nome curto como aparece nos textos corridos (`shortName`), o gênero da marca em português
   (`article`: `"a"` ou `"o"`) e o `slug` (para nomes de arquivo baixados). O nome completo de exibição continua em `storeDefaults.name`
   e no banco (`settings › store.name`). Fica em **arquivo** de propósito: tela de erro, 404 e modo manutenção nunca dependem do banco.
-- **`src/lib/brand-text.ts`** dá as formas em português a partir dele: `brand.name` ("Infinity"), `brand.the` ("a Infinity"),
+- **`config/brand-text.ts`** dá as formas em português a partir dele: `brand.name` ("Infinity"), `brand.the` ("a Infinity"),
   `brand.The` ("A Infinity", começo de frase), `brand.of` ("da Infinity"), `brand.in` ("na Infinity"), `brand.by` ("pela Infinity"),
   `brand.to` ("à Infinity"), `brand.with` ("com a Infinity"). Marca masculina
   vira "do/no/pelo/ao". Serve a servidor e a componentes de navegador (`"use client"`). Um teste fixa que, para a Infinity, saem
@@ -45,6 +45,20 @@ componentes da conta (`auth-forms`, `entity-conversation`, `review-form`, `suppo
 perguntas e avaliações que aparecem nas páginas públicas dos produtos.
 **Prova:** a mesma ferramenta de fotografia (abaixo) abriu as telas da conta no computador e no celular antes e depois: texto e HTML iguais em todas.
 A tela `conta/nao-fui-eu` só mostra o texto trocado com um link de verdade (token), por isso essa frase fica coberta só pelo teste das formas.
+
+## Passo 5 — mensagens montadas no servidor (sem dinheiro)
+Leem `brand`, com o mesmo texto de antes: rótulos de autor do atendimento (`support.service.ts`: "Equipe …", sem o tipo literal, que passou a `string`), texto do arquivo de dados pessoais
+(`privacy-export.service.ts`: "Resposta da …", "Equipe … (anotação interna)"), rótulo do canal (`analytics.service.ts`) e do destaque (`attention.service.ts`), erro de backup estranho (`backup/crypto.ts`),
+descrição do menu (`config/admin-menu.ts`) e rótulo do calendário (`config/promotions.ts`). A catraca desce de 155 para 141 menções (56 → 50 arquivos).
+**Troca automática commitada:** `scripts/ops/brand-codemod.ts` (`pnpm exec tsx scripts/ops/brand-codemod.ts <arquivo>...`) troca só texto (aspas, texto de modelo, JSX) pela forma certa de `brand` e lista o que ficou
+para fazer à mão (tipo literal, `case`, chave de objeto, JSX com quebra de linha colada); teste em `config/__tests__/brand-codemod.test.ts`. Confira sempre o diff e compare as telas.
+**Ficou para depois:** `support-model.ts` (a nota de segurança é uma frase só, com a parte do estorno: vai com os textos de dinheiro), `ai/interpretation.ts` e a primeira linha do arquivo de dados pessoais
+("… Technology": é o nome completo, que não é o nome curto de `brand`), pasta do Google Drive (`gdrive-auth.ts`, nome criado fora do sistema) e identificação do Melhor Envio (nome completo), avisos por e-mail (passo 2),
+texto das páginas públicas e de produto (passo 4), `config/admin-actions.ts` (fala de pagamento e estorno: dinheiro).
+
+**Acréscimos do PR 5 (r301):** o ajudante `brand` mora em `config/brand-text.ts` (`config/` não importa de `src/lib`; só mudou de lugar, a saída é a mesma); a mensagem da catraca aponta
+linha:coluna de cada menção; a ferramenta de telas falha se o arquivo de comparação não existir, estiver vazio, não for JSON ou não tiver tela, e percebe linha repetida a mais ou a menos e linha fora de
+ordem (`tests/e2e/helpers/comparar-telas.ts`, teste em `config/__tests__/comparar-telas.test.ts`).
 
 ## Ferramenta de comparação de telas (`tests/e2e/telas-texto.spec.ts`)
 Não roda sozinha. `TELAS_SALVAR=antes.json` fotografa as telas (texto + soma do HTML) no código de antes; depois de trocar o código,

@@ -11,6 +11,7 @@ import { getStoredInterpretations, type StoredInterpretation } from "@/modules/a
 import { ATTENTION as A, EFFORT_BY_TYPE, FAMILY_BY_ID_PREFIX, ATTENTION_STATES, ACTIVE_STATES, TRACKING, type Level, type AttentionState } from "@config/attention";
 import { db } from "@/lib/db";
 import { syncDetections, durationOf } from "./tracking.service";
+import { brand } from "@config/brand-text";
 
 export type Priority = "alta" | "media" | "baixa";
 export const PRIORITY_LABEL: Record<Priority, string> = { alta: "Prioridade alta", media: "Prioridade média", baixa: "Prioridade baixa" };
@@ -127,7 +128,7 @@ export async function getAttentionItems(user: SessionUser, raw: unknown) {
     if (p.capped) reasons.push("Limitada a prioridade média porque a confiança dos dados é baixa.");
     // principal = o de maior severidade/confiança, usado para ação e link
     const primary = [...members].sort((a, b) => (b.severity === "importante" ? 1 : 0) - (a.severity === "importante" ? 1 : 0) || CONF_RANK[b.confidence] - CONF_RANK[a.confidence])[0];
-    const onde = primary.product?.name ?? (primary.channel === "site" ? "Site Infinity" : "Loja");
+    const onde = primary.product?.name ?? (primary.channel === "site" ? `Site ${brand.name}` : "Loja");
     return {
       id: attentionIdForKey(key), title: members.length > 1 ? `${onde}: ${fam.label.toLowerCase()}` : primary.title,
       family: fam.family, familyLabel: fam.label, priority: p.priority, impact: impact.level, urgency: urgency.level, effort: effort.level, reasons,

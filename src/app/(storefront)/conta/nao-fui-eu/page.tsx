@@ -3,7 +3,7 @@ import { revertInfo } from "@/modules/privacy/email-change.service";
 import { Card } from "@/components/store/account/auth-forms";
 import { PrivacyLinkForm } from "@/components/store/account/privacy-link-form";
 import { ExpiredLinkNotice } from "@/components/store/account/expired-link-notice";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 export const dynamic = "force-dynamic";
 // o token do link não vai para outro site pelo Referer

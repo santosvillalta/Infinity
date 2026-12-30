@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireCustomer } from "@/lib/customer-session";
 import { listMyQuestions } from "@/modules/product-feedback/questions.service";
 import { removeMyQuestionAction } from "./actions";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Minhas perguntas", robots: { index: false } };

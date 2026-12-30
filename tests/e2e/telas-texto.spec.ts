@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { E2E_ACCOUNTS } from "../../scripts/e2e/accounts";
+import { compararFotos, lerFoto, type Foto } from "./helpers/comparar-telas";
 
 /**
  * FERRAMENTA de comparação de telas (Etapa 1 da marca; serve a todo passo que troca texto sem mudar a tela). NÃO roda sozinha:
@@ -14,7 +15,6 @@ import { E2E_ACCOUNTS } from "../../scripts/e2e/accounts";
  * comentários do React, ids gerados, o `<next-route-announcer>` que o Next acrescenta depois de uma navegação e o conteúdo de `<svg>`/`<img>` (a foto do produto às vezes cai no desenho de reserva por corrida de carregamento).
  */
 const SALVAR = process.env.TELAS_SALVAR, COMPARAR = process.env.TELAS_COMPARAR;
-type Foto = Record<string, { text: string[]; html: string }>;
 
 const limpaHtml = (h: string) => h.replace(/<!-- -->/g, "").replace(/<script[\s\S]*?<\/script>/g, "").replace(/<next-route-announcer[\s\S]*?<\/next-route-announcer>/g, "").replace(/<svg[\s\S]*?<\/svg>/g, "<svg/>").replace(/<img[^>]*>/g, "<img/>")
   .replace(/ nonce="[^"]*"/g, "").replace(/(id|for|aria-[a-z]+)="[:«»a-zA-Z0-9_-]*"/g, '$1="#"');
@@ -35,17 +35,9 @@ test.describe("fotografia das telas (ferramenta)", () => {
 
   test.afterAll(() => {
     if (SALVAR) { writeFileSync(SALVAR, JSON.stringify(foto, null, 1)); return; }
-    if (!COMPARAR || !existsSync(COMPARAR)) return;
-    const antes = JSON.parse(readFileSync(COMPARAR, "utf8")) as Foto;
-    const dif: string[] = [];
-    for (const k of Object.keys(antes)) {
-      const d = foto[k];
-      if (!d) { if (!process.env.TELAS_PARCIAL) dif.push(`${k}: tela não fotografada agora`); continue; }
-      const a = new Set(antes[k].text), b = new Set(d.text);
-      for (const l of antes[k].text) if (!b.has(l)) dif.push(`${k}: sumiu «${l.slice(0, 100)}»`);
-      for (const l of d.text) if (!a.has(l)) dif.push(`${k}: novo «${l.slice(0, 100)}»`);
-      if (antes[k].text.join("\n") === d.text.join("\n") && antes[k].html !== d.html) dif.push(`${k}: texto igual, HTML diferente`);
-    }
+    if (!COMPARAR) return;
+    const antes = lerFoto(COMPARAR);                       // falha se o arquivo não existir, estiver vazio ou sem telas
+    const dif = compararFotos(antes, foto, { parcial: !!process.env.TELAS_PARCIAL });
     console.info(`telas comparadas: ${Object.keys(antes).length}; diferenças: ${dif.length}`);
     if (dif.length) throw new Error(`as telas mudaram:\n${dif.join("\n")}`);
   });

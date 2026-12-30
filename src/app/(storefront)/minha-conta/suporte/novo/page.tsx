@@ -6,7 +6,7 @@ import { NewProductQuestion, NewSupportCase } from "@/components/store/account/s
 import { ItemThumb } from "@/components/store/account/item-thumb";
 import { dateBR } from "@/components/store/account/order-ui";
 import { SUPPORT_CATEGORIES, SUPPORT_INTENTS, supportConfig } from "@config/support";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Nova conversa", robots: { index: false } };

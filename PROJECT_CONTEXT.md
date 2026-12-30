@@ -74,7 +74,7 @@ Integrações (todas atrás de interfaces): Mercado Pago (pagamento), Melhor Env
 19. **A espera por conexão tem fim** (R-230b, 8 s): a gravação que guarda uma resposta externa sem outra forma de recuperar (ex.: id de estorno) repete **só a gravação**, condicional ao estado; o provedor não é chamado de novo.
 20. **Um envio do carrinho vira um pedido** (R-231): a compra trava o cadastro (leve, só com sessão) e depois o carrinho, e só então lê os itens. O envio repetido vai para o pedido já criado só quando tela, entrega, cupom e dono conferem; na dúvida, "carrinho vazio". Ver `docs/03-funcionalidades/R-231_CARRINHO_ENVIADO_DUAS_VEZES.md`.
 21. **Carrinho por link** (R-232): o link guarda só oferta e quantidade; preço, estoque e regras são os da loja na hora; abrir (pessoa, robô, prévia) não grava nada, só o botão. A imagem de prévia é a guardada: o que o painel mostra é o que o WhatsApp recebe. Quem escreve linhas de vários produtos toma os produtos de uma vez, por `id`, a ordem da compra.
-22. **O nome da marca não se escreve em texto novo**: use `brand` de `src/lib/brand-text.ts` (lê `config/store.ts › storeBrand`). A catraca `config/__tests__/brand-ratchet.test.ts` só deixa o número descer; prefixos internos (cookies, backup, chaves do navegador) NÃO se trocam. Ver `docs/03-funcionalidades/MARCA_FONTE_UNICA.md`.
+22. **O nome da marca não se escreve em texto novo**: use `brand` de `config/brand-text.ts` (lê `config/store.ts › storeBrand`). A catraca `config/__tests__/brand-ratchet.test.ts` só deixa o número descer; prefixos internos (cookies, backup, chaves do navegador) NÃO se trocam. Ver `docs/03-funcionalidades/MARCA_FONTE_UNICA.md`.
 
 ## 6. Como fazer tarefas comuns
 

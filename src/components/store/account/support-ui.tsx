@@ -3,7 +3,7 @@ import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileText, ImageIcon, Loader2, Paperclip, Send, X } from "lucide-react";
 import { compressPhoto } from "@/components/store/maintenance/photo-compress";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 /**
  * Atendimento do cliente (Etapa 26) — formulários. Envio para `/api/suporte` (mesma origem; o servidor revalida tudo).

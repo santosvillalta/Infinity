@@ -11,7 +11,7 @@ import { PageHeader, Section, Card, Feedback, EmptyState } from "@/components/ad
 import { PageFeedback } from "@/components/admin/page-feedback";
 import { AttentionActions } from "@/components/admin/attention-actions";
 import { changeStateAction } from "../actions";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 export const dynamic = "force-dynamic";
 const dt = (d: Date) => d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
