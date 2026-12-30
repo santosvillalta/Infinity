@@ -22,6 +22,8 @@ const ALLOWED = new Set([
   "lib/product-video-upload-route.ts", "app/api/painel/produtos/[id]/videos/route.ts", "app/(admin)/admin/produtos/actions.ts",
   "app/(admin)/admin/produtos/video/[videoId]/route.ts", "app/(storefront)/produto-video/[id]/route.ts", "app/(storefront)/p/[slug]/page.tsx",
   "app/(admin)/admin/produtos/[id]/page.tsx", "components/admin/product-videos.tsx", "components/admin/product-video-uploader.tsx",
+  // R-227: só a cópia completa que vai à auditoria na exclusão (exige `products.delete`); nada dela sai para a loja
+  "modules/products/delete-product.ts",
 ]);
 
 describe("quem pode ler vídeos de produto", () => {

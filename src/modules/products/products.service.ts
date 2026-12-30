@@ -98,11 +98,14 @@ export async function createProduct(user: Actor, raw: unknown) {
   }
   // R-227: o código de barras também fica preso no excluído (sem isto, a pessoa veria um erro sem explicação)
   if (input.gtin && (await db.product.findFirst({ where: { gtin: input.gtin, deletedAt: { not: null } }, select: { id: true } })))
-    throw new ConflictError(`O código de barras ${input.gtin} é de um produto excluído.`, "gtin");
+    throw new ConflictError(deletedGtinMessage(input.gtin), "gtin");
   return db.$transaction((tx) => createProductTx(tx, user, input, slug));
 }
 
 type Tx = Parameters<Parameters<typeof db.$transaction>[0]>[0];
+
+/** R-227: a mesma frase na criação, na edição e na planilha. */
+export const deletedGtinMessage = (gtin: string) => `O código de barras ${gtin} é de um produto excluído.`;
 
 /**
  * Miolo de `createProduct` dentro da transação de quem chama (o painel e a planilha de produtos — uma regra só): produto SEMPRE
@@ -125,6 +128,8 @@ export async function updateProduct(user: Actor, id: string, raw: unknown) {
   const before = await findAdminProductById(id);
   if (!before) throw new NotFoundError("Produto");
   if (patch.slug && (await slugExists(patch.slug, id))) throw new ConflictError(`Slug ${patch.slug} já existe`, "slug");
+  if (patch.gtin && (await db.product.findFirst({ where: { gtin: patch.gtin, id: { not: id }, deletedAt: { not: null } }, select: { id: true } })))
+    throw new ConflictError(deletedGtinMessage(patch.gtin), "gtin");
   // produto NA LOJA não recebe texto provisório novo (só os campos alterados: dado antigo não trava outras edições)
   if (before.status === ProductStatus.active) {
     const brandName = patch.brandId ? (await db.brand.findUnique({ where: { id: patch.brandId }, select: { name: true } }))?.name : undefined;

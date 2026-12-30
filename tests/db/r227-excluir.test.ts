@@ -16,6 +16,7 @@ import { createPromotion } from "@/modules/promotions/promotions.service";
 import { addSearchAlias } from "@/modules/search/search-aliases.service";
 import { createSharedCart, disableSharedCart } from "@/modules/shared-cart/shared-cart.service";
 import { getInsights } from "@/modules/insights/engine.service";
+import * as Planilha from "@/modules/imports/catalog-import.service";
 import { createSupportCase } from "@/modules/support/support.service";
 import { SUPPORT_CATEGORY_CODES, SUPPORT_INTENT_CODES } from "@config/support";
 
@@ -190,6 +191,18 @@ describe("R-227 B2: o que acontece ao excluir", () => {
     await expect(P.createProduct(admin, { ...novo, sku: "NOVO-1", name: p.name, slug: p.slug })).rejects.toThrow(/excluído/);
     await expect(P.createProduct(admin, { ...novo, sku: "NOVO-2", name: "Mais um", gtin: "7891111111111" })).rejects.toThrow(/excluído/);
     await expect(P.setProductStatus(admin, p.id, "active")).rejects.toThrow(/excluíd|não encontrad|não pode/i);
+  });
+  it("código de barras de um excluído: a edição e a planilha dizem o mesmo que a criação", async () => {
+    const gtin = "7892222222222"; const frase = `O código de barras ${gtin} é de um produto excluído.`;
+    const p = await arquivado({ gtin }); await arquivar(p.id);
+    await deleteArchivedProduct(admin, p.id);
+    const outro = await arquivado();
+    await expect(P.updateProduct(admin, outro.id, { gtin })).rejects.toThrow(frase);
+    expect((await db.product.findUniqueOrThrow({ where: { id: outro.id } })).gtin).toBeNull();
+
+    const previa = await Planilha.previewCatalogImport(admin, "teste.csv", new TextEncoder().encode(`sku;nome;gtin\r\nBARRAS-NOVO;Peça nova de teste;${gtin}\r\n${outro.sku};${outro.name};${gtin}`));
+    const linhas = (await Planilha.getCatalogImportReport(admin, previa.importId)).rows;
+    for (const sku of ["BARRAS-NOVO", outro.sku]) expect(linhas.find((r) => r.sku === sku)!.errors.join(" ")).toContain(frase);
   });
   it("os avisos calculados deixam de citar o produto excluído", async () => {
     const p = await arquivado(); const outro = await arquivado();

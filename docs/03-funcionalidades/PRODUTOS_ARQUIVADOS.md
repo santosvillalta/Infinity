@@ -172,8 +172,9 @@ produto excluído.
 lucro e relatório de venda não mudam (produto com venda não pode ser excluído). Uma promoção que só tinha o produto excluído deixa de valer para
 qualquer produto. Relatórios de visita que ignoram excluídos deixam de contar as visitas dele.
 
-**Volta do código.** Primeiro reverter o PR; se a versão antiga exigir o banco sem a migration, rodar
-`docs/rollback/20261230120000_products_delete_permission.down.sql` (apaga só a permissão). Os produtos já excluídos continuam excluídos, e a trava do
+**Volta do código.** Na ordem do próprio arquivo `docs/rollback/20261230120000_products_delete_permission.down.sql`: primeiro o banco,
+depois a versão antiga. Cópia do banco; parar loja, worker e backup; rodar o arquivo (apaga só a permissão); só então
+`infinity-atualizar <commit antigo>`, que recusa a versão antiga enquanto a migration constar no banco. Os produtos já excluídos continuam excluídos, e a trava do
 B1 continua valendo para eles.
 
 **Desfazer a exclusão de um produto (suporte, sem botão):** passo a passo no §3.4, ensaiado em banco de teste por `tests/db/r227-excluir.test.ts`.
