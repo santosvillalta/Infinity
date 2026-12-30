@@ -12,6 +12,7 @@ import { collectPickup, markPickupReady, resetPickupCode } from "@/modules/picku
 import { pickupExpressConfig } from "@config/pickup-express";
 import { createRateLimiter } from "@/lib/rate-limit";
 import type { OrderStatus } from "@/generated/prisma/enums";
+import { brand } from "@config/brand-text";
 
 const done = (id: string, r: { error?: string }, warning?: string) => { revalidatePath(`/admin/pedidos/${id}`); revalidatePath("/admin/pedidos");
   redirect(`/admin/pedidos/${id}${r.error ? `?erro=${encodeURIComponent(r.error)}` : warning ? `?aviso=${encodeURIComponent(warning)}` : "?ok=1"}`); };
@@ -67,7 +68,7 @@ export async function refundAction(fd: FormData) {
     if (r.status === "failed") return { error: "O meio de pagamento recusou o estorno. Nada foi devolvido." };
     if (r.status === "manual_pending") return { error: "Sem gateway ativo: o estorno ficou PENDENTE (manual). Devolva pelo meio de pagamento e confirme no pós-venda do pedido." };
     // resultado desconhecido: ATENÇÃO (nem sucesso, nem "não foi possível")
-    if (r.status === "unknown") warning = "O Mercado Pago não confirmou o resultado do estorno. NÃO faça outro estorno: o valor ficou reservado e a Infinity vai verificar se a devolução foi processada (use “Verificar situação no Mercado Pago”).";
+    if (r.status === "unknown") warning = `O Mercado Pago não confirmou o resultado do estorno. NÃO faça outro estorno: o valor ficou reservado e ${brand.the} vai verificar se a devolução foi processada (use “Verificar situação no Mercado Pago”).`;
   }), warning);
 }
 export async function noteAction(fd: FormData) {

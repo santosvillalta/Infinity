@@ -1,0 +1,11 @@
+ok   config/payments.ts: 15 textos, 0 diferenças
+ok   config/admin-actions.ts: 1409 textos, 0 diferenças
+ok   src/modules/payments/refunds.service.ts: 401 textos, 0 diferenças
+ok   src/modules/support/support-model.ts: 41 textos, 0 diferenças
+ok   src/app/(admin)/admin/pedidos/[id]/page.tsx: 487 textos, 0 diferenças
+ok   src/app/(admin)/admin/pedidos/actions.ts: 71 textos, 0 diferenças
+ok   src/app/(admin)/admin/pos-venda/actions.ts: 140 textos, 0 diferenças
+ok   src/components/admin/observed-refunds.tsx: 55 textos, 0 diferenças
+ok   src/components/admin/refund-entry.tsx: 78 textos, 0 diferenças
+ok   src/components/store/checkout/checkout-flow.tsx: 694 textos, 0 diferenças
+10 arquivos, 3391 textos; arquivos com diferença: 0

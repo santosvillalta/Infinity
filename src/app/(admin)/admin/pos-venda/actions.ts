@@ -11,6 +11,7 @@ import { cancelManualRefund, confirmManualRefund, recordUnknownRefundReview, req
 import { refreshTrackingAsAdmin } from "@/modules/shipping/tracking.service";
 import { STATUS_PUBLIC } from "@config/after-sales";
 import { ValidationError } from "@/lib/errors";
+import { brand } from "@config/brand-text";
 
 /*
  * Ações do pós-venda operacional. Cada uma: sessão + permissão no SERVIÇO, revalidação sob lock, chave de idempotência
@@ -41,7 +42,7 @@ export async function executeCancellationAction(fd: FormData) {
       : out.kind === "already_done" ? "Este cancelamento já tinha sido executado — nada foi repetido."
       : out.refund.status === "succeeded" ? `Estorno de ${formatBRL(out.refund.amountCents)} concluído; pedido estornado.`
       : out.refund.status === "manual_pending" ? `Estorno de ${formatBRL(out.refund.amountCents)} registrado como PENDENTE (sem gateway ativo): devolva pelo meio de pagamento e confirme aqui.`
-      : out.refund.status === "unknown" ? `O Mercado Pago não confirmou o resultado do estorno de ${formatBRL(out.refund.amountCents)}. NÃO faça outro estorno: o valor ficou reservado e a Infinity vai verificar se a devolução foi processada (use “Verificar situação no Mercado Pago”).`
+      : out.refund.status === "unknown" ? `O Mercado Pago não confirmou o resultado do estorno de ${formatBRL(out.refund.amountCents)}. NÃO faça outro estorno: o valor ficou reservado e ${brand.the} vai verificar se a devolução foi processada (use “Verificar situação no Mercado Pago”).`
       : out.refund.status === "processing" ? `Estorno de ${formatBRL(out.refund.amountCents)} aceito e em processamento no meio de pagamento. O valor fica reservado até a conclusão.`
       : "O meio de pagamento recusou o estorno. Nada foi devolvido — tente de novo ou use o estorno manual.";
     if (out.kind === "refund" && out.refund.status === "unknown") warning = msg;
@@ -101,7 +102,7 @@ export async function refundAction(fd: FormData) {
     msg = out.status === "succeeded" ? `Estorno de ${formatBRL(out.amountCents)} concluído.` : out.status === "manual_pending"
       ? `Estorno de ${formatBRL(out.amountCents)} PENDENTE (sem gateway ativo): devolva pelo meio de pagamento e confirme aqui.`
       : out.status === "failed" ? "O meio de pagamento recusou o estorno. Nada foi devolvido."
-      : out.status === "unknown" ? `O Mercado Pago não confirmou o resultado do estorno de ${formatBRL(out.amountCents)}. NÃO faça outro estorno: o valor ficou reservado e a Infinity vai verificar se a devolução foi processada (use “Verificar situação no Mercado Pago”).`
+      : out.status === "unknown" ? `O Mercado Pago não confirmou o resultado do estorno de ${formatBRL(out.amountCents)}. NÃO faça outro estorno: o valor ficou reservado e ${brand.the} vai verificar se a devolução foi processada (use “Verificar situação no Mercado Pago”).`
       : "Estorno aceito e em processamento no meio de pagamento. O valor fica reservado até a conclusão.";
     // resultado desconhecido vai em DESTAQUE como atenção — nem sucesso, nem "falhou"
     if (out.status === "failed") return { error: msg };
