@@ -30,6 +30,17 @@ function declaresBrand(sf: ts.SourceFile): boolean {
   return found;
 }
 
+/** Onde o nome NÃO é texto de tela: comparação, Number("..."), valor de enum, SQL/texto marcado por função. Vai para MANUAL (r303 O1). */
+function notScreenText(n: ts.Node): boolean {
+  const p = n.parent;
+  if (!p) return false;
+  if (ts.isBinaryExpression(p) && [ts.SyntaxKind.EqualsEqualsToken, ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken].includes(p.operatorToken.kind)) return true;
+  if (ts.isCallExpression(p) && ts.isIdentifier(p.expression) && ["Number", "parseFloat", "parseInt", "BigInt"].includes(p.expression.text)) return true;
+  if (ts.isEnumMember(p)) return true;
+  const tpl = ts.isTemplateHead(n) ? p : ts.isTemplateMiddle(n) || ts.isTemplateTail(n) ? p.parent : n;   // a expressão de texto de modelo a que o pedaço pertence
+  return !!tpl.parent && ts.isTaggedTemplateExpression(tpl.parent);
+}
+
 export function convertBrandText(source: string, fileName: string): { code: string; edits: number; manual: string[] } {
   const crlf = source.includes("\r\n");
   let src = source.replace(/\r\n/g, "\n");
@@ -45,8 +56,10 @@ export function convertBrandText(source: string, fileName: string): { code: stri
     if (isText && raw.includes("Infinity") && raw.trim()) {
       const where = `${fileName}:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1}`;
       RE.lastIndex = 0;
-      if (!RE.test(raw)) manual.push(`${where} (sem padrão): ${raw.slice(0, 80)}`);
+      if (n.kind !== ts.SyntaxKind.JsxText && notScreenText(n)) manual.push(`${where} (não é texto de tela): ${raw.slice(0, 80)}`);
+      else if (!RE.test(raw)) manual.push(`${where} (sem padrão): ${raw.slice(0, 80)}`);
       else if (n.kind === ts.SyntaxKind.JsxText) {
+        RE.lastIndex = 0;   // `test` acima deixa a busca avançada: sem isto o matchAll pulava a 1ª menção e o texto saía colado ("Fale coma Infinity")
         const glued = [...raw.matchAll(RE)].some((m) => /^\s*\n/.test(raw.slice(m.index! + m[0].length)) || /\n\s*$/.test(raw.slice(0, m.index!)));   // quebra de linha colada perderia um espaço
         if (glued) manual.push(`${where} (JSX com quebra de linha): ${raw.trim().slice(0, 80)}`);
         else edits.push({ start: n.getStart(sf), end: n.getEnd(), text: raw.replace(RE, (_m, art?: string) => "{" + expr(art, id) + "}") });

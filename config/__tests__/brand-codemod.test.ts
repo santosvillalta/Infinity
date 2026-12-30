@@ -47,4 +47,19 @@ describe("convertBrandText", () => {
     }
     expect(run(`const o = { brand: 1 }; const t = "Sobre a ${W}";`, "a.ts").code).toContain("${brand.the}");   // chave de objeto não ocupa o nome
   });
+  it("JSX com quebra de linha colada na 1ª menção sai como MANUAL (r303 B1: a busca não pode pular a 1ª menção)", () => {
+    const r = run(`export const A = () => <p>\n  Fale com\n  a ${W}\n</p>;`);
+    expect(r.edits).toBe(0);
+    expect(r.manual.join("\n")).toContain("JSX com quebra de linha");
+    expect(r.code).not.toContain("brand.");
+    expect(run(`export const B = () => <p>Fale com a ${W} hoje</p>;`).code).toContain("{brand.with}");   // sem quebra colada converte, com a 1ª menção
+  });
+  it("onde o nome não é texto de tela vai para MANUAL: comparação, Number(), enum, texto marcado (r303 O1)", () => {
+    for (const src of [`const a = (x: string) => x === "${W}";`, `const n = Number("${W}");`, `enum E { A = "${W}" }`, "const q = sql`select '" + W + "'`;"]) {
+      const r = run(src, "a.ts");
+      expect(r.edits, src).toBe(0);
+      expect(r.manual.join("\n"), src).toContain("não é texto de tela");
+    }
+    expect(run(`const ok = "Resposta da ${W}";`, "a.ts").edits).toBe(1);
+  });
 });
