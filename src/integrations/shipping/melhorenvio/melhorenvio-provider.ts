@@ -22,6 +22,9 @@ function bareEmail(v: string | null | undefined) {
   return e.length <= 254 && HEADER_EMAIL.test(e) ? e : null;
 }
 
+/** Por que não veio preço (a consulta do pedido diz a verdade na tela; o checkout continua recebendo só a lista vazia). */
+export type QuoteFailure = "not_connected" | "refused" | "no_response" | "no_service";
+
 export class MelhorEnvioProvider implements ShippingProvider {
   id = "melhorenvio";
   constructor(private readonly token?: string, private readonly sandbox = env.ME_SANDBOX, private readonly fetchImpl: typeof fetch = fetch,
@@ -41,8 +44,14 @@ export class MelhorEnvioProvider implements ShippingProvider {
   }
 
   async quote(input: QuoteInput): Promise<ShippingOption[]> {
+    const r = await this.quoteDetailed(input);
+    return r.ok ? r.options : [];
+  }
+
+  async quoteDetailed(input: QuoteInput): Promise<{ ok: true; options: ShippingOption[] } | { ok: false; reason: QuoteFailure }> {
+    const no = (reason: QuoteFailure) => ({ ok: false as const, reason });
     const token = this.token ?? env.ME_CLIENT_SECRET;
-    if (!token || this.sandboxInProduction()) return [];
+    if (!token || this.sandboxInProduction()) return no("not_connected");
     const userAgent = await this.userAgent().catch(() => "Infinity Technology");
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), shippingConfig.quoteTimeoutMs);
@@ -59,12 +68,12 @@ export class MelhorEnvioProvider implements ShippingProvider {
         // token vencido ou apagado (401/403): antes caía em silêncio para a tabela/retirada — agora vira o alerta de operação (R-23, §9).
         // Provedor fora (5xx) não é token: segue só o fallback. O sinal nunca lança e grava no máximo 1 linha a cada 5 min.
         // `void` (revisão do #163, M-1): a cotação do checkout nunca espera a gravação do sinal
-        if (res.status === 401 || res.status === 403) void recordOpsSignal("shipping_auth_failed", { key: "melhorenvio", status: res.status });
-        return [];
+        if (res.status === 401 || res.status === 403) { void recordOpsSignal("shipping_auth_failed", { key: "melhorenvio", status: res.status }); return no("refused"); }
+        return no(res.status === 422 ? "no_service" : "no_response");
       }
       const data = (await res.json()) as ApiService[];
-      if (!Array.isArray(data)) return [];
-      return data.filter((s) => !s.error && (s.price ?? s.custom_price) != null).map((s) => {
+      if (!Array.isArray(data)) return no("no_response");
+      const options = data.filter((s) => !s.error && (s.price ?? s.custom_price) != null).map((s) => {
         const price = Number(s.custom_price ?? s.price);
         const eta = s.custom_delivery_time ?? s.delivery_time ?? null;
         return {
@@ -73,6 +82,7 @@ export class MelhorEnvioProvider implements ShippingProvider {
           priceCents: Math.round(price * 100), priceStatus: "quoted", etaDays: typeof eta === "number" ? eta : null, estimated: false,
         } satisfies ShippingOption;
       }).filter((o) => Number.isFinite(o.priceCents) && o.priceCents >= 0);
-    } catch { return []; } finally { clearTimeout(timer); }
+      return options.length ? { ok: true as const, options } : no("no_service");
+    } catch { return no("no_response"); } finally { clearTimeout(timer); }
   }
 }
