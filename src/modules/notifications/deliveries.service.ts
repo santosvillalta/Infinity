@@ -8,6 +8,7 @@
  *    registraria o destinatário no log).
  * Nada de destinatário, assunto, corpo ou mensagem do provedor gravado aqui: só template, entidade, status e código.
  */
+import { createHash } from "node:crypto";
 import { db, Prisma } from "@/lib/db";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { NotFoundError, ValidationError } from "@/lib/errors";
@@ -56,12 +57,28 @@ async function renderSupport(template: SupportTemplate, caseId: string, eventKey
 }
 
 /**
+ * Chave de idempotência do provedor (R-241 B-1): `<event_key>:<hash do conteúdo>`. Mesmo aviso e mesmo conteúdo → o provedor não envia
+ * de novo (24 h no Resend); conteúdo diferente (o texto é montado na hora) → chave diferente, o aviso sai ("na dúvida, enviar" — e evita
+ * o 409 do provedor para a mesma chave com outro corpo). Destinatário só entra no hash. Cabe em 256 caracteres.
+ */
+export function deliveryIdempotencyKey(eventKey: string, m: { to: string; subject: string; text: string }) {
+  const h = createHash("sha256").update(`${m.to}\n${m.subject}\n${m.text}`).digest("hex").slice(0, 24);
+  return `${eventKey.slice(0, 200)}:${h}`;
+}
+
+/** Espera curta (injetável nos testes). */
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/**
  * Tenta UMA entrega. `force` (reenvio manual) ignora a espera, nunca o "já enviado". Devolve o status final.
  * Nunca lança por falha do provedor.
  */
-export async function deliver(id: string, opts: { force?: boolean; now?: Date } = {}): Promise<"sent" | "failed" | "skipped"> {
+export async function deliver(id: string, opts: { force?: boolean; now?: Date; recordRetryMs?: readonly number[] } = {}): Promise<"sent" | "failed" | "skipped"> {
   const now = opts.now ?? new Date();
-  const next = new Date(now.getTime() + supportConfig.emailRetry.minDelayMs);
+  // R-241 B-1: a linha fica reservada por `sendLockMs` (1 h) ENQUANTO o envio acontece. Se o e-mail sair e a gravação de "enviado" não
+  // for possível, o job não reenvia na hora; se o envio falhar de verdade, `fail()` traz a linha de volta para `minDelayMs` (5 min).
+  const next = new Date(now.getTime() + supportConfig.emailRetry.sendLockMs);
+  const backAt = new Date(now.getTime() + supportConfig.emailRetry.minDelayMs);
   // claim atômico: duas chamadas simultâneas (pós-commit + job) → só uma passa
   const claimed = await db.$queryRaw<{ id: string; template: string; entity_id: string; event_key: string; attempts: number }[]>`
     UPDATE notification_deliveries SET attempts = attempts + 1, next_attempt_at = ${next}, updated_at = ${now}
@@ -70,7 +87,7 @@ export async function deliver(id: string, opts: { force?: boolean; now?: Date } 
   const d = claimed[0];
   if (!d) return "skipped";
   const fail = async (code: DeliveryError, provider: string | null = null) => {
-    await db.notificationDelivery.update({ where: { id: d.id }, data: { status: "failed", lastError: code, provider, updatedAt: new Date() } });
+    await db.notificationDelivery.update({ where: { id: d.id }, data: { status: "failed", lastError: code, provider, nextAttemptAt: backAt, updatedAt: new Date() } });
     console.warn(`[entrega] ${d.template} falhou: ${code}`);                       // só template + código (sem PII)
     return "failed" as const;
   };
@@ -87,13 +104,25 @@ export async function deliver(id: string, opts: { force?: boolean; now?: Date } 
   if (!("to" in r) || !r.to || !r.mail) return fail("send_failed");
   const sender = getEmailSender();
   if (sender.id === "console") return fail("not_configured", "console");
+  // 1) ENVIO: só aqui uma falha é "falha de envio" (recuperável)
   try {
-    await sender.send({ to: r.to, ...r.mail });
-    await db.notificationDelivery.update({ where: { id: d.id }, data: { status: "sent", provider: sender.id, lastError: null, sentAt: new Date(), updatedAt: new Date() } });
-    return "sent";
+    await sender.send({ to: r.to, ...r.mail, idempotencyKey: deliveryIdempotencyKey(d.event_key, { to: r.to, subject: r.mail.subject, text: r.mail.text }) });
   } catch {
     return fail("send_failed", sender.id);
   }
+  // 2) GRAVAÇÃO de "enviado": o e-mail JÁ SAIU. Nunca volta para o caminho de falha (o job reenviaria); repete só a gravação.
+  const waits = opts.recordRetryMs ?? supportConfig.emailRetry.recordRetryMs;
+  for (let i = 0; i <= waits.length; i++) {
+    try {
+      await db.notificationDelivery.update({ where: { id: d.id }, data: { status: "sent", provider: sender.id, lastError: null, sentAt: new Date(), updatedAt: new Date() } });
+      return "sent";
+    } catch {
+      if (i < waits.length) await sleep(waits[i]);
+    }
+  }
+  // sem gravar: a linha continua reservada (1 h) e o provedor barra a mesma chave por 24 h; só o template vai para o log (sem destinatário)
+  console.error(`[entrega] ${d.template}: e-mail enviado, mas não foi possível gravar "enviado"`);
+  return "sent";
 }
 
 /** Job `retry-notifications`: pendentes esquecidas (processo caiu antes do envio) e falhas recuperáveis, com teto de tentativas. */

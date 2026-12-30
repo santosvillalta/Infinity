@@ -742,3 +742,6 @@ PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 
 - Painel: aba "Carrinho para cliente" (permissão nova, só Administrador). Cliente: `/separado/<código>` e o botão "Colocar no meu carrinho".
 - Imagem de prévia 1200×630 sem preço nem nome, guardada pronta, com três reservas; tetos de 300 KB por imagem e 100 links valendo.
 - Migration aditiva `20261229120000_shared_carts`; job `shared-cart-cards` apaga as imagens de links vencidos ou desligados.
+
+## 30/12 — R-241 B-1: o aviso que já saiu não sai de novo
+- `deliver()` separa falha de envio (recuperável) de falha de gravação (o e-mail já saiu: repete só a gravação, linha reservada por 1 h, nunca "failed"). O Resend recebe `Idempotency-Key` (`<event_key>:<hash do conteúdo>`, 24 h). Sem migration. Ver `docs/03-funcionalidades/AVISOS_FILA_DE_ENVIO.md`. B-2 (gravar o aviso junto com o pagamento) vem em PR empilhado.
