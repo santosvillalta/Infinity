@@ -1,0 +1,43 @@
+# R-241 B-2 r291 — EXPLAIN da busca da tarefa (sweepMissingOrderNotices), banco de teste local com 50 000 linhas sintéticas em notification_deliveries e 50 000 em audit_logs (apagadas depois).
+# Leitura: cada pedido candidato olha as três chaves pelo índice único notification_deliveries_event_key_key e a auditoria pelo índice (entity_type, entity_id); nenhuma das duas tabelas grandes é varrida.
+# A tabela orders de teste está vazia, por isso o plano mostra Seq Scan nela; em produção o filtro status IN ('paid','preparing') usa o índice (status, placed_at) já existente. Sem índice novo.
+
+QUERY PLAN
+Limit (actual rows=0 loops=1)
+  ->  Sort (actual rows=0 loops=1)
+        Sort Key: (GREATEST(o.paid_at, pe.resolved_at))
+        Sort Method: quicksort  Memory: 25kB
+        ->  Nested Loop Left Join (actual rows=0 loops=1)
+              Filter: (((dc.id IS NULL) AND ((1) IS NULL)) OR (dw.id IS NULL) OR (p.notify_enabled AND (dp.id IS NULL)))
+              ->  Nested Loop Left Join (actual rows=0 loops=1)
+                    ->  Nested Loop Left Join (actual rows=0 loops=1)
+                          ->  Nested Loop Left Join (actual rows=0 loops=1)
+                                ->  Nested Loop Left Join (actual rows=0 loops=1)
+                                      Filter: (((pe.status IS NULL) OR ((pe.status = 'resolved'::text) AND (pe.resolution = 'stock_allocated'::text))) AND (GREATEST(o.paid_at, pe.resolved_at) >= (now() - '48:00:00'::interval)))
+                                      ->  Hash Right Join (actual rows=0 loops=1)
+                                            Hash Cond: (p.id = o.partner_id)
+                                            ->  Seq Scan on partners p (never executed)
+                                            ->  Hash (actual rows=0 loops=1)
+                                                  Buckets: 1024  Batches: 1  Memory Usage: 8kB
+                                                  ->  Seq Scan on orders o (actual rows=0 loops=1)
+                                                        Filter: ((paid_at IS NOT NULL) AND (status = ANY ('{paid,preparing}'::"OrderStatus"[])))
+                                      ->  Limit (never executed)
+                                            ->  Sort (never executed)
+                                                  Sort Key: pe.opened_at DESC
+                                                  ->  Bitmap Heap Scan on payment_exceptions pe (never executed)
+                                                        Recheck Cond: (kind = 'paid_without_stock'::text)
+                                                        Filter: (order_id = o.id)
+                                                        ->  Bitmap Index Scan on payment_exceptions_payment_kind_charge_uq (never executed)
+                                                              Index Cond: (kind = 'paid_without_stock'::text)
+                                ->  Index Scan using notification_deliveries_event_key_key on notification_deliveries dc (never executed)
+                                      Index Cond: (event_key = ('order.payment_approved:'::text || (o.id)::text))
+                          ->  Index Scan using notification_deliveries_event_key_key on notification_deliveries dw (never executed)
+                                Index Cond: (event_key = ('owner.sale:'::text || (o.id)::text))
+                    ->  Index Scan using notification_deliveries_event_key_key on notification_deliveries dp (never executed)
+                          Index Cond: (event_key = ('owner.partner_sale:'::text || (o.id)::text))
+              ->  Limit (never executed)
+                    ->  Index Scan using audit_logs_entity_type_entity_id_idx on audit_logs a (never executed)
+                          Index Cond: ((entity_type = 'order'::text) AND (entity_id = (o.id)::text))
+                          Filter: (action = 'email.sent.payment_approved'::text)
+Planning Time: 6.589 ms
+Execution Time: 0.656 ms

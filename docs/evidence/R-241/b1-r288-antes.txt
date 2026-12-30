@@ -1,0 +1,28 @@
+# R-241 B-1 acertos r288 — tests/db/r241-b1-r288.test.ts, tests/db/r241-b1-r288-ml.test.ts e o caso novo de resend-idempotency contra o código de ANTES (52525299, mesmos testes): 7 falham.
+# Os 2 que passam em B2 (validade da criação / reenvio horas depois) são de proteção e continuam passando depois.
+   × R-241 B-1 r288 B1 — quem chama não fica preso nas novas tentativas de gravar > o padrão da configuração é UMA repetição curta (2 s), nunca as esperas longas
+   × R-241 B-1 r288 B1 — quem chama não fica preso nas novas tentativas de gravar > gravação de 'enviado' falhando de vez: UM aviso termina em até ~4 s (antes: ~42 s) e o e-mail saiu uma vez
+   × R-241 B-1 r288 B1 — quem chama não fica preso nas novas tentativas de gravar > a tarefa da fila respeita o teto de tempo por rodada: 3 avisos vencidos, teto estourado no 1º → os outros ficam para a próxima rodada, int
+   × R-241 B-1 r288 B3 — a chave do provedor considera também o HTML e os cabeçalhos > HTML diferente → chave diferente; cabeçalho diferente → chave diferente; tudo igual → mesma chave
+   × R-241 B-1 r288 B2 — convite para avaliar: a mesma mensagem a cada montagem > resposta perdida: o convite montado de novo tem o MESMO texto e a MESMA chave → o provedor barra e sai 1 convite só
+   ✓ R-241 B-1 r288 B2 — convite para avaliar: a mesma mensagem a cada montagem > a validade do link parte da CRIAÇÃO do aviso (30 dias) e o prazo do cliente não encurta no envio imediato
+   ✓ R-241 B-1 r288 B2 — convite para avaliar: a mesma mensagem a cada montagem > convite reenviado pela fila horas depois: o link continua válido para o cliente, nunca vale mais que 30 dias à frente
+   × R-241 B-1 r288 M1 — cancelamento de venda do Mercado Livre cujo aviso saiu e não foi gravado > caso 7: e-mail da venda saiu, 'enviado' não gravou, cancelada 10 min depois → o dono RECEBE o cancelamento
+   × deliveryIdempotencyKey > r288 B3: HTML e cabeçalhos também entram na chave (e a ordem dos cabeçalhos não)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/integrations/email/__tests__/resend-idempotency.test.ts > deliveryIdempotencyKey > r288 B3: HTML e cabeçalhos também entram na chave (e a ordem dos cabeçalhos não)
+AssertionError: expected 'order.paid:1:e1a443c982fbffc46c3e61ac' not to be 'order.paid:1:e1a443c982fbffc46c3e61ac' // Object.is equality
+ FAIL  tests/db/r241-b1-r288-ml.test.ts > R-241 B-1 r288 M1 — cancelamento de venda do Mercado Livre cujo aviso saiu e não foi gravado > caso 7: e-mail da venda saiu, 'enviado' não gravou, cancelada 10 min depois → o dono RE
+AssertionError: expected [] to have a length of 1 but got +0
+ FAIL  tests/db/r241-b1-r288.test.ts > R-241 B-1 r288 B1 — quem chama não fica preso nas novas tentativas de gravar > o padrão da configuração é UMA repetição curta (2 s), nunca as esperas longas
+AssertionError: expected [ 2000, 10000, 30000 ] to deeply equal [ 2000 ]
+ FAIL  tests/db/r241-b1-r288.test.ts > R-241 B-1 r288 B1 — quem chama não fica preso nas novas tentativas de gravar > gravação de 'enviado' falhando de vez: UM aviso termina em até ~4 s (antes: ~42 s) e o e-mail saiu uma vez
+AssertionError: expected 42237 to be less than 4000
+ FAIL  tests/db/r241-b1-r288.test.ts > R-241 B-1 r288 B1 — quem chama não fica preso nas novas tentativas de gravar > a tarefa da fila respeita o teto de tempo por rodada: 3 avisos vencidos, teto estourado no 1º → os outros 
+Error: Test timed out in 120000ms.
+ FAIL  tests/db/r241-b1-r288.test.ts > R-241 B-1 r288 B3 — a chave do provedor considera também o HTML e os cabeçalhos > HTML diferente → chave diferente; cabeçalho diferente → chave diferente; tudo igual → mesma chave
+AssertionError: expected 'e:1:e1a443c982fbffc46c3e61ac' not to be 'e:1:e1a443c982fbffc46c3e61ac' // Object.is equality
+ FAIL  tests/db/r241-b1-r288.test.ts > R-241 B-1 r288 B2 — convite para avaliar: a mesma mensagem a cada montagem > resposta perdida: o convite montado de novo tem o MESMO texto e a MESMA chave → o provedor barra e sai 1 convi
+AssertionError: expected 'review.invite:70d5f3a8-4583-478a-a844…' to be 'review.invite:70d5f3a8-4583-478a-a844…' // Object.is equality
+ Test Files  3 failed (3)
+      Tests  7 failed | 11 passed (18)

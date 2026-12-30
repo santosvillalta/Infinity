@@ -10,7 +10,7 @@ export class ResendEmailSender implements EmailSender {
     if (!this.apiKey) throw new Error("Resend não configurado");
     const res = await this.fetchImpl("https://api.resend.com/emails", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.apiKey}` },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.apiKey}`, ...(message.idempotencyKey ? { "Idempotency-Key": message.idempotencyKey } : {}) },
       body: JSON.stringify({ from: this.from, to: [message.to], subject: message.subject, html: message.html, text: message.text, ...(message.headers ? { headers: message.headers } : {}) }),
     });
     const body = (await res.json().catch(() => null)) as { id?: string } | null;
