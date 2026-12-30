@@ -18,7 +18,7 @@ import { PartnerNote, SavingsBadge, discountRowLabel, type CouponLike } from "@/
 import type { CartCoupon, CartPartner } from "@/modules/cart/cart.service";
 import { FiscalNotice } from "@/components/store/fiscal-notice";
 import { businessDays, deliveryPromise, etaLabel, formatZipInput, shippingPriceLabel } from "@/components/store/product/purchase-model";
-import { compactLine, isPack, itemsLabel } from "@/components/store/cart/cart-model";
+import { isPack, itemsLabel, offerText } from "@/components/store/cart/cart-model";
 import { lookupZipAction } from "@/app/(storefront)/checkout/address-actions";
 import { revealElement, revealFirstError } from "@/components/store/reveal";
 import type { AddressCandidate } from "@/modules/address/ports/address-lookup-provider";
@@ -267,7 +267,7 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
   const summary = (<div className="text-sm">
     <ul className="grid gap-3">{lines.map((l, i) => (<li key={l.offerId} className="flex justify-between gap-3">
       <span className="min-w-0"><span className="block font-medium leading-snug">{l.productName}</span>
-        <span className="block text-xs text-st-muted">{compactLine(l)}</span>
+        <span className="block text-xs text-st-muted">{offerText(l)}</span>
         {changed.includes(l.offerId) && <span className="mt-0.5 block text-xs font-medium text-amber-700 dark:text-amber-300">O preço deste item foi atualizado.</span>}</span>
       <span className="shrink-0 text-right tabular-nums">{linePrice(l, i)}</span></li>))}</ul>
     <div className="mt-4 border-t border-st-line pt-3">{couponBox}</div>
@@ -450,7 +450,7 @@ export function CheckoutFlow({ initial, initialZip, gatewayReady, checkoutPro = 
         <dl className="grid gap-4 rounded-2xl border border-st-line bg-st-surface p-5 text-sm">
           <ReviewBlock title="Produtos" edit={{ href: "/carrinho" }}>
             <ul className="grid gap-2">{lines.map((l, i) => (<li key={l.offerId} className="flex justify-between gap-3">
-              <span className="min-w-0"><span className="block font-medium">{l.productName}</span><span className="block text-st-muted">{compactLine(l)}</span>
+              <span className="min-w-0"><span className="block font-medium">{l.productName}</span><span className="block text-st-muted">{offerText(l)}</span>
                 {isPack(l) && l.unitPriceCents != null && l.quantity > 1 && <span className="block text-st-muted">{deals[i] ? eachText(deals[i]!.finalCents, l.quantity, "pacote") : `${formatBRL(l.unitPriceCents)} por pacote`}</span>}
                 {changed.includes(l.offerId) && <span className="block font-medium text-amber-700 dark:text-amber-300">O preço deste item foi atualizado.</span>}</span>
               <span className="shrink-0 text-right tabular-nums">{linePrice(l, i)}</span></li>))}</ul>

@@ -22,13 +22,15 @@ export function unitPriceText(l: Line): string | null {
   return `${formatBRL(l.unitPriceCents)} por ${isPack(l) ? "pacote" : l.baseUnit.one}`;
 }
 
-/** Resumo compacto para listas (checkout/revisão): "2 pacotes de 500 unidades · 1.000 unidades" ou "3 unidades". */
-export function compactLine(l: Line): string {
-  return isPack(l) ? `${quantityText(l)} de ${l.offerLabel} · ${physicalText(l)}` : quantityText(l);
+/**
+ * Resumo compacto de uma linha (checkout, revisão e página do carrinho por link): "3 unidades"; "1 pacote de 500 unidades" (com 1 pacote o
+ * total físico só repetiria o rótulo); "2 pacotes de 500 unidades · 1.000 unidades".
+ */
+export function offerText(l: Line): string {
+  if (!isPack(l)) return quantityText(l);
+  const pack = `${quantityText(l)} de ${l.offerLabel}`;
+  return l.quantity === 1 ? pack : `${pack} · ${physicalText(l)}`;
 }
-
-/** Página do carrinho por link (R-232): com 1 pacote o total físico só repetiria o rótulo. */
-export const offerText = (l: Line) => (isPack(l) && l.quantity === 1 ? `${quantityText(l)} de ${l.offerLabel}` : compactLine(l));
 
 /** Contagem do resumo: nº de itens (linhas) — não mistura pacotes com unidades. */
 export const itemsLabel = (n: number) => `${n} ${n === 1 ? "item" : "itens"}`;

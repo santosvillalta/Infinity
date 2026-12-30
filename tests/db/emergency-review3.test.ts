@@ -144,8 +144,10 @@ describe("M-1 — achar a conta pelo servidor", () => {
     resetAdminLoginLimitsForTests(null, p.email);
     const b = await beginAdminLogin({ email: p.email, password: SENHA }, ctx, null);
     if (b.kind !== "second_factor") throw new Error(b.kind);
-    await completeAdminLogin(b.challengeToken, "000000", ctx, null, nextStep());
-    const s = await Audit.securityAuditSummary({ since: new Date(Date.now() - 60_000) });
+    // r271, N-4: a resposta é conferida para a causa aparecer na próxima falha
+    expect(await completeAdminLogin(b.challengeToken, "000000", ctx, null, nextStep())).toMatchObject({ kind: "error", reason: "invalid_code" });
+    // a linha pode sair datada alguns ms à frente deste relógio: sem folga, o resumo pedido logo em seguida às vezes não a via
+    const s = await Audit.securityAuditSummary({ until: new Date(Date.now() + 5_000), since: new Date(Date.now() - 60_000) });
     expect(s.recent.find((x) => x.action === "auth.login.second_factor_failed")!.detail).toContain(p.email);
   });
 });

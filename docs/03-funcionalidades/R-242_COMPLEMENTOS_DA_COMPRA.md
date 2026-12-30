@@ -15,7 +15,9 @@ Acertos pedidos depois das revisões e quatro detalhes aprovados pelo dono em 29
 | Volta do R-232 | Cabeçalho do `down.sql` e documento com a ordem trocada | Ordem certa |
 
 Também: `last_order_id` no modelo de dados, testes para duas comparações do envio repetido (documento e desconto do parceiro) e, em um teste de
-acesso de emergência, a conferência da resposta para a causa aparecer numa próxima falha.
+acesso de emergência, a conferência da resposta. Com ela a causa da falha intermitente apareceu: a data do registro de segurança sai alguns
+milissegundos à frente do relógio usado como fim do período, e um resumo pedido logo em seguida podia deixá-lo de fora. A janela do teste ganhou
+folga; o produto não mudou.
 
 **Não muda:** preço, estoque, cupom, quantidade vendida nem o que é recusado.
 
@@ -32,7 +34,8 @@ acesso de emergência, a conferência da resposta para a causa aparecer numa pr�
 
 - R-242: exclusão e compra sem conta ao mesmo tempo, quatro vezes; compra com conta e sem conta do mesmo e-mail com o mesmo produto.
 - Kit: peças apagadas enquanto o cliente está no checkout; linha do painel com e sem kit nessa situação.
-- Resumo e marca: texto com 1 e com 2 pacotes; nome trocado na configuração aparece na página; imagem igual byte a byte.
+- Resumo e marca: texto com 1 e com 2 pacotes; nenhum nome nem arquivo da marca escrito no código do carrinho por link; imagem com a mesma
+  impressão digital antes e depois.
 
 ## Volta
 
@@ -40,9 +43,11 @@ Reverter o PR. Sem banco e sem configuração nova fora do código.
 
 ## O que é só da Infinity
 
-Os arquivos da marca e o nome em `config/store.ts`. A frase "Seu carrinho na …" supõe um nome feminino ("a loja").
+Os arquivos da marca e o nome em `config/store.ts`. A frase "Seu carrinho na …" supõe um nome feminino ("a loja"). A imagem fixa de reserva
+tem o nome desenhado: outra loja precisa gerar a dela.
 
 ## Fica de fora (listado para decidir)
 
-- A repetição do total físico com 1 pacote também aparece no carrinho, na página do pedido e na conta do cliente.
+- A repetição do total físico com 1 pacote também aparece no carrinho ("Total físico"), na página do pedido e no pedido dentro da conta. Os
+  e-mails mostram nome, opção e quantidade, sem repetir.
 - A conversão de um orçamento não tem carrinho; a recusa de kit nesse caminho continua com a frase atual.
