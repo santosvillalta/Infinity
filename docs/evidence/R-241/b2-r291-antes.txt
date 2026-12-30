@@ -1,0 +1,35 @@
+# R-241 B-2 r291 — tests/db/r241-b2-r291.test.ts contra o código de ANTES (7fd5242f: aviso gravado NA transação do pagamento, sem tarefa que complete): 13 dos 16 casos falham.
+# Os 3 que passam são de proteção (teto de espera, sem estoque com exceção aberta, enviado/entregue) e continuam passando depois.
+# Medida: com a fila travada por outra transação (9 s), a confirmação do pagamento esperou ~9,6 s (a trava inteira) no código de antes.
+   × r291 M1 — o pagamento NUNCA depende da fila de avisos > a fila RECUSA a gravação: o pagamento é confirmado (pedido pago) e a tarefa grava e envia o que faltou, um de cada
+     → 
+   × r291 M1 — o pagamento NUNCA depende da fila de avisos > a fila TRAVADA por outra transação: o pedido fica pago e a resposta sai em poucos segundos (antes: esperava a trava)
+     → 
+   ✓ r291 M1 — o pagamento NUNCA depende da fila de avisos > a espera por conexão livre tem teto: um trabalho pendurado não segura quem chamou (withinMs)
+   × r291 M1 — o pagamento NUNCA depende da fila de avisos > o processo cai entre o commit e o aviso (nenhuma linha): a tarefa acha o pedido pago e grava, mesmas chaves
+     → expected [] to deeply equal [ 'order.payment_approved', …(1) ]
+   × r291 M1 — o pagamento NUNCA depende da fila de avisos > app e tarefa ao mesmo tempo: UM aviso de cada
+     → 
+   × r291 M1 — o pagamento NUNCA depende da fila de avisos > só falta o aviso do DONO (o do cliente já saiu): a tarefa grava só esse
+     → expected [] to have a length of 1 but got +0
+   ✓ r291 — o que a tarefa NÃO cria > pedido pago SEM ESTOQUE com exceção aberta: nenhum aviso (nem pela tarefa)
+   × r291 — o que a tarefa NÃO cria > pedido confirmado ANTES da instalação (marcador depois do pagamento): nenhum aviso
+     → 
+   × r291 — o que a tarefa NÃO cria > na 1ª rodada o marcador nasce (e a rodada não varre o passado)
+     → 
+   × r291 — o que a tarefa NÃO cria > pedido já avisado pela versão ANTIGA (`email.sent.payment_approved`): o cliente não recebe outro
+     → 
+   ✓ r291 — o que a tarefa NÃO cria > pedido ENVIADO ou ENTREGUE: nenhum 'Pagamento aprovado' (nem pela tarefa, nem na hora do envio)
+   × r291 — exceção 'pago sem estoque' resolvida DIAS depois > resolvida no 3º dia com a fila recusando: o pagamento/resolução ficam, e a tarefa grava e envia contando do dia da resolução
+     → 
+   × r291 B1 — estorno ou cancelamento em andamento não envia > estorno em processamento (valor cheio): nenhum e-mail (cliente nem dono); some o estorno → sai uma vez
+     → expected [ { …(5) } ] to have a length of +0 but got 1
+   × r291 B1 — estorno ou cancelamento em andamento não envia > pedido de cancelamento em andamento: nenhum e-mail; cancelamento encerrado e o pedido segue pago → sai
+     → expected [ { …(5) } ] to have a length of +0 but got 1
+   × r291 M2/O2 — o dono continua alertado; vencimento e registro juntos > o e-mail do cliente falha: grava `email.failed` UMA vez (sem destinatário) e os alertas de operação leem `email.failed` e `notification.expired`
+     → expected [] to have a length of 1 but got +0
+   × r291 M2/O2 — o dono continua alertado; vencimento e registro juntos > passou de 48 h: a linha encerra e `notification.expired` é gravado JUNTO; se o registro falhar nada muda e a próxima rodada repete
+     → expected 9999 to be less than 9999
+⎯⎯⎯⎯⎯⎯ Failed Tests 13 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  13 failed | 3 passed (16)

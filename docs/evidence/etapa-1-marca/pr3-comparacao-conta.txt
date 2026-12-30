@@ -21,5 +21,5 @@ celular:/minha-conta/suporte                      143     ea3ffd2ff33736e0
 celular:/minha-conta/suporte/novo                 46      dea92d782c289d8b
 celular:/minha-conta/suporte/<primeira conversa>  63      5be8d7d6b8349f04
 
-Catraca da marca: 169 -> 143 linhas (70 -> 56 arquivos).
+Catraca da marca (menções em texto, analisador do TypeScript): 184 -> 155 (70 -> 56 arquivos). Na contagem antiga, por linha, eram 169 -> 143.
 Não coberto: a tela conta/nao-fui-eu (só mostra o texto com um link de verdade, com token) e frases que só aparecem depois de uma ação (mensagem enviada, conversa reaberta, aviso de resposta nova): ficam cobertas só pelo teste das formas.
