@@ -2,7 +2,8 @@
  * Avisos por e-mail para o DONO (docs/03-funcionalidades/AVISO_DE_VENDA.md): NOVA VENDA (no mesmo ponto em que o pedido vira
  * pago e sai o "pagamento aprovado" ao cliente) e NOVO PEDIDO de orçamento/manutenção (opção, ligada por padrão).
  *  - Uma vez por evento: fila de avisos da Etapa 26 (`notification_deliveries`, `event_key` único + claim atômico + retry).
- *  - Chamado DEPOIS do commit e sempre em try/catch por quem chama: falha aqui nunca mexe em pedido, pagamento ou estoque.
+ *  - Venda ao dono e ao parceiro: gravada logo DEPOIS do commit do pagamento (`order-notices.ts`, R-241 B-2/r291; a tarefa completa o que faltar) e enviada em seguida; falha de envio
+ *    nunca mexe em pedido, pagamento ou estoque. `notifyOwnerSale` (chamada direta pós-commit) continua para reparo e testes, com as mesmas chaves.
  *  - Montado na hora do envio, lendo o estado atual. Do cliente, só cidade/UF; nunca nome, endereço, contato, documento ou
  *    texto livre (orçamento).
  *  - Layout ÚNICO do #68 (blocos, sem HTML cru) e textos explicativos (docs/03-funcionalidades/AVISO_DE_VENDA.md §10): o que aconteceu,
@@ -28,8 +29,8 @@ export const isOwnerTemplate = (t: string): t is OwnerTemplate => (OWNER_TEMPLAT
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** E-mail do dono para avisos (vazio, marcador "[CONFIGURAR…]" ou inválido = não envia). */
-export async function ownerNoticeEmail(): Promise<string | null> {
-  const v = String(await getSetting<string>(OWNER_SETTINGS.email, "") ?? "").trim();
+export async function ownerNoticeEmail(client?: Parameters<typeof getSetting>[2]): Promise<string | null> {
+  const v = String(await getSetting<string>(OWNER_SETTINGS.email, "", client) ?? "").trim();
   return v && !v.startsWith("[CONFIGURAR") && EMAIL.test(v) ? v.toLowerCase() : null;
 }
 /** Avisar também novos pedidos de orçamento e manutenção? Ligado por padrão (sem configuração = ligado). */
