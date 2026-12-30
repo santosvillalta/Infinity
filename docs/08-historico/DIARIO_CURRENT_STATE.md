@@ -394,3 +394,7 @@ PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 
 - Recusa com o motivo: pedido, venda do ML, orçamento, avaliação, pergunta, atendimento, reserva, carrinho no prazo, carrinho por link que vale,
   peça de kit, anúncio do ML, estoque maior que zero.
 - Migration só de dados (`products.delete`), com rollback. Passo a passo do suporte para desfazer no `PRODUTOS_ARQUIVADOS.md` §3.4, ensaiado em teste.
+
+## 30/12/2026: ficha do cliente (R-223, PR B, Arq 56)
+
+Entrou em PR: `/admin/clientes/[id]`, só leitura e só da Administração, aberta pelo nome na lista, com totais, pedidos, produtos, contato, interesse, relacionamento, como chegou, conta e linha do tempo. Sem migration. Achado: o formulário de orçamento liga o pedido à conta só pelo e-mail digitado, então a ficha marca isso.

@@ -50,27 +50,28 @@ export type CustomersOverview = {
   newAccountsByMonth: { month: string; count: number }[]; topStates: { uf: string; paidCents: number }[];
 };
 
-/** Base: um cliente por linha, com o que a lista e os números usam. `now` vem de fora (testes e fuso). */
-function base(now: Date) {
+/** Base: um cliente por linha, com o que a lista, os números e a ficha usam. `now` vem de fora (testes e fuso); `only` = um cliente (ficha). */
+export function base(now: Date, only?: string) {
+  const one = (column: Prisma.Sql) => (only ? Prisma.sql`AND ${column} = ${only}::uuid` : Prisma.empty);
   return Prisma.sql`
     WITH paid AS (
       SELECT o.customer_id, COUNT(DISTINCT l.order_ref)::int AS paid_orders, COALESCE(SUM(l.revenue_cents), 0)::bigint AS paid_cents,
-             MAX(l.ordered_at) AS last_paid_at
+             MAX(l.ordered_at) AS last_paid_at, MIN(l.ordered_at) AS first_paid_at
         FROM v_sale_lines_profit l JOIN orders o ON o.id = l.order_ref
-       WHERE l.channel_code = 'site' GROUP BY o.customer_id
+       WHERE l.channel_code = 'site' ${one(Prisma.sql`o.customer_id`)} GROUP BY o.customer_id
     ), b AS (
-      SELECT c.id, c.name, c.company_name, c.email, c.phone, c.document, c.is_guest, c.email_verified_at, c.created_at,
+      SELECT c.id, c.name, c.company_name, c.email, c.phone, c.document, c.document_type, p.first_paid_at, c.is_guest, c.email_verified_at, c.created_at,
              (c.document_type = 'cnpj' OR c.company_name IS NOT NULL) AS company,
              COALESCE(p.paid_orders, 0) AS paid_orders, COALESCE(p.paid_cents, 0)::bigint AS paid_cents, p.last_paid_at,
              s.last_seen_at, (s.customer_id IS NOT NULL) AS logged_in,
              COALESCE(ad.city, oa.city) AS city, upper(COALESCE(ad.uf, oa.uf)) AS uf
         FROM customers c
         LEFT JOIN paid p ON p.customer_id = c.id
-        LEFT JOIN (SELECT customer_id, MAX(last_seen_at) AS last_seen_at FROM customer_sessions GROUP BY customer_id) s ON s.customer_id = c.id
+        LEFT JOIN (SELECT customer_id, MAX(last_seen_at) AS last_seen_at FROM customer_sessions WHERE TRUE ${one(Prisma.sql`customer_id`)} GROUP BY customer_id) s ON s.customer_id = c.id
         LEFT JOIN LATERAL (SELECT a.city, a.state AS uf FROM addresses a WHERE a.customer_id = c.id ORDER BY a.is_default DESC, a.id LIMIT 1) ad ON TRUE
         LEFT JOIN LATERAL (SELECT o.shipping_address->>'city' AS city, o.shipping_address->>'state' AS uf FROM orders o
                             WHERE o.customer_id = c.id AND o.status IN ('paid','preparing','shipped','delivered') ORDER BY o.placed_at DESC LIMIT 1) oa ON TRUE
-       WHERE c.deleted_at IS NULL
+       WHERE c.deleted_at IS NULL ${one(Prisma.sql`c.id`)}
          AND (NOT c.is_guest OR EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id))
     ), x AS (
       SELECT b.*, (b.last_paid_at IS NOT NULL AND b.last_paid_at <= ${now}::timestamptz - make_interval(days => ${GONE_DAYS}::int)) AS gone FROM b
@@ -113,7 +114,7 @@ const SORT_SQL: Record<CustomerSort, Prisma.Sql> = {
   name: Prisma.sql`lower(x.name)`, city: Prisma.sql`lower(x.city)`, situation: SITUATION_SQL, createdAt: Prisma.sql`x.created_at`,
   lastSeen: Prisma.sql`x.last_seen_at`, paidOrders: Prisma.sql`x.paid_orders`, paidCents: Prisma.sql`x.paid_cents`, lastPaid: Prisma.sql`x.last_paid_at`,
 };
-function situationOf(r: { is_guest: boolean; email_verified_at: Date | null; gone: boolean; paid_orders: number }): CustomerSituation {
+export function situationOf(r: { is_guest: boolean; email_verified_at: Date | null; gone: boolean; paid_orders: number }): CustomerSituation {
   if (r.is_guest) return "sem_conta";
   if (!r.email_verified_at) return "falta_confirmar";
   if (r.gone) return "sumido";

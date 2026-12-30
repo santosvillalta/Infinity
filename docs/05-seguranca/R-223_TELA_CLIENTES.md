@@ -82,3 +82,54 @@ curinga na busca, filtro e ordenação forjados.
 - `rollback.log`: ensaio do `.down.sql` num banco `_test` com seed e clientes de exemplo. Só a permissão sai e volta; a impressão digital dos clientes não muda; rodar a migration duas vezes não tem efeito.
 - `explain.log`: tempo numa base de 50 mil clientes, antes e depois do `jit = off`.
 - E2E `tests/e2e/clientes-lista.spec.ts` (6/6): o Atendimento não vê o item do menu nem a lista; a Administração vê números, gráficos e lista, filtra e ordena pelo endereço; fotos de computador e celular, claro e escuro, com a fixture `scripts/e2e/prepare-customers.ts` (só `_test`, dados `@exemplo.test`).
+
+## 9. PR B: ficha do cliente (escrito antes do código, 30/12/2026)
+Pedido do dono (30/12): entrar no perfil de cada cliente e ver o que comprou. Desenho v2 aprovado em 21/12; só a Administração.
+
+### 9.1 O que muda
+- **Rota `/admin/clientes/[id]`**: só leitura, mesma permissão da lista (`customers.overview`), aberta pelo nome na lista (no celular, o cartão
+  inteiro). Sem tabela, coluna, índice ou migration. O único registro novo é no histórico do painel.
+- **Blocos do desenho:** totais; pedidos com itens e link; produtos que mais comprou; contato; interesse; relacionamento; como chegou; conta;
+  linha do tempo; "Copiar e-mail" e "Abrir WhatsApp"; "Voltar para a lista". Etiquetas, anotações, aceite e planilha ficam para o PR C.
+- **Lista:** o nome vira link; a etiqueta "Ainda não comprou" fica numa linha só.
+
+### 9.2 Regras
+- **Quem tem ficha:** a mesma regra de quem aparece na lista (não excluído; visitante só com pedido). Fora disso: "não encontrado".
+- **Dinheiro:** só `v_sale_lines_profit` (canal site), os mesmos números da lista. "Unidades" = `base_units` dos pedidos pagos.
+- **Documento** sempre mascarado (`maskDocument`). Sem IP, cartão, senha, código ou token. O endereço mostrado é o padrão da conta ou, sem
+  ele, o de entrega do último pedido pago (rua e número, como no desenho: é o mesmo dado que o pedido já mostra à Administração).
+- **Sem login não é prova:** pedido com `placed_without_account` sai marcado "feito sem entrar na conta". **Orçamento do formulário do
+  site** é ligado à conta **só pelo e-mail digitado** (mesmo quando tem `customer_id`: `createRequestedQuote`; o PLANO supunha outra coisa),
+  então sai marcado "pelo e-mail digitado"; o sem vínculo entra por **igualdade exata** do e-mail. O lançado pela equipe não leva a marca.
+  Nenhuma ação por cliente trata isso como prova.
+- **Trilha:** `customers.profile.viewed` (ator e id do cliente, sem nome ou e-mail) é gravado **antes** de ler; se falhar, a ficha não abre.
+- **Endereço da página:** só o id. O "Voltar para a lista" guarda os filtros na aba do navegador (`sessionStorage`), nunca na URL da ficha.
+- **Limites:** até 30 pedidos (com o total escrito), 40 linhas na linha do tempo, 5 produtos, 10 parceiros e cupons.
+
+### 9.3 Cenários de falha
+| Cenário | Comportamento |
+|---|---|
+| Atendimento, Estoque ou Financeiro | middleware recusa; o serviço lança `ForbiddenError` antes de gravar ou ler |
+| Id de cliente excluído, inexistente ou mal formado | "não encontrado"; nada de outra pessoa |
+| Histórico fora | erro; a ficha não é lida |
+| Excluído enquanto a lista estava aberta | o clique dá "não encontrado" |
+| Pedido cancelado, estornado ou não pago | aparece na lista de pedidos com a situação; não soma |
+| Cliente sem compra, sem conta, sem telefone ou sem endereço | blocos com vazio escrito; sem "Abrir WhatsApp" quando não há telefone válido |
+| Clique duplo, duas abas | só leitura; cada abertura gera um registro |
+| Sem JavaScript | a ficha abre; "Voltar" vai para a lista sem filtros; o e-mail continua escrito para copiar à mão |
+
+### 9.4 Volta
+Reverter o PR. Nada muda no banco; os registros `customers.profile.viewed` ficam no histórico.
+
+### 9.5 Fora deste PR
+A condição do §7 sobre o log do Nginx (não gravar o texto depois do `?` nas páginas `/admin`) é configuração do servidor
+(`scripts/deploy`) e **não** é feita aqui; fica registrada para quem cuida do servidor. A ficha em si não leva dado pessoal no endereço.
+
+### 9.6 Testes e provas do PR B
+- `tests/db/r223b-clientes-ficha.test.ts` (10), escrito antes do código: só a Administração; excluído, visitante sem pedido e id forjado não
+  têm ficha; estornado e cancelado não somam (mesmo número da lista); documento mascarado e sem resumo de sessão; histórico antes de ler e
+  sem dado pessoal; falha do histórico = sem ficha; "sem entrar na conta" e "pelo e-mail digitado" marcados; e-mail parecido não entra; limites.
+  Antes: `docs/evidence/r223b-ficha/before.log`; depois: `after.log` (junto com os 11 testes da lista).
+- `tests/e2e/clientes-ficha.spec.ts`: Atendimento sem acesso; nome e cartão abrem; "Voltar" devolve filtros e posição; vazios; fotos.
+- Dados de exemplo da ficha: `scripts/e2e/prepare-customers.ts` (só banco `_test`).
+
