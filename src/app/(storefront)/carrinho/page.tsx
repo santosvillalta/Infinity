@@ -10,8 +10,9 @@ import { formatBRL } from "@/lib/money";
 import { CouponBox } from "@/components/store/coupon-box";
 import { TrackEvent } from "@/components/store/track-event";
 import { CartLineControls } from "@/components/store/cart/cart-line-controls";
+import { CartStockAdjust, CartSyncProvider, CheckoutLabel, WhileSaving } from "@/components/store/cart/cart-sync";
 import { StickyTotalBar } from "@/components/store/cart/sticky-total-bar";
-import { isPack, itemsLabel, physicalText, unitPriceText } from "@/components/store/cart/cart-model";
+import { isPack, itemsLabel, physicalText, stockAdjustment, unitPriceText } from "@/components/store/cart/cart-model";
 import { MAINTENANCE_PATH } from "@config/maintenance";
 import { leftOutTexts } from "@/components/store/shared-cart/left-out-model";
 import { SafeImg } from "@/components/store/safe-img";
@@ -45,8 +46,12 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
   const belowMin = cart.belowMinOrder;   // a MESMA conta do pedido (`order-minimum.ts`: o desconto do parceiro não conta)
   // Arq 49 (§17): o desconto que o motor JÁ deu, repartido pelas linhas — a soma delas é sempre o total dos produtos
   const deals = partnerLines(cart.lines.map((l) => l.lineTotalCents), { partnerDiscount: !!cart.coupon?.partner && !!cart.partner?.positions.carrinho, discountCents: cart.discountCents });
-  return (<div className="pb-24 lg:pb-0">
+  // o estoque caiu com itens já no carrinho: um ajuste só, para todas as linhas
+  const stockFixes = cart.lines.flatMap((l) => { const target = stockAdjustment(l);
+    return target == null ? [] : [{ offerId: l.offerId, productName: l.productName, quantity: l.quantity, target, packQty: l.packQty, baseUnit: l.baseUnit }]; });
+  return (<CartSyncProvider><div className="pb-24 lg:pb-0">
     <TrackEvent type="cart_view" />
+    <CartStockAdjust fixes={stockFixes} />
     <header className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
       <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Carrinho</h1>
       <p className="text-sm text-st-muted">{itemsLabel(cart.lines.length)}</p>
@@ -58,7 +63,7 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
 
     <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-10">
       <section aria-label="Itens do carrinho" className="min-w-0">
-        <ul className="grid gap-3">{cart.lines.map((l, i) => <CartItem key={`${l.offerId}:${l.quantity}`} line={l} deal={deals[i]} />)}</ul>
+        <ul className="grid gap-3">{cart.lines.map((l, i) => <CartItem key={l.offerId} line={l} deal={deals[i]} />)}</ul>
         <Link href="/c" className="mt-5 inline-flex min-h-10 items-center text-sm text-st-muted hover:text-st-ink"><span className="st-link py-0.5">Continuar comprando</span></Link>
         {/* compra em quantidade (06/12/2026): na coluna dos itens, FORA do resumo fixo — não fica entre o cliente e o botão do checkout */}
         <BulkBuyNotice variant="card" whatsappUrl={whatsappUrl} quoteHref="/orcamento" className="mt-5" />
@@ -68,7 +73,7 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
       <aside aria-labelledby="resumo-t" className="lg:self-start">
         <div id="resumo-carrinho" className="rounded-2xl border border-st-line bg-st-surface p-5 lg:sticky lg:top-28">
           <h2 id="resumo-t" className="text-lg font-semibold">Resumo</h2>
-          <CartTotalRows items={itemsLabel(cart.lines.length)} subtotalCents={cart.subtotalCents} discountCents={cart.discountCents} totalCents={cart.totalCents} coupon={cart.coupon} />
+          <WhileSaving><CartTotalRows items={itemsLabel(cart.lines.length)} subtotalCents={cart.subtotalCents} discountCents={cart.discountCents} totalCents={cart.totalCents} coupon={cart.coupon} /></WhileSaving>
           <p className="mt-1 flex items-center gap-1.5 text-xs text-st-muted"><Truck className="h-3.5 w-3.5" aria-hidden />Frete e prazo aparecem no checkout, pelo CEP de entrega.</p>
           {cart.partner?.positions.carrinho && <>
             {cart.coupon?.partner && <SavingsBadge cents={cart.discountCents} className="mt-3" />}
@@ -80,14 +85,14 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
             {!blocked && belowMin && <p className="mt-4 rounded-xl bg-st-soft px-3.5 py-2.5 text-sm">O pedido mínimo é de {formatBRL(cart.minOrderCents)}{cart.discountCents > 0 ? ` (${minimumBasis({ subtotalCents: cart.subtotalCents, discountCents: cart.discountCents, partnerDiscount: !!cart.coupon?.partner })})` : ""}.</p>}
           </div>
           {cart.checkoutReady
-            ? <Link href="/checkout" className="st-btn st-btn-primary mt-4 min-h-12 w-full text-base">Continuar para o checkout<ArrowRight className="st-shift h-4 w-4" aria-hidden /></Link>
+            ? <Link href="/checkout" className="st-btn st-btn-primary mt-4 min-h-12 w-full text-base"><CheckoutLabel>Continuar para o checkout<ArrowRight className="st-shift h-4 w-4" aria-hidden /></CheckoutLabel></Link>
             : <button type="button" disabled className="st-btn st-btn-primary mt-4 min-h-12 w-full cursor-not-allowed text-base opacity-50">Continuar para o checkout</button>}
           <div className="mt-4 border-t border-st-line pt-3"><CouponBox applied={cart.coupon?.code ?? null} problem={cart.couponProblem} /></div>
         </div>
       </aside>
     </div>
-    {cart.checkoutReady && <StickyTotalBar targetId="resumo-carrinho" label={`Subtotal · ${itemsLabel(cart.lines.length)} · frete no checkout`} valueText={formatBRL(cart.totalCents)} href="/checkout" cta="Checkout" />}
-  </div>);
+    {cart.checkoutReady && <StickyTotalBar targetId="resumo-carrinho" label={`Subtotal · ${itemsLabel(cart.lines.length)} · frete no checkout`} valueText={<WhileSaving inline align="start">{formatBRL(cart.totalCents)}</WhileSaving>} href="/checkout" cta={<CheckoutLabel>Checkout<ArrowRight className="h-4 w-4" aria-hidden /></CheckoutLabel>} />}
+  </div></CartSyncProvider>);
 }
 
 function CartItem({ line: l, deal }: { line: CartLine; deal: PartnerPrice | null }) {
@@ -114,7 +119,7 @@ function CartItem({ line: l, deal }: { line: CartLine; deal: PartnerPrice | null
       {/* preço: abaixo no celular (linha inteira), à direita no desktop */}
       <div className="col-span-2 flex items-baseline justify-between gap-3 sm:col-span-1 sm:col-start-3 sm:row-start-1 sm:block sm:text-right">
         <span className="text-sm text-st-muted sm:hidden">Subtotal</span>
-        <div>
+        <WhileSaving id={l.offerId}>
           {deal ? <>
             <p><PartnerPriceTag price={deal} size="line" className="text-lg" /></p>
             {l.quantity > 1 && <p className="text-xs text-st-muted tabular-nums">{eachText(deal.finalCents, l.quantity, pack ? "pacote" : l.baseUnit.one)}</p>}
@@ -123,12 +128,12 @@ function CartItem({ line: l, deal }: { line: CartLine; deal: PartnerPrice | null
             {l.onSale && l.regularUnitPriceCents && <p className="text-xs text-st-muted line-through tabular-nums">{formatBRL(l.regularUnitPriceCents * l.quantity)}</p>}
             {l.quantity > 1 && <p className="text-xs text-st-muted tabular-nums">{unitPriceText(l)}</p>}
           </> : <p className="text-sm font-medium text-st-muted">Sob consulta</p>}
-        </div>
+        </WhileSaving>
       </div>
 
       <div className="col-span-2 sm:col-span-2 sm:col-start-2">
         <CartLineControls offerId={l.offerId} productName={l.productName} quantity={l.quantity} minQty={l.minQty} qtyStep={l.qtyStep} packQty={l.packQty} baseUnit={l.baseUnit} suggestedQuantity={suggestion} maxQuantity={l.maxQuantity} plentyInStock={l.plentyInStock} />
-        {pack && <p className="mt-2 text-sm"><span className="text-st-muted">Total físico: </span><span className="font-semibold tabular-nums">{physicalText(l)}</span></p>}
+        {pack && <WhileSaving id={l.offerId} align="start" className="mt-2"><p className="text-sm"><span className="text-st-muted">Total físico: </span><span className="font-semibold tabular-nums">{physicalText(l)}</span></p></WhileSaving>}
         {l.problems.length > 0 && <ul className="mt-2 grid gap-1">{l.problems.map((p) => (<li key={p.code} className="flex gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />{p.message}{!l.purchasable && shownTotal != null ? " Este item fica fora do total até ser ajustado." : ""}</li>))}</ul>}
       </div>

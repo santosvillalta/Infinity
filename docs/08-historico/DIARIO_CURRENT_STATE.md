@@ -368,3 +368,10 @@ PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 
 - Recusado pelo dono: o aviso de "a imagem não pôde ser montada"; no lugar, a imagem nunca falta.
 - O backup não muda (decisão da coordenação): a tabela da imagem entra como as outras.
 - 29/12, depois da revisão: ordem de atualização igual à da compra (R-245), itens lidos em lote, lista com todos os links que valem, aviso do que ficou de fora do carrinho, teto por linha, imagem sem busca fora e com prazo, `noindex` também no cabeçalho da página, e testes de navegador do caminho inteiro.
+
+## R-243 — cliques seguidos no + do carrinho (Arq 56, 30/12)
+
+- Antes: cada clique gravava e desligava os botões; cinco toques viravam três unidades, e o foco do teclado ia para o topo.
+- Depois: o número muda na hora, uma gravação no fim; valores antigos viram "Atualizando…"; o checkout espera; sem resposta em 10 s, avisa e relê o carrinho.
+- Estoque que caiu em várias linhas: um ajuste só no servidor (conta uma alteração no limite).
+- A regra de preço, estoque, limite e pedido não mudou.
