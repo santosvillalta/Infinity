@@ -742,3 +742,5 @@ PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 
 - Painel: aba "Carrinho para cliente" (permissão nova, só Administrador). Cliente: `/separado/<código>` e o botão "Colocar no meu carrinho".
 - Imagem de prévia 1200×630 sem preço nem nome, guardada pronta, com três reservas; tetos de 300 KB por imagem e 100 links valendo.
 - Migration aditiva `20261229120000_shared_carts`; job `shared-cart-cards` apaga as imagens de links vencidos ou desligados.
+
+- **Marca em um lugar só — passo 1** (30/12, Arq 43, Etapa 1): `config/store.ts › storeBrand` (nome curto, artigo, slug) + `src/lib/brand-text.ts` (da/na/pela Infinity) + catraca `brand-ratchet` (189 linhas em 84 arquivos → 169 em 70, só desce) + textos do painel que não tocam dinheiro (14 arquivos, texto idêntico, comparação das telas antes/depois). Sem migration. Ficam para depois: dinheiro/estorno (PR 6), arquivos dos PRs #278/#281/#282, páginas públicas (espera o Merchant Center), e-mails (espera #279/#280). Ver `docs/03-funcionalidades/MARCA_FONTE_UNICA.md`.
