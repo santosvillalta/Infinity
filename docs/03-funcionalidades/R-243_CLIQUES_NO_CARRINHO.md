@@ -54,6 +54,26 @@ checkout confere.
 fila, e uma ação enviada enquanto a navegação corre nunca é executada. Por isso a próxima gravação só sai quando a releitura termina, e ao
 fechar a tela o que falta é enviado de uma vez (a fila do Next executa em ordem).
 
+## Falhas de rede (depois da r296, 30/12) — impacto e volta (escrito antes do código)
+
+| Ponto | O que acontece hoje | Como passa a ser |
+|---|---|---|
+| Gravação feita ao sair do carrinho se perde | ao voltar ao carrinho aparece o número antigo, sem aviso | se o que a loja mostra não é o que foi pedido e a gravação ficou sem resposta, a linha avisa, com a frase que já existe |
+| Avançar sem internet ou com o servidor fora | o carrinho dá lugar à página de erro | a releitura só acontece quando o servidor responde; até lá, "Atualizando…", e tenta de novo sozinha |
+| Resposta perdida com o servidor lento | o número antigo fica descoberto até a releitura começar | coberto com "Atualizando…" desde a conferência |
+
+- O aviso não sai só por falta de resposta: quando há navegação no meio, o navegador pode descartar a resposta de uma gravação que valeu.
+  Por isso a loja compara o que mostra com o que foi pedido.
+- **Fica registrado, sem conserto:** se a gravação feita na saída ficar presa no caminho e uma mais nova chegar antes, a antiga grava por cima.
+  O checkout e o pedido usam o número gravado, que é o mostrado neles; o carrinho pode ter mostrado o maior até a página ser relida. É raro e exige
+  atraso de rede. Numerar as gravações exigiria mudar o banco.
+- Nada muda em preço, estoque, limite ou pedido. Volta: reverter o PR; sem banco e sem configuração.
+
+**Depois da r306 (escrito antes do código).** Com a rede lenta, a releitura passa de 15 s, a página recarrega e o aviso some junto, porque o que
+se perdeu só está na memória. Passa a ser: antes de recarregar, o aviso que está na tela é guardado; o que ficou sem resposta na saída é guardado
+como **o que foi pedido**, e comparado com o carrinho já recarregado (assim não há aviso de gravação que valeu). E não recarrega se a releitura
+terminou enquanto se perguntava ao servidor. Nada muda em preço, estoque, limite ou pedido. Volta: reverter o PR.
+
 ## Testes (antes e depois)
 
 - Regra da fila (unidade): junta cliques, uma por vez, recusa, sem resposta, várias linhas, remover.

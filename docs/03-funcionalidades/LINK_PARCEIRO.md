@@ -13,7 +13,7 @@ veio de um cliente RGBTech." E: "quero que de alguma forma o site mostre pra pes
 recebendo um desconto e que esse desconto fique claro".
 
 Decisões do dono: **10%**, em **todos os produtos** (o frete não muda), o clique vale **7 dias** no mesmo aparelho, aviso **no painel e
-por e-mail** a cada venda **paga** do parceiro, parceiros **cadastráveis** no painel (pensando no white-label).
+por e-mail** a cada venda **paga** do parceiro, parceiros **cadastráveis** no painel.
 
 Pedido seguinte do dono (20/12): "deixa isso de alguma maneira modular, para que eu consiga reaproveitar [...] ativar, desativar, escolher as
 posições dos banners, o que vai estar escrito, cor, porcentagem de desconto, tudo". **Nada da RGBTech fica no código**: ela é só a primeira

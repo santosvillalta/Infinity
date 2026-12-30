@@ -26,3 +26,25 @@ Dados inventados, ambiente local com provedores de teste. Plano: [`R-243_CLIQUES
 | Kit com cliques seguidos (só cobertura: não havia defeito) | passava | passa |
 
 A loja não tem brinde no carrinho, então não há o que testar com brinde.
+
+## Falhas de rede (depois da r296)
+
+| Cenário (computador e celular) | Antes | Depois |
+|---|---|---|
+| Gravação feita ao sair se perde: a linha avisa | falhava | passa |
+| Avançar sem internet: o carrinho fica na tela e se acerta quando a rede volta | falhava (página de erro) | passa |
+| Resposta perdida com o servidor lento: o número antigo não fica descoberto | falhava | passa |
+| Gravação que vale com a resposta perdida: sem aviso falso (guarda) | passava | passa |
+| Código de barras de produto ativo, na criação e na edição, inclusive dois ao mesmo tempo (banco) | erro cru do banco | diz de quem é |
+
+## Releitura além de 15 s (depois da r306)
+
+A página recarrega quando a releitura passa de 15 s; o aviso tem de continuar na tela depois.
+
+| Cenário (computador e celular) | Antes | Depois |
+|---|---|---|
+| Gravação perdida na saída, releitura além de 15 s: o aviso aparece depois da recarga | falhava | passa |
+| Carrinho aberto e sem resposta, releitura além de 15 s: o aviso continua depois da recarga | falhava | passa |
+| Gravação que valeu, releitura além de 15 s: a recarga não inventa aviso (guarda) | passava | passa |
+| Cada pedido demorando 1,5 s, 2,5 s e 3,5 s: o aviso aparece e fica | falhava em parte das rodadas (depende do tempo) | passa |
+| Releitura que termina enquanto se pergunta ao servidor: não recarrega | falhava em parte das rodadas | passa |

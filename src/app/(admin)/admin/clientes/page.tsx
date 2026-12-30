@@ -11,7 +11,7 @@ export const metadata = { title: "Clientes" };
 /**
  * CLIENTES, PR A (docs/05-seguranca/R-223_TELA_CLIENTES.md): números, gráficos e lista com busca, filtros, ordenação e páginas feitos
  * no banco. Só a Administração (`customers.overview`). Formulário GET sem JavaScript (funciona igual no celular; nada depende de hover).
- * Abrir fica registrado no histórico do painel (sem o texto buscado). Textos sem o nome da loja (recurso vendável a outras lojas).
+ * Abrir fica registrado no histórico do painel (sem o texto buscado). Textos sem o nome da loja.
  */
 const SIT: Record<CustomerSituation, { label: string; tone: "neutral" | "info" | "success" | "warning" }> = {
   sem_conta: { label: "Sem conta", tone: "info" }, falta_confirmar: { label: "Falta confirmar", tone: "warning" }, sumido: { label: "Sumido", tone: "warning" },

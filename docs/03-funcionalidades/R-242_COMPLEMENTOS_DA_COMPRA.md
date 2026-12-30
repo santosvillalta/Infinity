@@ -44,7 +44,7 @@ Reverter o PR. Sem banco e sem configuração nova fora do código.
 ## O que é só da Infinity
 
 Os arquivos da marca e o nome em `config/store.ts`. A frase "Seu carrinho na …" supõe um nome feminino ("a loja"). A imagem fixa de reserva
-tem o nome desenhado: outra loja precisa gerar a dela.
+tem o nome desenhado: se o nome mudar, é preciso gerar de novo.
 
 ## Fica de fora (listado para decidir)
 

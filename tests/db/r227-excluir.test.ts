@@ -204,6 +204,19 @@ describe("R-227 B2: o que acontece ao excluir", () => {
     const linhas = (await Planilha.getCatalogImportReport(admin, previa.importId)).rows;
     for (const sku of ["BARRAS-NOVO", outro.sku]) expect(linhas.find((r) => r.sku === sku)!.errors.join(" ")).toContain(frase);
   });
+  it("código de barras de um produto ativo: criar e editar dizem de quem é, mesmo com dois ao mesmo tempo", async () => {
+    const dono = await arquivado({ gtin: "7893333333333" });
+    const outro = await arquivado();
+    const frase = `Este código de barras já é do produto ${dono.sku}.`;
+    const novo = { kind: "simple", saleMode: "direct", baseUnit: "un" };
+    await expect(P.createProduct(admin, { ...novo, sku: "BAR-1", name: "Peça com o mesmo código", gtin: "7893333333333" })).rejects.toThrow(frase);
+    await expect(P.updateProduct(admin, outro.id, { gtin: "7893333333333" })).rejects.toThrow(frase);
+    await P.updateProduct(admin, dono.id, { gtin: "7893333333333" });   // o próprio código continua valendo
+
+    const corrida = await Promise.allSettled(["BAR-2", "BAR-3", "BAR-4"].map((sku) => P.createProduct(admin, { ...novo, sku, name: `Peça da corrida ${sku}`, gtin: "7894444444444" })));
+    expect(corrida.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    for (const r of corrida) if (r.status === "rejected") expect(String(r.reason.message)).toMatch(/^Este código de barras já é do produto BAR-[234]\.$/);
+  });
   it("os avisos calculados deixam de citar o produto excluído", async () => {
     const p = await arquivado(); const outro = await arquivado();
     const at = new Date(Date.now() - 3_600_000);

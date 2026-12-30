@@ -2,8 +2,7 @@
 
 > [Índice da documentação](../README.md) › **Arquitetura**
 
-> Mapa para manutenção futura e eventual produto/licenciamento. **Nada foi refatorado.** Multi-tenancy, billing SaaS,
-> isolamento por tenant e white-label NÃO serão implementados agora — só se registra o que não deve ser destruído.
+> Mapa para manutenção futura. **Nada foi refatorado.** Só se registra o que não deve ser destruído.
 > Classes: **CORE REUTILIZÁVEL** · **INFINITY-SPECIFIC** · **EXPERIMENTAL** · **FUTURE**.
 
 ## Módulos (`src/modules/*`)
@@ -45,7 +44,7 @@ CORE-compatível: payments (Mercado Pago), shipping (Melhor Envio, tabela própr
 5. **Armazenamento local em volume** para anexos privados (sem port S3 privado exercitado).
 
 ## FUTURE (não fazer agora)
-Multi-tenancy (tenant_id + RLS), billing SaaS, white-label (tema/copy por tenant), i18n/moeda configurável, motor de recomendação, marketplace novo.
+i18n/moeda configurável, motor de recomendação, marketplace novo.
 **Nota fiscal no lançamento: emitida à mão** (decisão do dono, 15/10/2026, sem confirmação do Sebrae — `docs/07-lancamento/NF_EMITIDA_A_MAO.md`; trava `FISCAL` com declaração, R-39). A NF-e automática (STAGE 27 — `NEXT_STEPS.md`; módulo fiscal próprio atrás de port/adapter do provedor emissor) é pós-lançamento.
 
 ## Regra para preservar a possibilidade
