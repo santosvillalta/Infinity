@@ -36,5 +36,49 @@ Regra do dono (29/12, via coordenação): **na dúvida, enviar** (aceitar rarame
 ### Reversão
 Reverter o PR. Sem migration; nenhuma linha gravada muda de formato. Linhas com `next_attempt_at` de 1 h à frente, se existirem, voltam a ser lidas pelo job normalmente depois desse prazo.
 
-## Parte B-2 (PR seguinte, empilhado neste)
-Gravar o aviso de pagamento aprovado (cliente) e de venda (dono) **na mesma transação** que liquida o pagamento, espaçar as tentativas até o teto de 48 h (sem migration) e mostrar no painel o que passou do teto. Ver `coordenacao/analises/R-241.md`.
+## Parte B-2 — o aviso nasce junto com o dinheiro (PR empilhado no B-1)
+
+### O defeito
+Depois que o banco confirma "pago", o código chamava, **fora da transação**, `sendOrderEmail(…, "payment_approved")` e `notifyOwnerSale(…)`, os dois com `.catch(() => undefined)`, e só quando o pagamento **acabou de mudar** (`settlement.moved`). Sem conexão naquele instante, o e-mail ao cliente não saía e **nada o lembrava depois** (o aviso repetido do provedor encontra o pedido já pago). Se o provedor de e-mail falhava, o `sendOrderEmail` só gravava `email.failed` e também não havia nova tentativa. O pedido ficava certo; o aviso, não.
+
+### O que muda
+1. **Na transação da liquidação** (`settleApprovedPayment`, quando o pedido vira pago **e** há estoque) entram até três linhas na fila `notification_deliveries`, com `INSERT … ON CONFLICT DO NOTHING` (chave repetida **não** lança erro e não derruba a transação do pagamento): `order.payment_approved:<pedido>` (cliente), `owner.sale:<pedido>` (dono, só se houver e-mail do dono) e `owner.partner_sale:<pedido>` (parceiro com aviso ligado). As chaves do dono são as mesmas de hoje.
+2. **Logo depois do commit** o envio é tentado (como antes), cada aviso **independente** dos outros (a falha de um não segura o outro). Se falhar ou o processo cair, o job `retry-notifications` cumpre.
+3. O e-mail do cliente passa a sair por `deliver()` (template `order_payment_approved`), montado na hora com **a mesma função** que `sendOrderEmail` usa (`buildOrderEmail`, extraída sem mudar uma vírgula). O registro `email.sent.payment_approved` na auditoria continua sendo gravado; se já existir (versão antiga), o cliente **não** recebe outro.
+4. O caminho "exceção de estoque resolvida depois" (`payment-exceptions.service.ts`) grava as **mesmas chaves** na transação da resolução: um aviso por pedido, venha de onde vier.
+5. **Pedido que deixou de estar pago não envia**: na hora do envio, só `paid`, `preparing`, `shipped` e `delivered` saem; cancelado, estornado ou aguardando pagamento terminam em `failed/entity_missing` (código que já existe para "o aviso deixou de valer"), sem e-mail. Titular removido/anonimizado e pedido sem e-mail: `failed/no_recipient`, sem e-mail (e `email.skipped` na auditoria como antes).
+6. **Teto de 48 h e tentativas espaçadas** (só avisos de pedido pago; os demais mantêm 4 tentativas): esperas de 5 min, 15 min, 1 h, 3 h, 6 h, 12 h e 24 h, sempre dentro de 48 h do nascimento do aviso (`orderNoticeRetry` em `config/support.ts`). Passou das 48 h sem sair: o job **não envia mais**, deixa a linha como `failed` (visível), a tira da fila e grava `notification.expired` na auditoria do pedido. Nada some.
+
+### Remetente de console
+A fila **não finge envio**: com o remetente de console (desenvolvimento, sem provedor configurado) o aviso fica `failed/not_configured` e é tentado de novo até as 48 h — o envio antigo "simulava" e gravava `simulated: true`. Em produção com o provedor configurado nada muda; sem provedor, o aviso do cliente agora fica **visível** em vez de parecer enviado.
+
+### Sem migration
+A tabela tem `CHECK` nos códigos de erro (`not_configured, send_failed, no_recipient, no_public_url, entity_missing`). Por isso o B-2 **não cria código novo**: "deixou de valer" usa `entity_missing` (já é o que o aviso de venda ao dono usa) e "passou do teto" usa `failed/send_failed` com `next_attempt_at` marcado como encerrado e a auditoria `notification.expired`. Códigos próprios (`not_applicable`, `expired`) pedem uma migration de uma linha no `CHECK`; fica como melhoria, junto com o painel.
+
+### Impacto
+- Toca **pagamento e pedido** (a transação que liquida), dados pessoais em trânsito e a fila. Revisão independente **e financeira** obrigatórias.
+- Tempo extra dentro do *lock* do pedido: uma leitura do e-mail do dono, uma do parceiro e uma inserção de até 3 linhas. Se a inserção falhar, a transação inteira volta e o pagamento é refeito pelo aviso do provedor (comportamento já existente para o resto da liquidação).
+- Pedido não pago, pedido sem estoque (`stockMissing`) e pedido cancelado **não** geram linha (como hoje não geravam e-mail).
+- `recordPurchase` (analytics) não muda.
+- Textos dos e-mails **não mudam**.
+
+### Cenários de falha (tests/db/r241-b2-aviso-no-pagamento.test.ts)
+| Cenário | Antes | Depois |
+|---|---|---|
+| provedor de e-mail fora na hora do pagamento, volta depois | cliente nunca recebe | sai pelo job |
+| processo cai depois do commit (nada enviado) | cliente nunca recebe | as linhas já existem; o job envia |
+| webhook repetido / dois webhooks juntos | 1 | 1 |
+| pedido cancelado antes do envio | (e-mail já tinha saído) | nada sai; `failed/entity_missing` |
+| titular removido / sem e-mail | pula | pula (`no_recipient`), sem e-mail |
+| estoque faltando | nenhum aviso | nenhum aviso e nenhuma linha; depois de resolvida a exceção, 1 de cada, mesma chave |
+| um aviso falha, o outro não | — | o outro sai |
+| passou de 48 h | — | não envia, fica visível, `notification.expired` |
+| tentativas espaçadas | 4 em ~20 min | até 7 em 48 h |
+| registro antigo `email.sent.payment_approved` | — | cliente não recebe de novo |
+| texto do e-mail | — | idêntico ao de `sendOrderEmail` |
+
+### Reversão
+Reverter o PR (sem migration). Linhas já gravadas ficam inertes: o código antigo trata template desconhecido como `entity_missing` e não envia; as chaves `owner.*` continuam as mesmas, então nada sai em dobro na troca.
+
+### O que fica para o painel (B-3, espera o "sim" do dono)
+Mostrar para a equipe os avisos de pedido que não saíram ou passaram do teto de 48 h. Precisa de texto novo de tela; não entra neste PR.

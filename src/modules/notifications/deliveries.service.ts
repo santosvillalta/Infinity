@@ -19,10 +19,19 @@ import { publicBaseUrl, staffConversationEmail, supportTemplates, type SupportTe
 import { loadEmailBrand } from "./email-brand";
 import { staffCustomerLink, staffLinkInAccount, staffTargetForCase } from "@/modules/support/staff-target";
 import { isAlertTemplate, renderAlertDelivery } from "@/modules/security-alerts/alerts.service";
+import { ORDER_PAID_TEMPLATE, ORDER_PAID_TEMPLATES, isOrderPaidTemplate } from "./order-notices";
 
 type Tx = Prisma.TransactionClient;
 export type DeliveryError = "not_configured" | "send_failed" | "no_recipient" | "no_public_url" | "entity_missing";
 const RETRYABLE: DeliveryError[] = ["send_failed", "not_configured"];
+/** Marca "encerrado por idade" (R-241 B-2): data no fim dos tempos — a linha sai da fila do job e continua visível como `failed`. */
+const EXPIRED_AT = new Date("9999-12-31T00:00:00.000Z");
+/** Espera até a próxima tentativa depois da `attempts`-ésima: avisos de pedido pago crescem até 24 h; os demais ficam em `minDelayMs`. */
+export function retryDelayMs(template: string, attempts: number) {
+  if (!isOrderPaidTemplate(template)) return supportConfig.emailRetry.minDelayMs;
+  const d = supportConfig.orderNoticeRetry.delaysMs;
+  return d[Math.min(Math.max(attempts, 1), d.length) - 1];
+}
 
 /**
  * Enfileira (idempotente pelo `eventKey`). Chame DENTRO da transação que criou o fato. `owner_product_doubt` = aviso à LOJA de uma
@@ -78,7 +87,6 @@ export async function deliver(id: string, opts: { force?: boolean; now?: Date; r
   // R-241 B-1: a linha fica reservada por `sendLockMs` (1 h) ENQUANTO o envio acontece. Se o e-mail sair e a gravação de "enviado" não
   // for possível, o job não reenvia na hora; se o envio falhar de verdade, `fail()` traz a linha de volta para `minDelayMs` (5 min).
   const next = new Date(now.getTime() + supportConfig.emailRetry.sendLockMs);
-  const backAt = new Date(now.getTime() + supportConfig.emailRetry.minDelayMs);
   // claim atômico: duas chamadas simultâneas (pós-commit + job) → só uma passa
   const claimed = await db.$queryRaw<{ id: string; template: string; entity_id: string; event_key: string; attempts: number }[]>`
     UPDATE notification_deliveries SET attempts = attempts + 1, next_attempt_at = ${next}, updated_at = ${now}
@@ -87,12 +95,13 @@ export async function deliver(id: string, opts: { force?: boolean; now?: Date; r
   const d = claimed[0];
   if (!d) return "skipped";
   const fail = async (code: DeliveryError, provider: string | null = null) => {
-    await db.notificationDelivery.update({ where: { id: d.id }, data: { status: "failed", lastError: code, provider, nextAttemptAt: backAt, updatedAt: new Date() } });
+    await db.notificationDelivery.update({ where: { id: d.id }, data: { status: "failed", lastError: code, provider, nextAttemptAt: new Date(now.getTime() + retryDelayMs(d.template, d.attempts)), updatedAt: new Date() } });
     console.warn(`[entrega] ${d.template} falhou: ${code}`);                       // só template + código (sem PII)
     return "failed" as const;
   };
   // avisos para o DONO: venda e pedido de orçamento (`owner_*`, módulo próprio, import tardio) e alertas de segurança (`alert_*`, lê a auditoria); o resto é do atendimento
-  const r = await (d.template.startsWith("owner_")
+  const r = await (d.template === ORDER_PAID_TEMPLATE ? import("./order-notices").then((m) => m.renderOrderPaidNotice(d.entity_id))
+    : d.template.startsWith("owner_")
     ? import("./owner-notices").then((m) => (m.isOwnerTemplate(d.template) ? m.renderOwnerNotice(d.template, d.entity_id) : { error: "entity_missing" as const }))
     : isAlertTemplate(d.template) ? renderAlertDelivery(d.template, d.entity_id, d.event_key)
     // perguntas públicas (PR 2): avisos ao cliente, sem o texto (product-feedback/question-notices.ts)
@@ -100,13 +109,18 @@ export async function deliver(id: string, opts: { force?: boolean; now?: Date; r
     : d.template.startsWith("review_") ? import("@/modules/product-feedback/review-notices").then((m) => (m.isReviewTemplate(d.template) ? m.renderReviewNotice(d.template, d.entity_id) : { error: "entity_missing" as const }))
     : d.template.startsWith("product_question_") ? import("@/modules/product-feedback/question-notices").then((m) => (m.isQuestionTemplate(d.template) ? m.renderQuestionNotice(d.template, d.entity_id) : { error: "entity_missing" as const }))
     : renderSupport(d.template as SupportTemplate, d.entity_id, d.event_key)).catch(() => ({ error: "send_failed" as const }));
+  if ("alreadySent" in r) {                                                          // o envio antigo já avisou este pedido: fecha a linha, sem e-mail
+    await db.notificationDelivery.update({ where: { id: d.id }, data: { status: "sent", provider: "audit", lastError: null, sentAt: new Date(), updatedAt: new Date() } }).catch(() => undefined);
+    return "skipped";
+  }
   if ("error" in r && r.error) return fail(r.error);
   if (!("to" in r) || !r.to || !r.mail) return fail("send_failed");
   const sender = getEmailSender();
   if (sender.id === "console") return fail("not_configured", "console");
   // 1) ENVIO: só aqui uma falha é "falha de envio" (recuperável)
+  let providerId: string | null = null;
   try {
-    await sender.send({ to: r.to, ...r.mail, idempotencyKey: deliveryIdempotencyKey(d.event_key, { to: r.to, subject: r.mail.subject, text: r.mail.text }) });
+    providerId = (await sender.send({ to: r.to, ...r.mail, idempotencyKey: deliveryIdempotencyKey(d.event_key, { to: r.to, subject: r.mail.subject, text: r.mail.text }) })).id;
   } catch {
     return fail("send_failed", sender.id);
   }
@@ -115,6 +129,7 @@ export async function deliver(id: string, opts: { force?: boolean; now?: Date; r
   for (let i = 0; i <= waits.length; i++) {
     try {
       await db.notificationDelivery.update({ where: { id: d.id }, data: { status: "sent", provider: sender.id, lastError: null, sentAt: new Date(), updatedAt: new Date() } });
+      if (d.template === ORDER_PAID_TEMPLATE) await import("./order-notices").then((m) => m.recordOrderPaidSent(d.entity_id, r.to, sender.id, providerId)).catch(() => undefined);
       return "sent";
     } catch {
       if (i < waits.length) await sleep(waits[i]);
@@ -125,11 +140,30 @@ export async function deliver(id: string, opts: { force?: boolean; now?: Date; r
   return "sent";
 }
 
-/** Job `retry-notifications`: pendentes esquecidas (processo caiu antes do envio) e falhas recuperáveis, com teto de tentativas. */
-export async function retryDeliveries(now = new Date()) {
-  const due = await db.notificationDelivery.findMany({
-    where: { nextAttemptAt: { lte: now }, attempts: { lt: supportConfig.emailRetry.maxAttempts },
+/**
+ * Avisos de pedido pago que passaram do teto de idade sem sair: deixam de ser tentados, ficam `failed` (visíveis) e a auditoria do pedido
+ * recebe `notification.expired` (uma vez por aviso). Nada some, nada sai atrasado demais (decisão do dono, 29/12: 48 h).
+ */
+async function expireStaleOrderNotices(now: Date) {
+  const cutoff = new Date(now.getTime() - supportConfig.orderNoticeRetry.maxAgeMs);
+  const stale = await db.notificationDelivery.findMany({
+    where: { template: { in: [...ORDER_PAID_TEMPLATES] }, createdAt: { lt: cutoff }, nextAttemptAt: { lt: EXPIRED_AT },
       OR: [{ status: "pending" }, { status: "failed", lastError: { in: RETRYABLE } }] },
+    take: supportConfig.emailRetry.batch, select: { id: true, template: true, entityId: true } });
+  for (const x of stale) {
+    await db.notificationDelivery.update({ where: { id: x.id }, data: { status: "failed", lastError: "send_failed", nextAttemptAt: EXPIRED_AT, updatedAt: now } });
+    await audit({ actorType: "system", action: "notification.expired", entityType: "order", entityId: x.entityId, after: { template: x.template } }).catch(() => undefined);
+  }
+}
+
+/** Job `retry-notifications`: pendentes esquecidas (processo caiu antes do envio) e falhas recuperáveis. Avisos de pedido pago: até 48 h, esperas crescentes; os demais: teto de tentativas. */
+export async function retryDeliveries(now = new Date()) {
+  await expireStaleOrderNotices(now).catch(() => undefined);
+  const cutoff = new Date(now.getTime() - supportConfig.orderNoticeRetry.maxAgeMs);
+  const due = await db.notificationDelivery.findMany({
+    where: { nextAttemptAt: { lte: now }, AND: [
+      { OR: [{ status: "pending" }, { status: "failed", lastError: { in: RETRYABLE } }] },
+      { OR: [{ template: { notIn: [...ORDER_PAID_TEMPLATES] }, attempts: { lt: supportConfig.emailRetry.maxAttempts } }, { template: { in: [...ORDER_PAID_TEMPLATES] }, createdAt: { gte: cutoff } }] }] },
     orderBy: { nextAttemptAt: "asc" }, take: supportConfig.emailRetry.batch, select: { id: true } });
   const out = { sent: 0, failed: 0, skipped: 0 };
   for (const x of due) out[await deliver(x.id, { now })] += 1;

@@ -149,6 +149,12 @@ export const supportConfig = {
    * envio está em andamento (só se o envio falhar de verdade ela volta para `minDelayMs`; se o processo cair no meio, o aviso
    * atrasa até esse prazo, nunca some); `recordRetryMs` = esperas para repetir SÓ a gravação de "enviado" quando o e-mail já saiu.
    */
+  /**
+   * R-241 B-2 — avisos de PEDIDO PAGO (pagamento aprovado ao cliente, venda ao dono e ao parceiro): nascem junto com o pagamento e são
+   * tentados até `maxAgeMs` (48 h, decisão do dono 29/12) com esperas crescentes (`delaysMs`, a última vale para as seguintes).
+   * Passou do teto: não envia mais, fica visível (`failed`) e registra `notification.expired`. Os demais avisos seguem em `emailRetry`.
+   */
+  orderNoticeRetry: { maxAgeMs: 48 * 60 * 60_000, delaysMs: [5, 15, 60, 180, 360, 720, 1440].map((m) => m * 60_000) as readonly number[] },
   emailRetry: { maxAttempts: 4, minDelayMs: 5 * 60_000, batch: 25, sendLockMs: 60 * 60_000, recordRetryMs: [2_000, 10_000, 30_000] as readonly number[] },
   /**
    * "Falar com o cliente" (conversa iniciada pela loja — docs/03-funcionalidades/FALAR_COM_O_CLIENTE.md §3): enquanto o cliente

@@ -1,0 +1,29 @@
+# R-241 B-2 — tests/db/r241-b2-aviso-no-pagamento.test.ts contra o código de ANTES (B-1, antes do B-2): 12 dos 13 casos falham.
+# O que passa (o do dono falha e o do cliente sai) é de proteção e continua passando depois.
+   × R-241 B-2 — o aviso nasce junto com o pagamento > provedor de e-mail FORA na hora do pagamento: pedido pago, avisos na fila; quando o provedor volta, o job manda o do cliente e o do dono, uma vez 1374ms
+     → expected undefined to be truthy
+   × R-241 B-2 — o aviso nasce junto com o pagamento > o processo/banco cai DEPOIS do commit (nem o claim do envio acontece): as linhas já existem e o job cumpre 427ms
+     → expected 1 to be greater than or equal to 2
+   × R-241 B-2 — o aviso nasce junto com o pagamento > aviso repetido do provedor e dois pagamentos aprovados ao mesmo tempo: 1 e-mail ao cliente e 1 ao dono 547ms
+     → expected [] to have a length of 1 but got +0
+   × R-241 B-2 — o aviso nasce junto com o pagamento > o e-mail do cliente é IDÊNTICO ao do envio antigo (mesma função de montagem) 474ms
+     → buildOrderEmail is not a function
+   × R-241 B-2 — o aviso nasce junto com o pagamento > registro antigo `email.sent.payment_approved` (versão anterior já avisou): o cliente NÃO recebe outro e a linha fecha como enviada 549ms
+     → expected undefined to be 'sent' // Object.is equality
+   × R-241 B-2 — o que NÃO pode sair > pedido CANCELADO antes de o aviso sair: nada é enviado (cliente nem dono) e a linha fica visível com código 477ms
+     → expected undefined to match object { status: 'failed', …(1) }
+   × R-241 B-2 — o que NÃO pode sair > titular removido (e-mail anonimizado): nada sai e não vira falha de envio 477ms
+     → expected undefined to match object { status: 'failed', …(1) }
+   × R-241 B-2 — o que NÃO pode sair > estoque faltando: nenhuma linha de aviso; depois de resolvida a exceção, 1 e-mail de cada, pela mesma chave 606ms
+     → expected [ 'owner.sale' ] to deeply equal [ 'order.payment_approved', …(1) ]
+   × R-241 B-2 — o que NÃO pode sair > dono sem e-mail configurado: só o aviso do cliente é gravado 419ms
+     → expected [] to deeply equal [ 'order.payment_approved' ]
+   ✓ R-241 B-2 — os dois avisos são independentes > o do DONO falha e o do cliente sai; depois o do dono sai pelo job 632ms
+   × R-241 B-2 — os dois avisos são independentes > o do CLIENTE falha e o do dono sai 698ms
+     → expected undefined to match object { status: 'failed', …(1) }
+   × R-241 B-2 — tentativas espaçadas até o teto de 48 h > o intervalo cresce (5 min, 15 min, 1 h, 3 h…) e passa das 4 tentativas de antes 497ms
+     → linha do cliente ausente
+   × R-241 B-2 — tentativas espaçadas até o teto de 48 h > depois de 48 h o job NÃO envia mais, deixa a linha visível (failed) e registra `notification.expired` uma única vez 533ms
+     → expected [ { …(5) } ] to have a length of +0 but got 1
+⎯⎯⎯⎯⎯⎯ Failed Tests 12 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  12 failed | 1 passed (13)

@@ -45,7 +45,8 @@ class FakeGateway implements PaymentGateway {
   verifyWebhook() { return { valid: false, externalEventId: null, resourceId: null }; }
 }
 const fake = new FakeGateway();
-const mailer = new ConsoleEmailSender();
+// R-241 B-2: o aviso de "pagamento aprovado" passa pela fila, que NÃO finge envio com o remetente de console; remetente de teste que guarda as mensagens
+const mailer = Object.assign(new ConsoleEmailSender(), { id: "teste" });
 let pix = ""; let off100 = "";
 
 async function novoPedido(email: string, pagar = true) {
