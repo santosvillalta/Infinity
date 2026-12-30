@@ -1,0 +1,45 @@
+# R-241 B-1 acertos r288 — os mesmos testes contra o código de DEPOIS: passam. Vizinhos (um arquivo por vez, banco de teste local):
+ ✓ tests/db/r241-b1-r288.test.ts (9 tests)
+   ✓ R-241 B-1 r288 B1 — quem chama não fica preso nas novas tentativas de gravar > gravação de 'enviado' falhando de vez: UM aviso termina em até ~4 s (antes: ~42 s) e o e-mail saiu uma vez
+   ✓ R-241 B-1 r288 B1 — quem chama não fica preso nas novas tentativas de gravar > a tarefa da fila respeita o teto de tempo por rodada: 3 avisos vencidos, teto estourado no 1º → os outros ficam para a próxima rodada, in
+   ✓ R-241 B-1 r288 B3 — a chave do provedor considera também o HTML e os cabeçalhos > na fila: a parte visual mudou entre duas tentativas (resposta perdida) → chave NOVA, o provedor não responde 409 e o aviso não fica '
+   ✓ R-241 B-1 r288 B2 — convite para avaliar: a mesma mensagem a cada montagem > resposta perdida: o convite montado de novo tem o MESMO texto e a MESMA chave → o provedor barra e sai 1 convite só
+   ✓ R-241 B-1 r288 B2 — convite para avaliar: a mesma mensagem a cada montagem > a validade do link parte da CRIAÇÃO do aviso (30 dias) e o prazo do cliente não encurta no envio imediato
+   ✓ R-241 B-1 r288 B2 — convite para avaliar: a mesma mensagem a cada montagem > convite reenviado pela fila horas depois: o link continua válido para o cliente, nunca vale mais que 30 dias à frente
+ ✓ tests/db/r241-b1-deliver.test.ts (8 tests)
+   ✓ R-241 B-1 — enviado e não gravado NÃO é falha de envio > envio ok e a gravação de 'enviado' cai UMA vez: a gravação é repetida e sai 1 e-mail só
+ ✓ tests/db/r241-b1-r288-ml.test.ts (4 tests)
+ ✓ src/integrations/email/__tests__/resend-idempotency.test.ts (5 tests)
+ ✓ src/integrations/email/__tests__/outbox-message.test.ts (3 tests)
+ Test Files  5 passed (5)
+      Tests  29 passed (29)
+--- vizinhos
+=== stage26-support
+ Test Files  1 passed (1)
+      Tests  24 passed (24)
+=== owner-sale-notice
+ Test Files  1 passed (1)
+      Tests  14 passed (14)
+=== security-alerts
+ Test Files  1 passed (1)
+      Tests  27 passed (27)
+=== review-invites
+ Test Files  1 passed (1)
+      Tests  47 passed (47)
+=== ml-sale-notice
+ Test Files  1 passed (1)
+      Tests  14 passed (14)
+=== staff-conversation-review
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+=== product-questions
+ Test Files  1 passed (1)
+      Tests  23 passed (23)
+=== r231-pedido-repetido
+ Test Files  1 passed (1)
+      Tests  37 passed (37)
+=== r229-ml-sales-import
+ Test Files  1 passed (1)
+      Tests  26 passed (26)
+ Test Files  60 passed (60)
+      Tests  582 passed | 100 skipped (682)

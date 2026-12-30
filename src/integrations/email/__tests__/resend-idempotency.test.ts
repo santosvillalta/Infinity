@@ -33,6 +33,13 @@ describe("deliveryIdempotencyKey", () => {
     expect(deliveryIdempotencyKey("order.paid:1", m)).not.toBe(deliveryIdempotencyKey("order.paid:1", { ...m, to: "bia@exemplo.com" }));
     expect(deliveryIdempotencyKey("order.paid:1", m)).not.toBe(deliveryIdempotencyKey("order.paid:2", m));
   });
+  it("r288 B3: HTML e cabeçalhos também entram na chave (e a ordem dos cabeçalhos não)", () => {
+    const base = { ...m, html: "<p>a</p>", headers: { "A-Um": "1", "B-Dois": "2" } };
+    const k = deliveryIdempotencyKey("order.paid:1", base);
+    expect(deliveryIdempotencyKey("order.paid:1", { ...base, html: "<p>b</p>" })).not.toBe(k);
+    expect(deliveryIdempotencyKey("order.paid:1", { ...base, headers: { "A-Um": "1", "B-Dois": "3" } })).not.toBe(k);
+    expect(deliveryIdempotencyKey("order.paid:1", { ...base, headers: { "B-Dois": "2", "A-Um": "1" } })).toBe(k);
+  });
   it("não revela o destinatário, cabe em 256 caracteres mesmo com event_key longa e usa só caracteres simples", () => {
     const k = deliveryIdempotencyKey("x".repeat(500), m);
     expect(k.length).toBeLessThanOrEqual(256);
