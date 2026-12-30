@@ -4,7 +4,7 @@ Pedido do dono (15/10/2026), inspirado no e-mail "Prepare o pacote e imprima a e
 pagamento** (o aviso sai no mesmo ponto em que o pedido vira pago) → rito completo: este documento (impacto, falhas e rollback)
 vem **antes** do código; teste antes; revisão independente; capturas do e-mail em `coordenacao/capturas/aviso-venda/`.
 
-> **Fila de envio (R-241):** o aviso que já saiu não sai de novo quando a gravação de "enviado" falha, o provedor recebe uma chave de idempotência, e o aviso de venda (junto com o "pagamento aprovado" do cliente) é gravado NA transação que liquida o pagamento — se o envio falhar ou o processo cair, o job cumpre por até 48 h. Ver `AVISOS_FILA_DE_ENVIO.md`.
+> **Fila de envio (R-241):** o aviso que já saiu não sai de novo quando a gravação de "enviado" falha, o provedor recebe uma chave de idempotência, e o aviso de venda (junto com o "pagamento aprovado" do cliente) é gravado logo DEPOIS do commit do pagamento (um problema no aviso nunca segura nem desfaz o pagamento) — se a gravação ou o envio falharem, ou o processo cair, o job grava o que faltou e cumpre por até 48 h. Ver `AVISOS_FILA_DE_ENVIO.md`.
 
 ## 1. O que o dono recebe
 

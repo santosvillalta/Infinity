@@ -157,7 +157,16 @@ export const supportConfig = {
    * tentados até `maxAgeMs` (48 h, decisão do dono 29/12) com esperas crescentes (`delaysMs`, a última vale para as seguintes).
    * Passou do teto: não envia mais, fica visível (`failed`) e registra `notification.expired`. Os demais avisos seguem em `emailRetry`.
    */
-  orderNoticeRetry: { maxAgeMs: 48 * 60 * 60_000, delaysMs: [5, 15, 60, 180, 360, 720, 1440].map((m) => m * 60_000) as readonly number[] },
+  orderNoticeRetry: {
+    maxAgeMs: 48 * 60 * 60_000, delaysMs: [5, 15, 60, 180, 360, 720, 1440].map((m) => m * 60_000) as readonly number[],
+    /**
+     * r291: o aviso NUNCA segura nem desfaz um pagamento. A gravação (depois do commit) tem espera curta pela trava (`lockTimeoutMs`) e pela
+     * conexão livre (`enqueueMs`, total); a tentativa de envio na hora tem `deliverMs`. Estourou → a tarefa grava/envia depois.
+     */
+    afterCommit: { lockTimeoutMs: 1_000, enqueueMs: 2_000, deliverMs: 3_000 },
+    /** quantos pedidos sem aviso a tarefa completa por rodada */
+    sweepBatch: 25,
+  },
   emailRetry: { maxAttempts: 4, minDelayMs: 5 * 60_000, batch: 25, sendLockMs: 60 * 60_000, recordRetryMs: [2_000] as readonly number[], workerBudgetMs: 30_000 },
   /**
    * "Falar com o cliente" (conversa iniciada pela loja — docs/03-funcionalidades/FALAR_COM_O_CLIENTE.md §3): enquanto o cliente

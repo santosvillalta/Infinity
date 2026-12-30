@@ -2,7 +2,7 @@
  * Avisos por e-mail para o DONO (docs/03-funcionalidades/AVISO_DE_VENDA.md): NOVA VENDA (no mesmo ponto em que o pedido vira
  * pago e sai o "pagamento aprovado" ao cliente) e NOVO PEDIDO de orçamento/manutenção (opção, ligada por padrão).
  *  - Uma vez por evento: fila de avisos da Etapa 26 (`notification_deliveries`, `event_key` único + claim atômico + retry).
- *  - Venda ao dono e ao parceiro: gravada NA transação do pagamento (`order-notices.ts`, R-241 B-2) e enviada depois do commit; falha de envio
+ *  - Venda ao dono e ao parceiro: gravada logo DEPOIS do commit do pagamento (`order-notices.ts`, R-241 B-2/r291; a tarefa completa o que faltar) e enviada em seguida; falha de envio
  *    nunca mexe em pedido, pagamento ou estoque. `notifyOwnerSale` (chamada direta pós-commit) continua para reparo e testes, com as mesmas chaves.
  *  - Montado na hora do envio, lendo o estado atual. Do cliente, só cidade/UF; nunca nome, endereço, contato, documento ou
  *    texto livre (orçamento).

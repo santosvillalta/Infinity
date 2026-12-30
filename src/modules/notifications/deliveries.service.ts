@@ -19,7 +19,7 @@ import { publicBaseUrl, staffConversationEmail, supportTemplates, type SupportTe
 import { loadEmailBrand } from "./email-brand";
 import { staffCustomerLink, staffLinkInAccount, staffTargetForCase } from "@/modules/support/staff-target";
 import { isAlertTemplate, renderAlertDelivery } from "@/modules/security-alerts/alerts.service";
-import { ORDER_PAID_TEMPLATE, ORDER_PAID_TEMPLATES, isOrderPaidTemplate } from "./order-notices";
+import { ORDER_PAID_TEMPLATE, ORDER_PAID_TEMPLATES, isOrderPaidTemplate, sweepMissingOrderNotices } from "./order-notices";
 
 type Tx = Prisma.TransactionClient;
 export type DeliveryError = "not_configured" | "send_failed" | "no_recipient" | "no_public_url" | "entity_missing";
@@ -97,10 +97,18 @@ export async function deliver(id: string, opts: { force?: boolean; now?: Date; r
   const d = claimed[0];
   if (!d) return "skipped";
   const fail = async (code: DeliveryError, provider: string | null = null) => {
+    // r291 M2: o dono volta a ser alertado quando o e-mail de pagamento aprovado do cliente falha (antes: `email.failed` do envio direto). Uma vez por aviso, sem destinatário.
+    if (d.template === ORDER_PAID_TEMPLATE && d.attempts === 1 && (code === "send_failed" || code === "not_configured"))
+      await audit({ actorType: "system", action: "email.failed", entityType: "order", entityId: d.entity_id, after: { kind: "payment_approved", error: code } }).catch(() => undefined);
     await db.notificationDelivery.update({ where: { id: d.id }, data: { status: "failed", lastError: code, provider, nextAttemptAt: new Date(now.getTime() + retryDelayMs(d.template, d.attempts)), updatedAt: new Date() } });
     console.warn(`[entrega] ${d.template} falhou: ${code}`);                       // só template + código (sem PII)
     return "failed" as const;
   };
+  // r291 B1: estorno ou cancelamento em andamento → reserva o aviso e volta depois (nada de e-mail; não é falha)
+  if (isOrderPaidTemplate(d.template) && (await import("./order-notices").then((m) => m.orderNoticeHold(d.entity_id)))) {
+    await db.notificationDelivery.update({ where: { id: d.id }, data: { nextAttemptAt: new Date(now.getTime() + retryDelayMs(d.template, d.attempts)), updatedAt: new Date() } }).catch(() => undefined);
+    return "skipped";
+  }
   // avisos para o DONO: venda e pedido de orçamento (`owner_*`, módulo próprio, import tardio) e alertas de segurança (`alert_*`, lê a auditoria); o resto é do atendimento
   const r = await (d.template === ORDER_PAID_TEMPLATE ? import("./order-notices").then((m) => m.renderOrderPaidNotice(d.entity_id))
     : d.template.startsWith("owner_")
@@ -154,14 +162,18 @@ async function expireStaleOrderNotices(now: Date) {
       OR: [{ status: "pending" }, { status: "failed", lastError: { in: RETRYABLE } }] },
     take: supportConfig.emailRetry.batch, select: { id: true, template: true, entityId: true } });
   for (const x of stale) {
-    await db.notificationDelivery.update({ where: { id: x.id }, data: { status: "failed", lastError: "send_failed", nextAttemptAt: EXPIRED_AT, updatedAt: now } });
-    await audit({ actorType: "system", action: "notification.expired", entityType: "order", entityId: x.entityId, after: { template: x.template } }).catch(() => undefined);
+    // r291 O2: encerrar a linha e registrar o vencimento são UMA coisa só: se o registro falhar nada muda e a próxima rodada repete
+    await db.$transaction(async (tx) => {
+      await tx.notificationDelivery.update({ where: { id: x.id }, data: { status: "failed", lastError: "send_failed", nextAttemptAt: EXPIRED_AT, updatedAt: now } });
+      await audit({ actorType: "system", action: "notification.expired", entityType: "order", entityId: x.entityId, after: { template: x.template } }, tx);
+    }).catch(() => undefined);
   }
 }
 
 /** Job `retry-notifications`: pendentes esquecidas (processo caiu antes do envio) e falhas recuperáveis. Avisos de pedido pago: até 48 h, esperas crescentes; os demais: teto de tentativas. */
 export async function retryDeliveries(now = new Date(), opts: { budgetMs?: number } = {}) {
   await expireStaleOrderNotices(now).catch(() => undefined);
+  await sweepMissingOrderNotices(now);                                    // r291: completa o aviso que não chegou a ser gravado (nunca lança)
   const cutoff = new Date(now.getTime() - supportConfig.orderNoticeRetry.maxAgeMs);
   const due = await db.notificationDelivery.findMany({
     where: { nextAttemptAt: { lte: now }, AND: [

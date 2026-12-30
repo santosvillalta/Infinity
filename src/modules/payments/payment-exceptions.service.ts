@@ -18,7 +18,7 @@ import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { allocateOrderStock } from "@/modules/inventory/inventory.service";
-import { deliverOrderPaidNotices, enqueueOrderPaidNotices } from "@/modules/notifications/order-notices";
+import { noticesAfterPayment } from "@/modules/notifications/order-notices";
 import type { PaymentExceptionKind } from "@config/payments";
 
 type Tx = Prisma.TransactionClient;
@@ -78,12 +78,11 @@ export async function allocateStockForException(user: SessionUser, exceptionId: 
     await tx.paymentException.update({ where: { id: exceptionId }, data: { status: "resolved", resolution: "stock_allocated", resolvedBy: user.id, resolvedAt: new Date() } });
     await audit({ actorType: "user", actorId: user.id, action: "payment.exception.resolved.paid_without_stock", entityType: "order", entityId: head.orderId,
       after: { exceptionId, resolution: "stock_allocated", reacquired: a.reacquired } }, tx);
-    await enqueueOrderPaidNotices(tx, head.orderId);                       // R-241 B-2: o aviso que foi segurado nasce junto com a resolução (mesmas chaves do pagamento)
     return { resolved: true, already: false, missing: [] };
   });
   // agora sim o pedido pode ser atendido: o aviso de pagamento aprovado (que foi segurado) sai uma única vez
   if (r.resolved) {
-    await deliverOrderPaidNotices(head.orderId).catch(() => undefined);        // cliente + dono (+ parceiro), no mesmo ponto, uma vez cada
+    await noticesAfterPayment(head.orderId);        // r291: grava (espera curta) e envia cliente + dono (+ parceiro), uma vez cada; se falhar, a tarefa completa contando da resolução
   }
   return r;
 }

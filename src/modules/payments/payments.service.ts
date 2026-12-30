@@ -26,7 +26,7 @@ import { isProductionRuntime } from "@/lib/runtime-guard";
 import { randomUUID } from "node:crypto";
 import { completeApprovedCancellations, reconcileRefundsForPayment, requestRefund } from "./refunds.service";
 import { nextCreationReconcileAt, reconcilePaymentCreation, reconcilePendingCreations } from "./payment-creation.service";
-import { deliverOrderPaidNotices, enqueueOrderPaidNotices } from "@/modules/notifications/order-notices";
+import { noticesAfterPayment } from "@/modules/notifications/order-notices";
 import { canAccessOrder, type OrderAccess } from "@/modules/orders/order-access";
 import { assertOrderPayable } from "@/modules/orders/order-tombstone";
 import { GatewayCallError, type PaymentGateway, type PaymentResult, type PaymentStatusResult } from "./ports/payment-gateway";
@@ -144,9 +144,8 @@ async function settleApprovedPayment(tx: Tx, orderId: string, paymentId: string,
     // Pix/boleto pago depois de a reserva expirar, com estoque ainda disponível: realocado atomicamente (visível no histórico)
     await audit({ actorType: "system", action: "order.paid.stock_reacquired", entityType: "order", entityId: orderId, after: { items: a.reacquired } }, tx);
   }
-  // R-241 B-2: o aviso de "pagamento aprovado" (cliente) e o de venda (dono/parceiro) NASCEM aqui, junto com o dinheiro, só quando o pedido
-  // pode ser atendido; o envio vem depois do commit e, se falhar ou o processo cair, o job cumpre. Chave repetida = ignora (sem erro na transação).
-  if (!a.shortfall.length) await enqueueOrderPaidNotices(tx, orderId);
+  // R-241 B-2 / r291: NADA de aviso aqui dentro. Problema na fila de avisos nunca pode segurar nem desfazer o pagamento: o aviso é gravado
+  // logo DEPOIS do commit (`noticesAfterPayment`, espera curta) e, se faltar, o job `retry-notifications` completa.
   return { moved: true, stockMissing: a.shortfall.length > 0 };
 }
 
@@ -236,8 +235,8 @@ export async function applyPaymentStatus(paymentId: string, requested: PaymentSt
   if (result.superseded) return { changed: false, orderId: result.orderId, previous: result.previous, status: result.previous, confirmation: null, superseded: true };
   if (result.settlement?.moved) {
     // e-mail "pagamento aprovado — já vamos preparar o envio" e aviso de venda ao dono (AVISO_DE_VENDA.md): só quando o pedido PODE ser
-    // atendido. Já estão na fila (gravados na transação acima); aqui só se tenta enviar na hora — falha não afeta nada, o job cumpre.
-    if (!result.settlement.stockMissing) await deliverOrderPaidNotices(result.orderId).catch(() => undefined);
+    // atendido. Grava na fila e tenta enviar na hora, com teto de tempo (r291); falha, trava ou conexão esgotada não afetam o pagamento: o job completa.
+    if (!result.settlement.stockMissing) await noticesAfterPayment(result.orderId);
     await recordPurchase(result.orderId);              // analytics: compra confirmada pelo servidor, nunca pelo navegador
   }
   // R-38 (4ª revisão): o banco gravou a OBRIGAÇÃO DURÁVEL (trigger) na mesma transação que estornou o pagamento; os efeitos
