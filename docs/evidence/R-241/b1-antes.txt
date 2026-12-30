@@ -1,0 +1,14 @@
+# R-241 B-1 — tests/db/r241-b1-deliver.test.ts contra o código de ANTES (main 003b6bbe, mesmos testes): 5 dos 8 casos falham.
+# Os 3 que passam são de proteção (falha real de envio, duas chamadas juntas, reenvio manual) e continuam passando depois.
+   × R-241 B-1 — enviado e não gravado NÃO é falha de envio > envio ok e a gravação de 'enviado' cai UMA vez: a gravação é repetida e sai 1 e-mail só 78ms
+     → expected 'failed' to be 'sent' // Object.is equality
+   × R-241 B-1 — enviado e não gravado NÃO é falha de envio > envio ok e NENHUMA gravação possível (banco fora por mais de 8 s): não vira 'failed/send_failed' e o job não reenvia na hora 80ms
+     → expected 'failed' to be 'sent' // Object.is equality
+   × R-241 B-1 — enviado e não gravado NÃO é falha de envio > mesmo assim, se o job voltar depois da trava, o provedor recebe a MESMA chave de idempotência (e barra a repetição) 84ms
+     → expected undefined to be truthy
+   × R-241 B-1 — enviado e não gravado NÃO é falha de envio > o processo/banco cai ENTRE a trava e o envio: o aviso atrasa até 1 h (nunca some, nunca sai em dobro) 48ms
+     → expected [ { …(4) } ] to have a length of +0 but got 1
+   × R-241 B-1 — enviado e não gravado NÃO é falha de envio > avisos diferentes têm chaves diferentes (event_key), e o mesmo aviso repete a mesma chave 40ms
+     → expected undefined to be truthy
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  5 failed | 3 passed (8)
