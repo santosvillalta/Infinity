@@ -379,6 +379,7 @@ PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 
 - Teste intermitente de acesso de emergência: a causa era a data do registro sair alguns milissegundos à frente do relógio usado como fim do período; a janela do teste ganhou folga. O produto não mudou.
 
 - 30/12: foto atualizada com a instalação de `003b6bbe` (#272 a #277), a pedido da coordenação.
+- 30/12: foto atualizada com a instalação de `c0ee7f00` (16h17; #279, #280, #286, #284, #285 e o pacote #289; 72 migrations), pelas evidências de `003b6bbe` (01h28) e `c0ee7f00`, a pedido da coordenação.
 
 ## R-243 — cliques seguidos no + do carrinho (Arq 56, 30/12)
 

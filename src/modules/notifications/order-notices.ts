@@ -56,7 +56,7 @@ export function isConnectionError(e: unknown): boolean {
 }
 
 /**
- * Para a VARREDURA e o ENCERRAMENTO POR IDADE (leituras): trava ou falta de conexão param a rodada na primeira vez (as outras tarefas andam; o que faltou sai
+ * Para a VARREDURA e o ENCERRAMENTO POR IDADE (que também gravam): trava ou falta de conexão param a rodada na primeira vez (as outras tarefas andam; o que faltou sai
  * na rodada seguinte). Qualquer outro erro é daquele pedido: registra, pula e segue. NÃO usar em `deliver` (ver `isLockError`).
  */
 export function isLockOrPoolError(e: unknown): boolean { return isLockError(e) || isConnectionError(e); }
