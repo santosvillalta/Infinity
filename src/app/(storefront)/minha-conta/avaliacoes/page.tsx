@@ -4,7 +4,7 @@ import { listMyReviews, productReviewsEnabled, reviewableProducts } from "@/modu
 import { ItemThumb } from "@/components/store/account/item-thumb";
 import { Stars } from "@/components/store/product/stars";
 import { removeReviewAction } from "./actions";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Avaliações", robots: { index: false } };

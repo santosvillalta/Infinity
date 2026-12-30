@@ -4,7 +4,7 @@ import type { AttentionItem } from "@/modules/attention/attention.service";
 import { PRIORITY_LABEL, LEVEL_LABEL } from "@/modules/attention/attention.service";
 import { ACTION_LABEL } from "@/modules/ai/interpretation";
 import { STATE_LABEL } from "@config/attention";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 const PRI = {
   alta: { icon: "✕", cls: "border-red-300 dark:border-red-900", tag: "bg-red-50 text-red-800 ring-red-200 dark:bg-red-950 dark:text-red-200 dark:ring-red-900" },

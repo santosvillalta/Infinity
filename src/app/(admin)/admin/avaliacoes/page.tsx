@@ -8,7 +8,7 @@ import { ProductThumb } from "@/components/admin/product-thumb";
 import { productReviews as cfg, RATING_LABELS, REVIEW_HIDE_REASONS } from "@config/product-feedback";
 import { reviewInviteStats, reviewInvitesState } from "@/modules/product-feedback/review-invites.service";
 import { hideReviewTextAction, replyReviewAction, showReviewTextAction, toggleReviewInvitesAction, toggleReviewsAction } from "./actions";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Avaliações" };

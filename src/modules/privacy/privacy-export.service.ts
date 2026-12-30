@@ -19,6 +19,7 @@ import { audit } from "@/modules/audit/audit.service";
 import { questionsForExport } from "@/modules/product-feedback/questions.service";
 import { reviewsForExport } from "@/modules/product-feedback/reviews.service";
 import { auditEmailRef } from "@/modules/customers/customer-auth.service";
+import { brand } from "@config/brand-text";
 
 /** Campos de tela que não são dado do titular: ids internos, links, miniaturas, regras de botão. */
 const SCREEN_KEYS = new Set(["id", "href", "labelHref", "url", "thumb", "valuesSeen", "canAddPhotos", "photoLimit", "eligibility", "moreItems",
@@ -109,7 +110,7 @@ async function conversations(customerId: string, account = false) {
     const messages = c.messages.filter(mine).map((m) => ({ de: m.authorLabel, em: m.at, texto: m.body,
       anexos: m.attachments.map((a) => ({ arquivo: a.fileName, tipo: a.contentType, bytes: a.sizeBytes })) }));
     const internas = own && !account ? (await db.supportMessage.findMany({ where: { caseId: c.id, visibility: { not: "public" } }, orderBy: { createdAt: "asc" },
-      select: { body: true, createdAt: true } })).map((m) => ({ de: "Equipe Infinity (anotação interna)", em: m.createdAt, texto: m.body })) : [];
+      select: { body: true, createdAt: true } })).map((m) => ({ de: `Equipe ${brand.name} (anotação interna)`, em: m.createdAt, texto: m.body })) : [];
     // baixa 1 da revisão do #94: a mesma limpeza das outras partes (datas viram texto e chegam ao .txt)
     out.push(stripScreenFields({ numero: c.number, assunto: c.subject, categoria: c.categoryLabel, tipo: c.intentLabel, situacao: c.statusLabel, abertaEm: c.createdAt,
       pedido: c.orderNumber, sobreDevolucao: c.aboutReturn, ...(from ? { mostradaDesde: from } : {}), mensagens: messages, ...(internas.length ? { anotacoesInternas: internas } : {}) }));
@@ -225,13 +226,13 @@ export function privacyExportText(e: PrivacyExport): string {
   L.push("", `PERGUNTAS NA PÁGINA DOS PRODUTOS (${(e.perguntas ?? []).length})`);
   for (const q of (e.perguntas ?? []) as Record<string, unknown>[]) {
     L.push(`- Pergunta ${s(q.numero)} · ${s(q.produto)} · ${s(q.situacao)} · ${dt(q.criadaEm)}`, `    Sua pergunta: ${s(q.pergunta)}`);
-    if (q.resposta) L.push(`    Resposta da Infinity: ${s(q.resposta)}`);
+    if (q.resposta) L.push(`    Resposta ${brand.of}: ${s(q.resposta)}`);
   }
   L.push("", `AVALIAÇÕES DOS PRODUTOS (${(e.avaliacoes ?? []).length})`);
   for (const r of (e.avaliacoes ?? []) as Record<string, unknown>[]) {
     L.push(`- Avaliação ${s(r.numero)} · ${s(r.produto)} · nota ${s(r.nota)} · ${s(r.situacao)} · como "${s(r.nomeMostrado)}" · ${dt(r.criadaEm)}`);
     if (r.texto) L.push(`    Seu texto: ${s(r.texto)}`);
-    if (r.respostaDaInfinity) L.push(`    Resposta da Infinity: ${s(r.respostaDaInfinity)}`);
+    if (r.respostaDaInfinity) L.push(`    Resposta ${brand.of}: ${s(r.respostaDaInfinity)}`);
   }
   L.push("", "O arquivo .json que acompanha este traz os mesmos dados, completos e em formato aberto (portabilidade).");
   return L.join("\n") + "\n";

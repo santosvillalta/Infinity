@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, Eye, EyeOff, KeyRound, Loader2, LogIn, MailCheck, UserPlus } from "lucide-react";
 import { checkBeforeSend, codeChecks, emailCheck, loginChecks } from "./auth-validation";
 import { confirmEmailAction, confirmGoogleCodeAction, forgotPasswordAction, loginAction, resendConfirmationAction, resetPasswordAction, signupAction, type ActionState } from "@/app/(storefront)/entrar/actions";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 /**
  * Formulários da conta do cliente (24B.2): entrar, criar conta, confirmar e-mail, esqueci/redefinir senha.

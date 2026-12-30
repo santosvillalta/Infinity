@@ -1,7 +1,7 @@
 /**
  * Marca da loja em TEXTO (fonte única — os textos do painel e, nos próximos passos, da loja leem daqui, não escrevem o nome).
  * `shortName`: o nome como está nos textos corridos ("a equipe da Infinity"); o nome completo de exibição é `storeDefaults.name`.
- * `article`: gênero da marca em português ("a" → "da/na/pela"; "o" → "do/no/pelo") — usado por `src/lib/brand-text.ts`.
+ * `article`: gênero da marca em português ("a" → "da/na/pela"; "o" → "do/no/pelo") — usado por `config/brand-text.ts`.
  * `slug`: para nomes de arquivo que o cliente baixa. Arquivo (e não banco) de propósito: tela de erro e modo manutenção não dependem do banco.
  * Prefixos internos (cookies, backup, chaves do navegador) NÃO usam estes valores: trocá-los quebraria sessão, carrinho e backups já feitos.
  */

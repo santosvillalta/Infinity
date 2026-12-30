@@ -2,7 +2,6 @@
  "_": "Catraca da marca (scripts/ops/brand-ratchet.ts): arquivo → menções ao nome da marca escritas em texto (analisador do TypeScript). SÓ DESCE. Para baixar: BRAND_BASELINE_UPDATE=1 pnpm vitest run config/__tests__/brand-ratchet.test.ts",
  "files": {
   "config/admin-actions.ts": 3,
-  "config/admin-menu.ts": 1,
   "config/category-service.ts": 2,
   "config/maintenance-page.ts": 8,
   "config/maintenance-plans.ts": 1,
@@ -10,7 +9,6 @@
   "config/payments.ts": 1,
   "config/portfolio.ts": 3,
   "config/product-feedback.ts": 2,
-  "config/promotions.ts": 1,
   "src/app/(admin)/admin/empresa/page.tsx": 1,
   "src/app/(admin)/admin/pedidos/[id]/page.tsx": 2,
   "src/app/(admin)/admin/pedidos/actions.ts": 1,
@@ -43,17 +41,9 @@
   "src/integrations/shipping/melhorenvio/melhorenvio-provider.ts": 3,
   "src/lib/error-screen.ts": 1,
   "src/modules/ai/interpretation.ts": 1,
-  "src/modules/analytics/analytics.service.ts": 1,
-  "src/modules/attention/attention.service.ts": 1,
-  "src/modules/backup/crypto.ts": 1,
-  "src/modules/notifications/email-copy.ts": 1,
-  "src/modules/notifications/notifications.service.ts": 40,
-  "src/modules/notifications/templates.ts": 8,
   "src/modules/payments/refunds.service.ts": 1,
-  "src/modules/privacy/privacy-export.service.ts": 4,
-  "src/modules/product-feedback/question-notices.ts": 1,
+  "src/modules/privacy/privacy-export.service.ts": 1,
   "src/modules/product-feedback/questions.service.ts": 1,
-  "src/modules/support/support-model.ts": 2,
-  "src/modules/support/support.service.ts": 6
+  "src/modules/support/support-model.ts": 2
  }
 }

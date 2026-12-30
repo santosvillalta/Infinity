@@ -4,7 +4,7 @@ import { requireCustomer } from "@/lib/customer-session";
 import { listCustomerCases, markCustomerInboxSeen } from "@/modules/support/support.service";
 import { StatusBadge, dateBR } from "@/components/store/account/order-ui";
 import { AutoRefresh } from "@/components/auto-refresh";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Atendimento", robots: { index: false } };

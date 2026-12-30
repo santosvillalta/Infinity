@@ -14,7 +14,7 @@ import { cn } from "@/components/admin/ui/cn";
 import { todoView, withoutStripDuplicates, type NavBadge } from "@/components/admin/todo-model";
 import { SeverityBadge, Delta, qs } from "@/components/admin/insights-ui";
 import { TrendChart, BarChart, RankBars, SplitBar, FunnelChart } from "@/components/admin/charts";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 export const dynamic = "force-dynamic";
 

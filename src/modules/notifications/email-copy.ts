@@ -19,6 +19,7 @@ import { afterSalesConfig } from "@config/after-sales";
 import { pickupExpressConfig } from "@config/pickup-express";
 import { isSafeCarrierText, isSafeTrackingCode } from "@/modules/shipping/carrier-text";
 import type { EmailBlock } from "./email-layout";
+import { brand } from "@config/brand-text";
 
 export type OrderCopyKind = "order_placed" | "payment_approved" | "order_shipped" | "order_delivered" | "order_cancelled" | "order_refunded";
 
@@ -43,7 +44,7 @@ export type OrderCopyInput = {
 const pickupExpressApproved = (): EmailBlock[] => [
   para(bold("O endereço e o código de retirada estão na página do pedido"), " (botão abaixo). Por segurança, eles não vão neste e-mail."),
   para(bold("Depois de chamar o Uber, o 99 ou outro app, mande o LINK DE ACOMPANHAMENTO da corrida pelo WhatsApp da loja."), " O botão do WhatsApp, com a mensagem pronta, também está na página do pedido."),
-  para(bold("O código é a prova de que a Infinity entregou o produto ao seu motorista."), " Sem ele, a peça não sai. Passe o código só ao motorista: a loja nunca pede o código por mensagem."),
+  para(bold(`O código é a prova de que ${brand.the} entregou o produto ao seu motorista.`), " Sem ele, a peça não sai. Passe o código só ao motorista: a loja nunca pede o código por mensagem."),
   para(bold("Prazo:"), ` pronto em até ${pickupExpressConfig.prepMinutes} minutos depois do pagamento, dentro do horário da loja. A corrida é contratada por você.`),
 ];
 

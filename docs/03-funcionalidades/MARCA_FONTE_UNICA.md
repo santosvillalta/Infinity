@@ -9,7 +9,7 @@
 - **`config/store.ts › storeBrand`** guarda o nome curto como aparece nos textos corridos (`shortName`), o gênero da marca em português
   (`article`: `"a"` ou `"o"`) e o `slug` (para nomes de arquivo baixados). O nome completo de exibição continua em `storeDefaults.name`
   e no banco (`settings › store.name`). Fica em **arquivo** de propósito: tela de erro, 404 e modo manutenção nunca dependem do banco.
-- **`src/lib/brand-text.ts`** dá as formas em português a partir dele: `brand.name` ("Infinity"), `brand.the` ("a Infinity"),
+- **`config/brand-text.ts`** dá as formas em português a partir dele: `brand.name` ("Infinity"), `brand.the` ("a Infinity"),
   `brand.The` ("A Infinity", começo de frase), `brand.of` ("da Infinity"), `brand.in` ("na Infinity"), `brand.by` ("pela Infinity"),
   `brand.to` ("à Infinity"), `brand.with` ("com a Infinity"). Marca masculina
   vira "do/no/pelo/ao". Serve a servidor e a componentes de navegador (`"use client"`). Um teste fixa que, para a Infinity, saem
@@ -45,6 +45,32 @@ componentes da conta (`auth-forms`, `entity-conversation`, `review-form`, `suppo
 perguntas e avaliações que aparecem nas páginas públicas dos produtos.
 **Prova:** a mesma ferramenta de fotografia (abaixo) abriu as telas da conta no computador e no celular antes e depois: texto e HTML iguais em todas.
 A tela `conta/nao-fui-eu` só mostra o texto trocado com um link de verdade (token), por isso essa frase fica coberta só pelo teste das formas.
+
+## Passo 5 — mensagens montadas no servidor (sem dinheiro)
+Leem `brand`, com o mesmo texto de antes: rótulos de autor do atendimento (`support.service.ts`: "Equipe …", sem o tipo literal, que passou a `string`), texto do arquivo de dados pessoais
+(`privacy-export.service.ts`: "Resposta da …", "Equipe … (anotação interna)"), rótulo do canal (`analytics.service.ts`) e do destaque (`attention.service.ts`), erro de backup estranho (`backup/crypto.ts`),
+descrição do menu (`config/admin-menu.ts`) e rótulo do calendário (`config/promotions.ts`). A catraca desce de 155 para 141 menções (56 → 50 arquivos).
+**Troca automática commitada:** `scripts/ops/brand-codemod.ts` (`pnpm exec tsx scripts/ops/brand-codemod.ts <arquivo>...`) troca só texto (aspas, texto de modelo, JSX) pela forma certa de `brand` e lista o que ficou
+para fazer à mão (tipo literal, `case`, chave de objeto, JSX com quebra de linha colada); teste em `config/__tests__/brand-codemod.test.ts`. Confira sempre o diff e compare as telas.
+**Ficou para depois:** `support-model.ts` (a nota de segurança é uma frase só, com a parte do estorno: vai com os textos de dinheiro), `ai/interpretation.ts` e a primeira linha do arquivo de dados pessoais
+("… Technology": é o nome completo, que não é o nome curto de `brand`), pasta do Google Drive (`gdrive-auth.ts`, nome criado fora do sistema) e identificação do Melhor Envio (nome completo), avisos por e-mail (passo 2),
+texto das páginas públicas e de produto (passo 4), `config/admin-actions.ts` (fala de pagamento e estorno: dinheiro).
+
+**Acréscimos do PR 5 (r301):** o ajudante `brand` mora em `config/brand-text.ts` (`config/` não importa de `src/lib`; só mudou de lugar, a saída é a mesma); a mensagem da catraca aponta
+linha:coluna de cada menção; a ferramenta de telas falha se o arquivo de comparação não existir, estiver vazio, não for JSON ou não tiver tela, e percebe linha repetida a mais ou a menos e linha fora de
+ordem (`tests/e2e/helpers/comparar-telas.ts`, teste em `config/__tests__/comparar-telas.test.ts`).
+
+## Passo 2 — e-mails
+`notifications.service.ts` (códigos de acesso, segurança da conta, exclusão e troca de e-mail, 40 menções), `templates.ts` (atendimento e "a equipe enviou uma mensagem", 8), `email-copy.ts` (retirada expressa, 1) e
+`product-feedback/question-notices.ts` (pergunta respondida, 1) leem `brand`. **Nenhum e-mail muda: nem um byte.** A prova é a foto dourada `src/modules/notifications/__tests__/email-golden.test.ts` (endereço do site fixo dentro do teste: confere em qualquer máquina e na CI): 82 modelos
+(pedido nos 6 avisos, com e sem prazo/rastreio/desconto/retirada expressa; códigos; os 19 e-mails de segurança da conta; devolução e reembolso; lembrete de pagamento; orçamento; atendimento e conversa da equipe;
+avisos ao dono — venda, retirada expressa, parceiro, orçamento, dúvida, pergunta, Mercado Livre, privacidade; perguntas do cliente). **Fora da foto:** convite e texto ocultado das avaliações (`review-notices.ts`), nota fiscal (`modules/fiscal/fiscal-notice-email.ts`) e alertas de segurança (`modules/security-alerts`); nenhum foi tocado neste passo. Para cada um dos 82, o assunto e o hash do texto simples, do HTML e da chave de idempotência
+do envio (`deliveryIdempotencyKey`, que depende do conteúdo) ficam em `email-golden.json`. A foto foi tirada ANTES da troca; depois da troca o conteúdo inteiro de cada modelo foi comparado byte a byte (0 campos
+diferentes) e a chave sai igual: um aviso que já estava na fila antes da instalação **não é enviado de novo**. O remetente e o endereço de resposta não passam por esses arquivos e não mudaram.
+**O que a foto pegou:** em `notifications.service.ts` e `question-notices.ts` já existe um parâmetro/variável chamado `brand` (a marca do layout do e-mail, com contatos). O conversor trocou "da Infinity" por `brand.of`,
+que ali lia o objeto errado e sairia "undefined" (ou "Infinity Technology") sem erro de tipo. Agora o conversor usa o nome `brandText` quando o arquivo já declara `brand` (teste em `config/__tests__/brand-codemod.test.ts`),
+e esses dois arquivos importam `brand as brandText`. **Regra:** depois de converter, rode a foto dourada; ela só muda de propósito (`EMAIL_GOLDEN_UPDATE=1`, num PR que diga isso).
+A catraca desce de 141 para 91 menções (50 → 46 arquivos). **Fora:** reembolso e estorno nos textos de dinheiro (passo 6), páginas públicas (passo 4), remetente e endereço de resposta (configuração de e-mail).
 
 ## Ferramenta de comparação de telas (`tests/e2e/telas-texto.spec.ts`)
 Não roda sozinha. `TELAS_SALVAR=antes.json` fotografa as telas (texto + soma do HTML) no código de antes; depois de trocar o código,

@@ -8,7 +8,7 @@ import { resolveRange } from "@/modules/insights/insights.service";
 import { PageHeader, Section, Feedback, ButtonLink } from "@/components/admin/ui";
 import { PeriodFilter, qs } from "@/components/admin/insights-ui";
 import { FunnelView, AnalyticsExtraFilters } from "@/components/admin/analytics-ui";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 export const dynamic = "force-dynamic";
 
