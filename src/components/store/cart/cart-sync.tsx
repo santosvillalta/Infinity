@@ -19,12 +19,12 @@ const SETTLE_LIMIT_MS = 10_000;
  * M1 da r293: o que ainda gravava quando o carrinho fechou. Vive fora do componente para a PRÓXIMA abertura saber que a cópia que o
  * navegador guardou (voltar/avançar) pode estar velha e reler do servidor antes de aceitar cliques.
  */
-type Owed = { settled: boolean; want: Map<string, number | null> };
+type Owed = { settled: boolean; want: Map<string, number | null>; /** linhas cuja gravação ficou sem resposta depois de o carrinho fechar */ lost: Set<string> };
 let owed: Owed | null = null;
 
 function leaveBehind(store: QuantitySync) {
   if (!store.pending()) return;
-  const left: Owed = { settled: false, want: store.wanted() };
+  const left: Owed = { settled: false, want: store.wanted(), lost: new Set() };
   owed = left;
   store.leave();
   void store.settle().then(() => { left.settled = true; });
@@ -32,6 +32,9 @@ function leaveBehind(store: QuantitySync) {
 
 const ifServerAnswers = (then: () => void) => fetch(window.location.pathname, { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(5_000) })
   .then((r) => { if (r.ok) then(); }).catch(() => undefined);
+
+/** `tries` = releituras feitas; `asked` = vezes que se perguntou se o servidor responde; `final` = não precisa de outra releitura */
+const IDLE = { tries: 0, asked: 0, asking: false, final: false, since: 0 };
 
 export type Feedback = { n: number; error?: string; notice?: string; saved?: number };
 type Value = { store: QuantitySync; feedback: Record<string, Feedback>; tell: (id: string, f: Omit<Feedback, "n">) => void; leaving: boolean;
@@ -60,7 +63,7 @@ export function CartSyncProvider({ server, children }: { server: Record<string, 
   const [reading, startReading] = useTransition();
   const failed = useRef(false);
   const mounted = useRef(true);
-  const read = useRef({ tries: 0, last: false, since: 0 });
+  const read = useRef({ ...IDLE });
   /** quem espera a releitura terminar para mandar a próxima gravação */
   const afterRead = useRef<(() => void)[]>([]);
   const release = useCallback(() => { afterRead.current.splice(0).forEach((free) => free()); }, []);
@@ -76,18 +79,15 @@ export function CartSyncProvider({ server, children }: { server: Record<string, 
     onNoAnswer: (id) => {
       failed.current = true;
       tell(id, { error: NO_ANSWER });
-      // não se sabe o que gravou: relê do servidor — só se ele responder, para não trocar o carrinho por uma página de erro.
-      // Com a tela fechada não há o que reler: a próxima abertura já relê.
+      // Com a tela fechada não há o que reler: a próxima abertura relê e compara com o que foi pedido.
+      if (!mounted.current) { owed?.lost.add(id); return; }
+      // não se sabe o que gravou: cobre o número desde já e relê do servidor (só quando ele responder).
       // A próxima gravação só sai quando a releitura TERMINA: o Next 15.5 perde a ação enviada enquanto uma navegação interrompe outra.
       return new Promise<void>((free) => {
-        void ifServerAnswers(() => {
-          if (!mounted.current) return;
-          afterRead.current.push(free);
-          setTimeout(free, REREAD_LIMIT_MS);
-          read.current.last = true;
-          setSyncing(true);
-          reread();
-        }).then(() => { if (!afterRead.current.includes(free)) free(); });
+        afterRead.current.push(free);
+        setTimeout(free, REREAD_LIMIT_MS);
+        Object.assign(read.current, { tries: 0, final: true });
+        setSyncing(true); setRound((r) => r + 1);
       });
     },
   }));
@@ -103,18 +103,27 @@ export function CartSyncProvider({ server, children }: { server: Record<string, 
   // relê até o servidor mostrar o que foi pedido, ou até as gravações terminarem, ou até o prazo
   const seen = Object.entries(server).join();
   useEffect(() => {
-    if (!syncing || reading) return;
     const state = read.current;
-    const shown = owed !== null && [...owed.want].every(([id, q]) => (server[id] ?? null) === q);
-    if (state.last || (state.tries > 0 && (owed === null || shown))) {
-      owed = null; read.current = { tries: 0, last: false, since: 0 }; setSyncing(false); return;
+    if (!syncing || reading || state.asking) return;
+    const missing = [...(owed?.want ?? [])].filter(([id, q]) => (server[id] ?? null) !== q).map(([id]) => id);
+    if (state.tries > 0 && (state.final || !missing.length)) {
+      // gravação da saída sem resposta E a loja não mostra o que foi pedido: avisa (só a falta de resposta não basta — o
+      // navegador descarta a resposta quando há navegação no meio, mesmo de uma gravação que valeu)
+      for (const id of missing) if (owed?.lost.has(id)) tell(id, { error: NO_ANSWER });
+      owed = null; read.current = { ...IDLE }; setSyncing(false); return;
     }
     if (!state.since) state.since = Date.now();
     const wait = setTimeout(() => {
-      state.tries += 1;
-      state.last = owed === null || owed.settled || Date.now() - state.since >= SETTLE_LIMIT_MS;
-      reread(); setRound((r) => r + 1);
-    }, state.tries ? 1_000 : 0);
+      state.asking = true;
+      // navegar sem o servidor trocaria o carrinho pela página de erro: pergunta antes, e tenta de novo até ele responder
+      void ifServerAnswers(() => {
+        if (!mounted.current) return;
+        state.tries += 1;
+        state.final ||= owed === null || owed.settled || Date.now() - state.since >= SETTLE_LIMIT_MS;
+        reread();
+      }).finally(() => { state.asking = false; setRound((r) => r + 1); });
+    }, state.asked === 0 ? 0 : state.asked > 10 ? 5_000 : 1_000);
+    state.asked += 1;
     return () => clearTimeout(wait);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [syncing, reading, seen, round, reread]);
@@ -154,8 +163,8 @@ export function CartSyncProvider({ server, children }: { server: Record<string, 
     // tela guardada inteira pelo navegador (voltar no celular): o que está nela é de quando saiu
     const onShow = (e: PageTransitionEvent) => {
       if (!e.persisted) return;
-      owed ??= { settled: true, want: new Map() };
-      read.current = { tries: 0, last: false, since: 0 };
+      owed ??= { settled: true, want: new Map(), lost: new Set() };
+      read.current = { ...IDLE };
       setSyncing(true); setRound((r) => r + 1);
     };
     window.addEventListener("click", onClick, true);

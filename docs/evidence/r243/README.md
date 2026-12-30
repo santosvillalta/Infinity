@@ -26,3 +26,13 @@ Dados inventados, ambiente local com provedores de teste. Plano: [`R-243_CLIQUES
 | Kit com cliques seguidos (só cobertura: não havia defeito) | passava | passa |
 
 A loja não tem brinde no carrinho, então não há o que testar com brinde.
+
+## Falhas de rede (depois da r296)
+
+| Cenário (computador e celular) | Antes | Depois |
+|---|---|---|
+| Gravação feita ao sair se perde: a linha avisa | falhava | passa |
+| Avançar sem internet: o carrinho fica na tela e se acerta quando a rede volta | falhava (página de erro) | passa |
+| Resposta perdida com o servidor lento: o número antigo não fica descoberto | falhava | passa |
+| Gravação que vale com a resposta perdida: sem aviso falso (guarda) | passava | passa |
+| Código de barras de produto ativo, na criação e na edição, inclusive dois ao mesmo tempo (banco) | erro cru do banco | diz de quem é |

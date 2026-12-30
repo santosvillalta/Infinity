@@ -317,5 +317,80 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
       await expect(campo(p, kit.name)).toHaveValue("6");
       await p.context().close();
     });
+
+    // ——— r296 (falhas de rede) ———
+    const semResposta = (p: Page) => p.getByRole("alert").filter({ hasText: "Não foi possível atualizar o carrinho" });
+    /** 4 cliques, a gravação sai, "voltar" e "avançar". `chega` = o servidor grava; nos dois casos a resposta nunca volta */
+    async function saiEVolta(browser: Browser, chega: boolean) {
+      const p = await carrinhoPelaVitrine(browser, unidade.sku);
+      let uma = true;
+      await p.route("**/carrinho", async (r) => {
+        if (r.request().method() !== "POST" || !uma) return r.continue();
+        uma = false; if (chega) await r.fetch();
+      });
+      for (let i = 0; i < 4; i++) await mais(p, unidade.name).click();
+      await p.waitForTimeout(900);
+      await p.goBack();
+      await p.waitForURL(/\/c$/);
+      await p.waitForTimeout(500);
+      await p.goForward();
+      await p.waitForURL(/\/carrinho$/);
+      return p;
+    }
+
+    test("gravação feita na saída se perde: ao voltar, a linha avisa e mostra o que a loja tem", async ({ browser }) => {
+      test.setTimeout(90_000);
+      const p = await saiEVolta(browser, false);
+      await expect(semResposta(p)).toBeVisible({ timeout: 30_000 });
+      await expect(campo(p, unidade.name)).toHaveValue("1");
+      await expect(atualizando(p)).toHaveCount(0, { timeout: 20_000 });
+      await p.context().close();
+    });
+
+    test("gravação feita na saída vale e a resposta se perde: sem aviso falso", async ({ browser }) => {
+      test.setTimeout(90_000);
+      const p = await saiEVolta(browser, true);
+      await expect(campo(p, unidade.name)).toHaveValue("5", { timeout: 20_000 });
+      await p.waitForTimeout(12_000);   // passa do prazo da gravação antiga
+      await expect(semResposta(p)).toHaveCount(0);
+      await expect(campo(p, unidade.name)).toHaveValue("5");
+      await p.context().close();
+    });
+
+    test("avançar sem internet: o carrinho fica na tela, 'Atualizando…', e se acerta quando a rede volta", async ({ browser }) => {
+      test.setTimeout(90_000);
+      const p = await carrinhoPelaVitrine(browser, unidade.sku);
+      for (let i = 0; i < 2; i++) await mais(p, unidade.name).click();
+      await p.goBack();
+      await p.waitForURL(/\/c$/);
+      await p.waitForTimeout(2_000);
+      await p.context().setOffline(true);
+      await p.goForward();
+      await p.waitForTimeout(5_000);
+      await expect(p.getByRole("heading", { name: "Carrinho", exact: true })).toBeVisible();
+      await expect(atualizando(p).first()).toBeVisible();
+      await p.context().setOffline(false);
+      await expect(campo(p, unidade.name)).toHaveValue("3", { timeout: 30_000 });
+      await expect(atualizando(p)).toHaveCount(0, { timeout: 30_000 });
+      await p.context().close();
+    });
+
+    test("resposta perdida com o servidor lento: o número antigo não fica descoberto", async ({ browser }) => {
+      test.setTimeout(90_000);
+      const p = await carrinho(browser, unidade.sku);
+      let uma = true;
+      await p.route("**/carrinho", async (r) => {
+        const metodo = r.request().method();
+        if (metodo === "HEAD") { await new Promise((ok) => setTimeout(ok, 4_000)); return r.continue().catch(() => undefined); }
+        if (metodo !== "POST" || !uma) return r.continue();
+        uma = false; await r.fetch();                 // o servidor grava; a resposta nunca chega
+      });
+      await mais(p, unidade.name).click();
+      await expect(semResposta(p)).toBeVisible({ timeout: 30_000 });
+      await expect(resumo(p).getByText("Atualizando…").first()).toBeVisible({ timeout: 1_000 });
+      await expect(campo(p, unidade.name)).toHaveValue("2", { timeout: 20_000 });
+      await expect(atualizando(p)).toHaveCount(0, { timeout: 20_000 });
+      await p.context().close();
+    });
   });
 }

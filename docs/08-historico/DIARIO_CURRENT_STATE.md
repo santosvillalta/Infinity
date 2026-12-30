@@ -394,3 +394,8 @@ PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 
 - Recusa com o motivo: pedido, venda do ML, orçamento, avaliação, pergunta, atendimento, reserva, carrinho no prazo, carrinho por link que vale,
   peça de kit, anúncio do ML, estoque maior que zero.
 - Migration só de dados (`products.delete`), com rollback. Passo a passo do suporte para desfazer no `PRODUTOS_ARQUIVADOS.md` §3.4, ensaiado em teste.
+
+## Acertos pequenos depois da integração (Arq 56, 30/12)
+
+- Carrinho com a rede falhando (r296): a gravação perdida na saída avisa; avançar sem internet não troca o carrinho pela página de erro; o número antigo fica coberto desde a conferência. A ordem trocada na saída (rara) ficou só registrada no R-243.
+- Código de barras repetido no painel: criação e edição dizem de qual produto é.
