@@ -6,6 +6,7 @@ import { ImpactPanel } from "@/components/admin/impact-panel";
 import { StepUpField } from "@/components/admin/step-up-field";
 import { stepUpView } from "@/modules/auth/step-up";
 import { PageFeedback } from "@/components/admin/page-feedback";
+import { FormDraftGuard } from "@/components/admin/draft-guard";
 import { savePolicyAction } from "../empresa/actions";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +33,7 @@ export default async function PoliciesPage({ searchParams }: { searchParams: Pro
         {/* `key` por política (bug relatado pelo dono, 25/10): trocar de política é navegação no navegador (mesma página, outro `?p=`);
             sem a chave o React reaproveitava a caixa, e o texto digitado numa política aparecia na outra — risco de publicar no lugar errado */}
         <form key={atual.key} action={savePolicyAction} className="space-y-3">
+          <FormDraftGuard name={`politica-${atual.key}`} />
           <ImpactPanel action="store.policy" compact />
           <input type="hidden" name="key" value={atual.key} /><input type="hidden" name="$label" value={atual.label} />
           <label htmlFor="texto-politica" className="sr-only">Texto de {atual.label}</label>

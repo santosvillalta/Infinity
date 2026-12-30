@@ -1,0 +1,56 @@
+  ok 2 tests\e2e\rascunho-local-r284.spec.ts:68:9 › r284 — computador › M2 produto: editar e salvar com sucesso apaga o rascunho; recarregar não mostra a faixa (4.5s)
+  ok 3 tests\e2e\rascunho-local-r284.spec.ts:81:9 › r284 — computador › M2 políticas: salvar e publicar com sucesso apaga o rascunho (4.1s)
+  ok 7 tests\e2e\rascunho-local-r284.spec.ts:160:9 › r284 — computador › M3 sem mudança no registro: a faixa é a de sempre (sem o aviso) (29.4s)
+  ok 8 tests\e2e\rascunho-local-r284.spec.ts:170:9 › r284 — computador › M2 guia: salvar rascunho com sucesso apaga o rascunho local (4.4s)
+  ok 16 tests\e2e\rascunho-local-r284.spec.ts:68:9 › r284 — celular › M2 produto: editar e salvar com sucesso apaga o rascunho; recarregar não mostra a faixa (20.4s)
+  ok 17 tests\e2e\rascunho-local-r284.spec.ts:81:9 › r284 — celular › M2 políticas: salvar e publicar com sucesso apaga o rascunho (3.7s)
+  ok 21 tests\e2e\rascunho-local-r284.spec.ts:160:9 › r284 — celular › M3 sem mudança no registro: a faixa é a de sempre (sem o aviso) (28.4s)
+  ok 22 tests\e2e\rascunho-local-r284.spec.ts:170:9 › r284 — celular › M2 guia: salvar rascunho com sucesso apaga o rascunho local (3.8s)
+  1) tests\e2e\rascunho-local-r284.spec.ts:51:9 › r284 — computador › M2 produto novo: criar com sucesso apaga o rascunho; voltar a 'Novo produto' não oferece a descrição do anterior 
+    e2e-artifacts\arq43-old\results\rascunho-local-r284-r284-—-85cc7-ece-a-descrição-do-anterior\test-failed-1.png
+  2) tests\e2e\rascunho-local-r284.spec.ts:96:9 › r284 — computador › M2 parceiro novo: criar com sucesso apaga o rascunho 
+    e2e-artifacts\arq43-old\results\rascunho-local-r284-r284-—-88d31-om-sucesso-apaga-o-rascunho\test-failed-1.png
+  3) tests\e2e\rascunho-local-r284.spec.ts:112:9 › r284 — computador › M3 produto: outra pessoa salvou depois → a faixa avisa ANTES de restaurar e não passa por cima em silêncio 
+    e2e-artifacts\arq43-old\results\rascunho-local-r284-r284-—-c3635--passa-por-cima-em-silêncio\test-failed-1.png
+    e2e-artifacts\arq43-old\results\rascunho-local-r284-r284-—-c3635--passa-por-cima-em-silêncio\test-failed-2.png
+  4) tests\e2e\rascunho-local-r284.spec.ts:138:9 › r284 — computador › M1 sessão vencida NÃO apaga o texto: ao entrar de novo ele é oferecido; outra pessoa entrando não vê nada e o apaga 
+    e2e-artifacts\arq43-old\results\rascunho-local-r284-r284-—-c3d8d-rando-não-vê-nada-e-o-apaga\test-failed-1.png
+  5) tests\e2e\rascunho-local-r284.spec.ts:182:9 › r284 — computador › M3 guia: outra pessoa salvou uma versão nova depois → a faixa avisa antes de restaurar 
+    e2e-artifacts\arq43-old\results\rascunho-local-r284-r284-—-6c19b-xa-avisa-antes-de-restaurar\test-failed-1.png
+    e2e-artifacts\arq43-old\results\rascunho-local-r284-r284-—-6c19b-xa-avisa-antes-de-restaurar\test-failed-2.png
+  6) tests\e2e\rascunho-local-r284.spec.ts:206:9 › r284 — computador › B1 faixa aberta: o que se digita de novo não se perde e o texto antigo continua à escolha 
+    e2e-artifacts\arq43-old\results\rascunho-local-r284-r284-—-9cd05-o-antigo-continua-à-escolha\test-failed-1.png
+  7) tests\e2e\rascunho-local-r284.spec.ts:228:9 › r284 — computador › B2 texto de e-mail do parceiro: é guardado; com dado de pessoa não é guardado e a tela avisa 
+    e2e-artifacts\arq43-old\results\rascunho-local-r284-r284-—-18e32-o-é-guardado-e-a-tela-avisa\test-failed-1.png
+  8) tests\e2e\rascunho-local-r284.spec.ts:243:9 › r284 — computador › B3 sem internet: só campo curto digitado → não promete 'guardado'; com texto longo → promete 
+    e2e-artifacts\arq43-old\results\rascunho-local-r284-r284-—-56e21-o-com-texto-longo-→-promete\test-failed-1.png
+  9) tests\e2e\rascunho-local-r284.spec.ts:259:9 › r284 — computador › B4 Sair em uma aba: a outra aba aberta não grava de novo 
+    e2e-artifacts\arq43-old\results\rascunho-local-r284-r284-—-bcf59-ba-aberta-não-grava-de-novo\test-failed-2.png
+    e2e-artifacts\arq43-old\results\rascunho-local-r284-r284-—-bcf59-ba-aberta-não-grava-de-novo\test-failed-1.png
+  10) tests\e2e\rascunho-local-r284.spec.ts:274:9 › r284 — computador › B5 produto novo: Restaurar abre a parte fechada que recebeu o texto 
+    e2e-artifacts\arq43-old\results\rascunho-local-r284-r284-—-3dd3d-fechada-que-recebeu-o-texto\test-failed-1.png
+  11) tests\e2e\rascunho-local-r284.spec.ts:51:9 › r284 — celular › M2 produto novo: criar com sucesso apaga o rascunho; voltar a 'Novo produto' não oferece a descrição do anterior 
+    e2e-artifacts\arq43-old\results\rascunho-local-r284-r284-—-5cf3b-ece-a-descrição-do-anterior\test-failed-1.png
+  12) tests\e2e\rascunho-local-r284.spec.ts:96:9 › r284 — celular › M2 parceiro novo: criar com sucesso apaga o rascunho 
+    e2e-artifacts\arq43-old\results\rascunho-local-r284-r284-—-e8681-om-sucesso-apaga-o-rascunho\test-failed-1.png
+  13) tests\e2e\rascunho-local-r284.spec.ts:112:9 › r284 — celular › M3 produto: outra pessoa salvou depois → a faixa avisa ANTES de restaurar e não passa por cima em silêncio 
+    e2e-artifacts\arq43-old\results\rascunho-local-r284-r284-—-14cc4--passa-por-cima-em-silêncio\test-failed-1.png
+    e2e-artifacts\arq43-old\results\rascunho-local-r284-r284-—-14cc4--passa-por-cima-em-silêncio\test-failed-2.png
+  14) tests\e2e\rascunho-local-r284.spec.ts:138:9 › r284 — celular › M1 sessão vencida NÃO apaga o texto: ao entrar de novo ele é oferecido; outra pessoa entrando não vê nada e o apaga 
+    e2e-artifacts\arq43-old\results\rascunho-local-r284-r284-—-3edce-rando-não-vê-nada-e-o-apaga\test-failed-1.png
+  15) tests\e2e\rascunho-local-r284.spec.ts:182:9 › r284 — celular › M3 guia: outra pessoa salvou uma versão nova depois → a faixa avisa antes de restaurar 
+    e2e-artifacts\arq43-old\results\rascunho-local-r284-r284-—-010ac-xa-avisa-antes-de-restaurar\test-failed-1.png
+    e2e-artifacts\arq43-old\results\rascunho-local-r284-r284-—-010ac-xa-avisa-antes-de-restaurar\test-failed-2.png
+  16) tests\e2e\rascunho-local-r284.spec.ts:206:9 › r284 — celular › B1 faixa aberta: o que se digita de novo não se perde e o texto antigo continua à escolha 
+    e2e-artifacts\arq43-old\results\rascunho-local-r284-r284-—-7c9bc-o-antigo-continua-à-escolha\test-failed-1.png
+  17) tests\e2e\rascunho-local-r284.spec.ts:228:9 › r284 — celular › B2 texto de e-mail do parceiro: é guardado; com dado de pessoa não é guardado e a tela avisa 
+    e2e-artifacts\arq43-old\results\rascunho-local-r284-r284-—-4246a-o-é-guardado-e-a-tela-avisa\test-failed-1.png
+  18) tests\e2e\rascunho-local-r284.spec.ts:243:9 › r284 — celular › B3 sem internet: só campo curto digitado → não promete 'guardado'; com texto longo → promete 
+    e2e-artifacts\arq43-old\results\rascunho-local-r284-r284-—-f91fc-o-com-texto-longo-→-promete\test-failed-1.png
+  19) tests\e2e\rascunho-local-r284.spec.ts:259:9 › r284 — celular › B4 Sair em uma aba: a outra aba aberta não grava de novo 
+    e2e-artifacts\arq43-old\results\rascunho-local-r284-r284-—-8ab0d-ba-aberta-não-grava-de-novo\test-failed-2.png
+    e2e-artifacts\arq43-old\results\rascunho-local-r284-r284-—-8ab0d-ba-aberta-não-grava-de-novo\test-failed-1.png
+  20) tests\e2e\rascunho-local-r284.spec.ts:274:9 › r284 — celular › B5 produto novo: Restaurar abre a parte fechada que recebeu o texto 
+    e2e-artifacts\arq43-old\results\rascunho-local-r284-r284-—-0b2fe-fechada-que-recebeu-o-texto\test-failed-1.png
+  20 failed
+  8 passed (11.5m)

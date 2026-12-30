@@ -1,0 +1,20 @@
+# R-234 B — r286: navegador (build de produção, banco só de teste com dados inventados), computador e celular.
+# Esperado: tudo passa.
+
+tests/e2e/rascunho-local-r286.spec.ts — 14 casos (7 por tamanho de tela), 14 de 14 passam:
+  M1  o envio que falhou NÃO é apagado quando OUTRA tela dá certo (produto falha, parceiro é criado, o texto do produto volta)
+  M2  faixa aberta + um toque no campo: Restaurar põe o texto antigo e o digitado vira a oferta (restaurar de novo desfaz; nada se perde)
+  B1  dois textos guardados: a faixa oferece o mais novo e, depois da escolha, o outro
+  B2  guia: salvar com a faixa aberta não apaga o texto oferecido (e a faixa avisa que o guia mudou)
+  M3  Sair e entrar de novo NA MESMA aba, sem recarregar: volta a guardar
+  B3  aba velha, outra pessoa entrou por outra aba: a aba velha não guarda nada (nunca com o nome da outra)
+  B4  telefone (com/sem parênteses, espaço, traço, fixo) e CNPJ só com números: não são guardados e a tela avisa; medidas e códigos da loja passam
+
+Regressão dos assuntos tocados, mesma rodada (computador e celular): rascunho-local-r284 (30), rascunho-local (14),
+pagina-de-erro, guias-painel — 60 de 60 depois de dois ajustes de TESTE:
+  - rascunho-local "vence em 12 horas": o teste lia a marca de dono (`__quem`) como se fosse rascunho; agora a ignora.
+  - guias-painel "criar, ordenar, arquivar": "Novo guia" casava com os botões "Subir/Descer: Novo guia" quando já havia guias
+    de outros testes; agora o nome é exato (mesma causa da CI vermelha do a5f042a0).
+
+"Antes" no navegador: não foi refeito neste ciclo (custo de um segundo build); vale o roteiro do revisor da r286, feito no a5f042a0 com os
+mesmos casos (analises/r286-rascunho/navegador.txt na pasta de coordenação). "Antes" unitário: antes-r286-unitarios.txt (31 de 138 falham).

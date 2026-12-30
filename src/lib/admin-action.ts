@@ -4,7 +4,8 @@ import { DomainError } from "@/lib/errors";
 import { ForbiddenError } from "@/modules/auth/rbac";
 import type { AdminSessionUser } from "@/modules/auth/admin-sessions.service";
 
-export type ActionState = { ok?: boolean; error?: string; field?: string; id?: string };
+/** `unconfirmed`: o envio saiu e a resposta não voltou — a loja não sabe se salvou; a tela mostra aviso amarelo ("Atenção:"), nunca falha em vermelho. */
+export type ActionState = { ok?: boolean; error?: string; field?: string; id?: string; unconfirmed?: boolean };
 
 /**
  * Envelopa uma Server Action do painel: exige sessão (a do servidor — B1), converte erros de domínio em mensagens, nunca vaza
@@ -20,7 +21,7 @@ export async function runAdminAction(fn: (user: AdminSessionUser) => Promise<Act
     if (e instanceof ForbiddenError || e instanceof DomainError) return { error: e.message, field: (e as DomainError).field };
     if (e && typeof e === "object" && "digest" in e) throw e; // NEXT_REDIRECT
     console.error(e);
-    return { error: "Erro inesperado. Verifique os logs." };
+    return { error: "Algo deu errado do nosso lado. Tente de novo; se repetir, fale com o suporte." };
   }
 }
 

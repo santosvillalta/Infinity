@@ -1,0 +1,13 @@
+# R-234 B — r287: testes unitários NOVOS rodados contra o draft-store.ts de ANTES (HEAD 53a96d5f): os 10 abaixo falham (o primeiro é a forma da oferta, que agora traz o id)
+   × ao voltar: oferece, nunca restaura sozinho > devolve o rascunho para a tela OFERECER; o controlador não aplica nada 22ms
+   × r287 — identidade do texto > T1: enviou sem resposta, abriu a página do zero (sem ?msg), e depois outra coisa deu certo → o texto continua guardado 1ms
+   × r287 — identidade do texto > T1c: recarregar a tela do produto (start sem resposta na URL) também apaga a marca 1ms
+   × r287 — identidade do texto > T2: duas abas no mesmo formulário: digitar na aba 1 não apaga o texto da aba 2 2ms
+   × r287 — identidade do texto > T3: Descartar apaga só o texto que a faixa mostrava, nunca o que outra aba digitou depois 1ms
+   × r287 — identidade do texto > T5: campo VAZIO troca direto, sem a frase; o que foi digitado e NÃO ficou guardado ainda pede o aviso 1ms
+   × r287 — identidade do texto > T5b: Restaurar de novo (segundo clique) troca mesmo — a tela decide pelo aviso já mostrado (ver rascunho-local.test.ts) 1ms
+   × r287 — identidade do texto > T6: o que se digita enquanto o salvamento anda continua guardado quando a resposta chega 1ms
+   × r287 — identidade do texto > T6b: sem a tela (desmontada), só some o texto que é exatamente o que foi enviado 1ms
+   × r287 — identidade do texto > T6c: navegação — o que se digitou depois do envio e antes de a página trocar não some quando a resposta chega 1ms
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  10 failed | 140 passed (150)
