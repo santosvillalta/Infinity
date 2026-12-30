@@ -1,0 +1,171 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r223b-clientes-ficha.test.ts
+◇ injected env (5) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+
+stdout | tests/db/r223b-clientes-ficha.test.ts
+[e-mail:dev] para=a_b@exemplo.test assunto=Pedido 1 recebido
+
+stderr | tests/db/r223b-clientes-ficha.test.ts
+[entrega] order_payment_approved falhou: not_configured
+
+stdout | tests/db/r223b-clientes-ficha.test.ts
+[e-mail:dev] para=a_b@exemplo.test assunto=Pedido 2 recebido
+
+stderr | tests/db/r223b-clientes-ficha.test.ts
+[entrega] order_payment_approved falhou: not_configured
+
+stdout | tests/db/r223b-clientes-ficha.test.ts
+[e-mail:dev] para=a_b@exemplo.test assunto=Pedido 2 enviado: está a caminho
+
+stdout | tests/db/r223b-clientes-ficha.test.ts
+[e-mail:dev] para=a_b@exemplo.test assunto=Pedido 2 entregue
+
+stdout | tests/db/r223b-clientes-ficha.test.ts
+[e-mail:dev] para=a_b@exemplo.test assunto=Pedido 3 recebido
+
+stderr | tests/db/r223b-clientes-ficha.test.ts
+[entrega] order_payment_approved falhou: not_configured
+
+stdout | tests/db/r223b-clientes-ficha.test.ts
+[e-mail:dev] para=a_b@exemplo.test assunto=Pedido 3: reembolso iniciado
+
+stdout | tests/db/r223b-clientes-ficha.test.ts
+[e-mail:dev] para=a_b@exemplo.test assunto=Pedido 3: reembolso concluído
+
+stdout | tests/db/r223b-clientes-ficha.test.ts
+[e-mail:dev] para=a_b@exemplo.test assunto=Pedido 3 estornado
+
+stdout | tests/db/r223b-clientes-ficha.test.ts
+[e-mail:dev] para=a_b@exemplo.test assunto=Pedido 4 recebido
+
+stdout | tests/db/r223b-clientes-ficha.test.ts
+[e-mail:dev] para=a_b@exemplo.test assunto=Pedido 4 cancelado
+
+stdout | tests/db/r223b-clientes-ficha.test.ts
+[e-mail:dev] para=visitante1@exemplo.test assunto=Pedido 5 recebido
+
+stderr | tests/db/r223b-clientes-ficha.test.ts
+[entrega] order_payment_approved falhou: not_configured
+
+stdout | tests/db/r223b-clientes-ficha.test.ts
+[e-mail:dev] para=excluido@exemplo.test assunto=Pedido 6 recebido
+
+stderr | tests/db/r223b-clientes-ficha.test.ts
+[entrega] order_payment_approved falhou: not_configured
+
+ ✓ tests/db/r223b-clientes-ficha.test.ts (12 tests) 7430ms
+   ✓ 7. blocos > a soma por cliente (separando os pedidos antes) é a mesma da lista, para todos (r310, B3) 311ms
+stdout | tests/db/r223-clientes-lista.test.ts
+◇ injected env (5) from .env.test // tip: ⌘ enable debugging { debug: true }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+stdout | tests/db/r223-clientes-lista.test.ts
+[e-mail:dev] para=pago@exemplo.test assunto=Pedido 1 recebido
+
+stderr | tests/db/r223-clientes-lista.test.ts
+[entrega] order_payment_approved falhou: not_configured
+
+stdout | tests/db/r223-clientes-lista.test.ts
+[e-mail:dev] para=pago@exemplo.test assunto=Pedido 2 recebido
+
+stderr | tests/db/r223-clientes-lista.test.ts
+[entrega] order_payment_approved falhou: not_configured
+
+stdout | tests/db/r223-clientes-lista.test.ts
+[e-mail:dev] para=pago@exemplo.test assunto=Pedido 2 enviado: está a caminho
+
+stdout | tests/db/r223-clientes-lista.test.ts
+[e-mail:dev] para=pago@exemplo.test assunto=Pedido 2 entregue
+
+stdout | tests/db/r223-clientes-lista.test.ts
+[e-mail:dev] para=estornado@exemplo.test assunto=Pedido 3 recebido
+
+stderr | tests/db/r223-clientes-lista.test.ts
+[entrega] order_payment_approved falhou: not_configured
+
+stdout | tests/db/r223-clientes-lista.test.ts
+[e-mail:dev] para=estornado@exemplo.test assunto=Pedido 3: reembolso iniciado
+
+stdout | tests/db/r223-clientes-lista.test.ts
+[e-mail:dev] para=estornado@exemplo.test assunto=Pedido 3: reembolso concluído
+
+stdout | tests/db/r223-clientes-lista.test.ts
+[e-mail:dev] para=estornado@exemplo.test assunto=Pedido 3 estornado
+
+stdout | tests/db/r223-clientes-lista.test.ts
+[e-mail:dev] para=estornado@exemplo.test assunto=Pedido 4 recebido
+
+stdout | tests/db/r223-clientes-lista.test.ts
+[e-mail:dev] para=estornado@exemplo.test assunto=Pedido 4 cancelado
+
+stdout | tests/db/r223-clientes-lista.test.ts
+[e-mail:dev] para=estornado@exemplo.test assunto=Pedido 5 recebido
+
+stdout | tests/db/r223-clientes-lista.test.ts
+[e-mail:dev] para=excluido@exemplo.test assunto=Pedido 6 recebido
+
+stderr | tests/db/r223-clientes-lista.test.ts
+[entrega] order_payment_approved falhou: not_configured
+
+ ✓ tests/db/r223-clientes-lista.test.ts (11 tests) 5840ms
+   ✓ 4. ordenação estável entre páginas > com o mesmo cadastro, páginas de 3 não repetem nem perdem ninguém, nos dois sentidos 521ms
+stdout | tests/db/r223b-ficha-r310.test.ts
+◇ injected env (5) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+stdout | tests/db/r223b-ficha-r310.test.ts > M1: estorno feito no painel do Mercado Pago > total e parcial contam em 'Pedidos estornados'; o dinheiro segue igual ao da lista e ao do Financeiro
+[e-mail:dev] para=m1@exemplo.test assunto=Pedido 1 recebido
+
+stderr | tests/db/r223b-ficha-r310.test.ts > M1: estorno feito no painel do Mercado Pago > total e parcial contam em 'Pedidos estornados'; o dinheiro segue igual ao da lista e ao do Financeiro
+[entrega] order_payment_approved falhou: not_configured
+
+stdout | tests/db/r223b-ficha-r310.test.ts > M1: estorno feito no painel do Mercado Pago > total e parcial contam em 'Pedidos estornados'; o dinheiro segue igual ao da lista e ao do Financeiro
+[e-mail:dev] para=m1@exemplo.test assunto=Pedido 2 recebido
+
+stderr | tests/db/r223b-ficha-r310.test.ts > M1: estorno feito no painel do Mercado Pago > total e parcial contam em 'Pedidos estornados'; o dinheiro segue igual ao da lista e ao do Financeiro
+[entrega] order_payment_approved falhou: not_configured
+
+stdout | tests/db/r223b-ficha-r310.test.ts > M1: estorno feito no painel do Mercado Pago > total e parcial contam em 'Pedidos estornados'; o dinheiro segue igual ao da lista e ao do Financeiro
+[e-mail:dev] para=m1@exemplo.test assunto=Pedido 3 recebido
+
+stderr | tests/db/r223b-ficha-r310.test.ts > M1: estorno feito no painel do Mercado Pago > total e parcial contam em 'Pedidos estornados'; o dinheiro segue igual ao da lista e ao do Financeiro
+[entrega] order_payment_approved falhou: not_configured
+
+stdout | tests/db/r223b-ficha-r310.test.ts > M2: compra sem conta não vira dado da pessoa > conta com cadastro sem endereço salvo: a compra de outra pessoa com o e-mail dela não aparece no Contato
+[e-mail:dev] para=vitima@exemplo.test assunto=Pedido 4 recebido
+
+stderr | tests/db/r223b-ficha-r310.test.ts > M2: compra sem conta não vira dado da pessoa > conta com cadastro sem endereço salvo: a compra de outra pessoa com o e-mail dela não aparece no Contato
+[entrega] order_payment_approved falhou: not_configured
+
+stdout | tests/db/r223b-ficha-r310.test.ts > M2: compra sem conta não vira dado da pessoa > cliente sem conta: mostra o endereço do pedido, marcado como do e-mail digitado
+[e-mail:dev] para=sem_conta@exemplo.test assunto=Pedido 5 recebido
+
+stderr | tests/db/r223b-ficha-r310.test.ts > M2: compra sem conta não vira dado da pessoa > cliente sem conta: mostra o endereço do pedido, marcado como do e-mail digitado
+[entrega] order_payment_approved falhou: not_configured
+
+stdout | tests/db/r223b-ficha-r310.test.ts > B1: atendimento aberto pela loja > não é atribuído ao cliente; o aberto pelo cliente continua dele
+[e-mail:dev] para=b1@exemplo.test assunto=Pedido 6 recebido
+
+stderr | tests/db/r223b-ficha-r310.test.ts > B1: atendimento aberto pela loja > não é atribuído ao cliente; o aberto pelo cliente continua dele
+[entrega] order_payment_approved falhou: not_configured
+
+ ✓ tests/db/r223b-ficha-r310.test.ts (4 tests) 5478ms
+   ✓ M1: estorno feito no painel do Mercado Pago > total e parcial contam em 'Pedidos estornados'; o dinheiro segue igual ao da lista e ao do Financeiro 2150ms
+   ✓ M2: compra sem conta não vira dado da pessoa > conta com cadastro sem endereço salvo: a compra de outra pessoa com o e-mail dela não aparece no Contato 458ms
+   ✓ M2: compra sem conta não vira dado da pessoa > cliente sem conta: mostra o endereço do pedido, marcado como do e-mail digitado 448ms
+   ✓ B1: atendimento aberto pela loja > não é atribuído ao cliente; o aberto pelo cliente continua dele 444ms
+stdout | src/lib/__tests__/phone.test.ts
+◇ injected env (5) from .env.test // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+
+ ✓ src/lib/__tests__/phone.test.ts (2 tests) 3ms
+
+ Test Files  4 passed (4)
+      Tests  29 passed (29)
+   Start at  18:06:17
+   Duration  28.06s (transform 1.85s, setup 57ms, collect 7.71s, tests 18.75s, environment 1ms, prepare 625ms)
+

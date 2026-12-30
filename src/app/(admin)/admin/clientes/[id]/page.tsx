@@ -31,7 +31,7 @@ function eventText(e: TimelineEvent, hasAccount: boolean): string {
     case "lastSeen": return "Último acesso à conta";
     case "order": return `Pedido ${e.number}: ${labelFor(orderStatusLabels, e.status).label.toLowerCase()}, ${formatBRL(e.cents ?? 0)}${e.unproven ? ` (${WITHOUT_ACCOUNT})` : ""}`;
     case "quote": return `Pediu orçamento ${e.unproven ? `(${BY_EMAIL})` : "(lançado pela equipe)"}`;
-    case "support": return `Abriu o atendimento ${e.number}`;
+    case "support": return e.byStore ? `A loja abriu o atendimento ${e.number}` : `Abriu o atendimento ${e.number}`;
     case "question": return "Fez pergunta em produto";
     case "review": return "Avaliou uma compra";
     case "afterSales": return "Pediu troca, devolução ou cancelamento";
@@ -111,9 +111,9 @@ export default async function CustomerProfilePage({ params }: { params: Promise<
         <Block title="Contato">
           <Rows rows={[
             ["E-mail", <span key="e" className="[overflow-wrap:anywhere]">{c.email}</span>],
-            ["Telefone", c.phone ? formatPhone(c.phone) : "sem telefone"],
-            [c.documentKind === "cnpj" ? "CNPJ" : c.documentKind === "cpf" ? "CPF" : "CPF/CNPJ", c.document ?? "não informado"],
-            ["Endereço", c.address ? (<>{c.address.street}, {c.address.number}<span className="block">{c.address.city} / {c.address.uf}</span>{c.address.fromOrder && <Note>da entrega do último pedido pago</Note>}</>) : "sem endereço"],
+            ["Telefone", c.phone ? (<>{formatPhone(c.phone)}{!c.hasAccount && <Note>{BY_EMAIL}</Note>}</>) : "sem telefone"],
+            [c.documentKind === "cnpj" ? "CNPJ" : c.documentKind === "cpf" ? "CPF" : "CPF/CNPJ", c.document ? (<>{c.document}{!c.hasAccount && <Note>{BY_EMAIL}</Note>}</>) : "não informado"],
+            ["Endereço", c.address ? (<>{c.address.street}, {c.address.number}<span className="block">{c.address.city} / {c.address.uf}</span>{c.address.fromOrder && <Note>da entrega do último pedido pago</Note>}{c.address.unproven && <Note>{BY_EMAIL}</Note>}</>) : "sem endereço"],
           ]} />
           {!c.hasAccount && <p className="mt-3 text-xs text-ad-muted">Comprou sem conta: o nome e o telefone são os digitados por quem comprou.</p>}
         </Block>

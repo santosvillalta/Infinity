@@ -97,11 +97,16 @@ Pedido do dono (30/12): entrar no perfil de cada cliente e ver o que comprou. De
 - **Quem tem ficha:** a mesma regra de quem aparece na lista (não excluído; visitante só com pedido). Fora disso: "não encontrado".
 - **Dinheiro:** só `v_sale_lines_profit` (canal site), os mesmos números da lista. "Unidades" = `base_units` dos pedidos pagos.
 - **Documento** sempre mascarado (`maskDocument`). Sem IP, cartão, senha, código ou token. O endereço mostrado é o padrão da conta ou, sem
-  ele, o de entrega do último pedido pago (rua e número, como no desenho: é o mesmo dado que o pedido já mostra à Administração).
+  ele, o de entrega do último pedido pago — **para quem tem conta, só pedido feito com a conta aberta** (r310, ver abaixo). Rua e número,
+  como no desenho: é o mesmo dado que o pedido já mostra à Administração.
 - **Sem login não é prova:** pedido com `placed_without_account` sai marcado "feito sem entrar na conta". **Orçamento do formulário do
   site** é ligado à conta **só pelo e-mail digitado** (mesmo quando tem `customer_id`: `createRequestedQuote`; o PLANO supunha outra coisa),
   então sai marcado "pelo e-mail digitado"; o sem vínculo entra por **igualdade exata** do e-mail. O lançado pela equipe não leva a marca.
   Nenhuma ação por cliente trata isso como prova.
+- **Revisão r310 (30/12):** "Pedidos estornados" = marcado "Estornado" (total) ou com estorno confirmado que o Financeiro desconta (parcial),
+  feito na loja ou no painel do Mercado Pago. Endereço de quem **tem conta**: só o salvo ou o de pedido feito com a conta aberta (senão,
+  "sem endereço"); de quem não tem conta: o do pedido, marcado "pelo e-mail digitado" (telefone e documento também). Atendimento aberto
+  pela equipe aparece como "A loja abriu". WhatsApp só com DDD + número que dê para entender. A soma separa os pedidos do cliente antes.
 - **Trilha:** `customers.profile.viewed` (ator e id do cliente, sem nome ou e-mail) é gravado **antes** de ler; se falhar, a ficha não abre.
 - **Endereço da página:** só o id. O "Voltar para a lista" guarda os filtros na aba do navegador (`sessionStorage`), nunca na URL da ficha.
 - **Limites:** até 30 pedidos (com o total escrito), 40 linhas na linha do tempo, 5 produtos, 10 parceiros e cupons.
@@ -132,4 +137,7 @@ A condição do §7 sobre o log do Nginx (não gravar o texto depois do `?` nas 
   Antes: `docs/evidence/r223b-ficha/before.log`; depois: `after.log` (junto com os 11 testes da lista).
 - `tests/e2e/clientes-ficha.spec.ts`: Atendimento sem acesso; nome e cartão abrem; "Voltar" devolve filtros e posição; vazios; fotos.
 - Dados de exemplo da ficha: `scripts/e2e/customer-profile-data.ts`, criados e apagados pelo próprio spec (só banco `_test`).
+- Acertos da r310: `tests/db/r223b-ficha-r310.test.ts` e `src/lib/__tests__/phone.test.ts` (falham antes: `r310-before.log`; passam depois:
+  `r310-after.log`). A igualdade entre a soma da ficha e a da lista é conferida cliente por cliente.
+- Fora deste PR (tarefa própria): o tempo da LISTA e a cidade dela, que ainda pode vir de um pedido feito sem entrar na conta.
 

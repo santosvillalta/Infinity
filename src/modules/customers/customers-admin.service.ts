@@ -50,6 +50,13 @@ export type CustomersOverview = {
   newAccountsByMonth: { month: string; count: number }[]; topStates: { uf: string; paidCents: number }[];
 };
 
+/**
+ * Linhas de venda do Financeiro de UM cliente (r310, B3): os pedidos dele são separados ANTES de a view somar (o filtro por pedido entra
+ * na partição da view), em vez de calcular os da loja inteira e filtrar depois. Mesma view, mesmo resultado.
+ */
+export const salesOf = (customerId: string) => Prisma.sql`(SELECT s.* FROM orders mine
+  CROSS JOIN LATERAL (SELECT * FROM v_sale_lines_profit v WHERE v.order_ref = mine.id OFFSET 0) s WHERE mine.customer_id = ${customerId}::uuid)`;
+
 /** Base: um cliente por linha, com o que a lista, os números e a ficha usam. `now` vem de fora (testes e fuso); `only` = um cliente (ficha). */
 export function base(now: Date, only?: string) {
   const one = (column: Prisma.Sql) => (only ? Prisma.sql`AND ${column} = ${only}::uuid` : Prisma.empty);
@@ -57,8 +64,8 @@ export function base(now: Date, only?: string) {
     WITH paid AS (
       SELECT o.customer_id, COUNT(DISTINCT l.order_ref)::int AS paid_orders, COALESCE(SUM(l.revenue_cents), 0)::bigint AS paid_cents,
              MAX(l.ordered_at) AS last_paid_at, MIN(l.ordered_at) AS first_paid_at
-        FROM v_sale_lines_profit l JOIN orders o ON o.id = l.order_ref
-       WHERE l.channel_code = 'site' ${one(Prisma.sql`o.customer_id`)} GROUP BY o.customer_id
+        FROM ${only ? salesOf(only) : Prisma.sql`v_sale_lines_profit`} l JOIN orders o ON o.id = l.order_ref
+       WHERE l.channel_code = 'site' GROUP BY o.customer_id
     ), b AS (
       SELECT c.id, c.name, c.company_name, c.email, c.phone, c.document, c.document_type, p.first_paid_at, c.is_guest, c.email_verified_at, c.created_at,
              (c.document_type = 'cnpj' OR c.company_name IS NOT NULL) AS company,

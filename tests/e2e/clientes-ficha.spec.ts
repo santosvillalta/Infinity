@@ -92,6 +92,7 @@ test.describe("R-223 — ficha do cliente", () => {
     await page.goto("/admin/clientes?q=ana.amostra");
     await nome(page, "Ana Amostra").click();
     await expect(page.getByText("Comprou sem conta:", { exact: false })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Contato", exact: true }).getByText("pelo e-mail digitado").first()).toBeVisible();
     await expect(page.getByRole("region", { name: "Pedidos", exact: true }).getByText("feito sem entrar na conta")).toBeVisible();
     await page.goto("/admin/clientes/00000000-0000-4000-8000-000000000000");
     await expect(page.getByRole("heading", { name: "Este registro não existe ou foi removido." })).toBeVisible();
@@ -108,6 +109,10 @@ test.describe("R-223 — ficha do cliente", () => {
         await expect(page.getByRole("heading", { level: 1, name: "Painéis Modelo Ltda" })).toBeVisible();
         await page.screenshot({ path: `${OUT}/${size}-${tema}-ficha.png`, fullPage: true });
         if (scheme === "light") {
+          await page.goto("/admin/clientes?q=ana.amostra");
+          await nome(page, "Ana Amostra").click();
+          await expect(page.getByText("Comprou sem conta:", { exact: false })).toBeVisible();
+          await page.screenshot({ path: `${OUT}/${size}-${tema}-ficha-sem-conta.png`, fullPage: true });
           await page.goto("/admin/clientes?q=rafael.teste");
           await nome(page, "Rafael Teste").click();
           await expect(page.getByText("Nenhum pedido ainda.")).toBeVisible();

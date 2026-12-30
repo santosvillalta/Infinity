@@ -163,6 +163,14 @@ describe("7. blocos", () => {
     await db.customer.update({ where: { id: ids.semPedido }, data: { createdAt: quando, emailVerifiedAt: quando } });
     expect((await openCustomerProfile(admin, ids.semPedido)).timeline.map((t) => t.kind)).toEqual(["verified", "account"]);
   });
+  it("a soma por cliente (separando os pedidos antes) é a mesma da lista, para todos (r310, B3)", async () => {
+    const linhas = (await openCustomersPanel(admin, { pageSize: 100 })).list.rows;
+    expect(linhas.length).toBeGreaterThan(2);
+    for (const l of linhas) {
+      const f = await openCustomerProfile(admin, l.id);
+      expect(f.totals, l.email).toMatchObject({ paidCents: l.paidCents, paidOrders: l.paidOrders, lastPaidAt: l.lastPaidAt });
+    }
+  });
   it("pedidos e linha do tempo têm limite, com o total de pedidos escrito", async () => {
     const molde = await db.order.findUniqueOrThrow({ where: { id: ids.pedido1 } });
     const { id: _id, number: _n, idempotencyKey: _k, quoteId: _q, settledPaymentId: _s, ...resto } = molde;

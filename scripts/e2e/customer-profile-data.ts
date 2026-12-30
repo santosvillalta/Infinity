@@ -10,9 +10,12 @@ import * as Cart from "@/modules/cart/cart.service";
 const EMAIL = "paineis.modelo@exemplo.test";
 const SUBJECT = "Assunto de exemplo (ficha)";
 const DIA = 86_400_000;
+// o telefone "(00) …" do exemplo não vira link de WhatsApp: a ficha usa um inventado com DDD e `remover` devolve o original
+const PHONE = { ficha: "11900000000", original: "00900001222" };
 const ago = (d: number) => new Date(Date.now() - d * DIA);
 
 async function remover(customerId: string) {
+  await db.customer.update({ where: { id: customerId }, data: { phone: PHONE.original } });
   await db.supportCase.deleteMany({ where: { customerId, subject: SUBJECT } });
   await db.afterSalesRequest.deleteMany({ where: { customerId } });
   await db.productReview.deleteMany({ where: { customerId } });
@@ -22,7 +25,7 @@ async function remover(customerId: string) {
 }
 
 async function criar(customerId: string) {
-  const c = await db.customer.findUniqueOrThrow({ where: { id: customerId } });
+  const c = await db.customer.update({ where: { id: customerId }, data: { phone: PHONE.ficha } });
   const order = await db.order.findFirstOrThrow({ where: { customerId }, orderBy: { placedAt: "desc" }, include: { items: true } });
   const productId = order.items[0]!.productId;
   const offer = await db.productOffer.findUniqueOrThrow({ where: { productId_packQty: { productId, packQty: 100 } } });

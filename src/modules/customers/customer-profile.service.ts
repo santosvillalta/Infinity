@@ -10,13 +10,13 @@ import { NotFoundError } from "@/lib/errors";
 import { audit as auditLog } from "@/modules/audit/audit.service";
 import { requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { maskDocument } from "@/modules/privacy/privacy-export.service";
-import { base, situationOf, type CustomerSituation } from "@/modules/customers/customers-admin.service";
+import { base, salesOf, situationOf, type CustomerSituation } from "@/modules/customers/customers-admin.service";
 
 export const PROFILE_LIMITS = { orders: 30, items: 20, timeline: 40, products: 5, arrived: 10 } as const;
 const DAY = 86_400_000;
 
 export type TimelineKind = "account" | "verified" | "order" | "quote" | "question" | "review" | "support" | "afterSales" | "lastSeen";
-export type TimelineEvent = { kind: TimelineKind; at: Date; unproven: boolean; number?: number; status?: string; cents?: number };
+export type TimelineEvent = { kind: TimelineKind; at: Date; unproven: boolean; byStore?: boolean; number?: number; status?: string; cents?: number };
 export type ProfileOrder = {
   id: string; number: number; status: string; placedAt: Date; totalCents: number; withoutAccount: boolean;
   items: { name: string; offer: string | null; quantity: number }[]; moreItems: number;
@@ -24,7 +24,7 @@ export type ProfileOrder = {
 export type CustomerProfile = {
   id: string; name: string; companyName: string | null; company: boolean; hasAccount: boolean; situation: CustomerSituation;
   email: string; phone: string | null; document: string | null; documentKind: "cpf" | "cnpj" | null;
-  address: { street: string; number: string; city: string; uf: string; fromOrder: boolean } | null;
+  address: { street: string; number: string; city: string; uf: string; fromOrder: boolean; unproven: boolean } | null;
   totals: { paidCents: number; paidOrders: number; orders: number; avgCents: number | null; firstPaidAt: Date | null; lastPaidAt: Date | null; everyDays: number | null };
   orders: ProfileOrder[];
   topProducts: { name: string; units: number }[];
@@ -56,7 +56,11 @@ async function readProfile(tx: Prisma.TransactionClient, id: string, now: Date):
   const quoteWhere: Prisma.QuoteWhereInput = { OR: [mine, { customerId: null, email: h.email }] };
 
   const address = await tx.address.findFirst({ where: mine, orderBy: [{ isDefault: "desc" }, { id: "asc" }], select: { street: true, number: true, city: true, state: true } });
-  const lastPaidOrder = address ? null : await tx.order.findFirst({ where: { ...mine, status: { in: ["paid", "preparing", "shipped", "delivered"] } }, orderBy: { placedAt: "desc" }, select: { shippingAddress: true } });
+  // r310 (M2): quem tem conta só recebe endereço salvo ou de pedido feito COM a conta aberta (o de uma compra sem login pode ser de outra pessoa)
+  const lastPaidOrder = address ? null : await tx.order.findFirst({
+    where: { ...mine, status: { in: ["paid", "preparing", "shipped", "delivered"] }, ...(h.is_guest ? {} : { placedWithoutAccount: false }) },
+    orderBy: { placedAt: "desc" }, select: { shippingAddress: true },
+  });
   const orderCount = await tx.order.count({ where: mine });
   const orders = await tx.order.findMany({
     where: mine, orderBy: [{ placedAt: "desc" }, { id: "desc" }], take: PROFILE_LIMITS.orders,
@@ -64,8 +68,8 @@ async function readProfile(tx: Prisma.TransactionClient, id: string, now: Date):
       _count: { select: { items: true } }, items: { take: PROFILE_LIMITS.items, orderBy: { id: "asc" }, select: { nameSnapshot: true, offerLabelSnapshot: true, quantity: true } } },
   });
   const units = await tx.$queryRaw<{ product_id: string; u: bigint }[]>`
-    SELECT l.product_id, SUM(l.base_units)::bigint AS u FROM v_sale_lines_profit l JOIN orders o ON o.id = l.order_ref
-     WHERE l.channel_code = 'site' AND o.customer_id = ${id}::uuid GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT ${PROFILE_LIMITS.products}`;
+    SELECT l.product_id, SUM(l.base_units)::bigint AS u FROM ${salesOf(id)} l
+     WHERE l.channel_code = 'site' GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT ${PROFILE_LIMITS.products}`;
   const names = new Map((await tx.product.findMany({ where: { id: { in: units.map((u) => u.product_id) } }, select: { id: true, name: true } })).map((p) => [p.id, p.name]));
   const cart = await tx.cart.findFirst({
     where: { ...mine, expiresAt: { gt: now }, items: { some: {} } }, orderBy: { createdAt: "desc" },
@@ -80,14 +84,17 @@ async function readProfile(tx: Prisma.TransactionClient, id: string, now: Date):
 
   const supportCount = await tx.supportCase.count({ where: mine });
   const supportOpen = await tx.supportCase.count({ where: { ...mine, status: { not: "resolved" } } });
-  const support = await tx.supportCase.findMany({ where: mine, orderBy: newest, take, select: { number: true, createdAt: true } });
+  const support = await tx.supportCase.findMany({ where: mine, orderBy: newest, take, select: { number: true, createdAt: true, origin: true } });
   const questionCount = await tx.productQuestion.count({ where: mine });
   const questions = await tx.productQuestion.findMany({ where: mine, orderBy: newest, take, select: { createdAt: true } });
   const rating = await tx.productReview.aggregate({ where: mine, _count: { _all: true }, _avg: { rating: true } });
   const reviews = await tx.productReview.findMany({ where: mine, orderBy: newest, take, select: { createdAt: true } });
   const afterCount = await tx.afterSalesRequest.count({ where: mine });
   const after = await tx.afterSalesRequest.findMany({ where: mine, orderBy: newest, take, select: { createdAt: true } });
-  const refunds = await tx.order.count({ where: { ...mine, payments: { some: { refunds: { some: { status: "succeeded" } } } } } });
+  // r310 (M1): total = o pedido já marcado "Estornado"; parcial = estorno confirmado que o Financeiro desconta, feito na loja OU no painel do provedor
+  const [refunded] = await tx.$queryRaw<{ n: bigint }[]>`
+    SELECT COUNT(*)::bigint AS n FROM orders o WHERE o.customer_id = ${id}::uuid
+       AND (o.status = 'refunded' OR o.id IN (SELECT l.order_ref FROM ${salesOf(id)} l WHERE l.refunded_cents > 0))`;
 
   const partners = await tx.order.findMany({ where: { ...mine, partnerName: { not: null } }, distinct: ["partnerName"], orderBy: { partnerName: "asc" }, take: PROFILE_LIMITS.arrived, select: { partnerName: true } });
   const coupons = await tx.order.findMany({ where: { ...mine, couponCode: { not: null } }, distinct: ["couponCode"], orderBy: { couponCode: "asc" }, take: PROFILE_LIMITS.arrived, select: { couponCode: true } });
@@ -108,7 +115,7 @@ async function readProfile(tx: Prisma.TransactionClient, id: string, now: Date):
     ...(h.last_seen_at ? [{ kind: "lastSeen" as const, at: h.last_seen_at, unproven: false }] : []),
     ...list.map((o) => ({ kind: "order" as const, at: o.placedAt, unproven: o.withoutAccount, number: o.number, status: o.status, cents: o.totalCents })),
     ...quotes.map((q) => ({ kind: "quote" as const, at: q.createdAt, unproven: q.source === "site", number: Number(q.number) })),
-    ...support.map((s) => ({ kind: "support" as const, at: s.createdAt, unproven: false, number: Number(s.number) })),
+    ...support.map((s) => ({ kind: "support" as const, at: s.createdAt, unproven: false, byStore: s.origin === "staff", number: Number(s.number) })),
     ...questions.map((q) => ({ kind: "question" as const, at: q.createdAt, unproven: false })),
     ...reviews.map((r) => ({ kind: "review" as const, at: r.createdAt, unproven: false })),
     ...after.map((a) => ({ kind: "afterSales" as const, at: a.createdAt, unproven: false })),
@@ -117,8 +124,8 @@ async function readProfile(tx: Prisma.TransactionClient, id: string, now: Date):
   return {
     id: h.id, name: h.name, companyName: h.company_name, company: !!h.company, hasAccount: !h.is_guest, situation: situationOf(h),
     email: h.email, phone: h.phone, document: maskDocument(h.document), documentKind: h.document ? h.document_type : null,
-    address: address ? { street: address.street, number: address.number, city: address.city, uf: address.state, fromOrder: false }
-      : shipping && text(shipping.city) ? { street: text(shipping.street), number: text(shipping.number), city: text(shipping.city), uf: text(shipping.state).toUpperCase(), fromOrder: true } : null,
+    address: address ? { street: address.street, number: address.number, city: address.city, uf: address.state, fromOrder: false, unproven: h.is_guest }
+      : shipping && text(shipping.city) ? { street: text(shipping.street), number: text(shipping.number), city: text(shipping.city), uf: text(shipping.state).toUpperCase(), fromOrder: true, unproven: h.is_guest } : null,
     totals: {
       paidCents, paidOrders, orders: orderCount, avgCents: paidOrders ? Math.round(paidCents / paidOrders) : null,
       firstPaidAt: h.first_paid_at, lastPaidAt: h.last_paid_at,
@@ -131,7 +138,7 @@ async function readProfile(tx: Prisma.TransactionClient, id: string, now: Date):
       quotes: { count: quoteCount, lastAt: quotes[0]?.createdAt ?? null, typedEmail: quoteTyped },
       equipment, equipmentTypedEmail: !!equipment && maintenance?.source === "site",
     },
-    relationship: { supportCases: supportCount, openSupportCases: supportOpen, questions: questionCount, reviews: rating._count._all, avgRating: rating._avg.rating, afterSales: afterCount, refunds },
+    relationship: { supportCases: supportCount, openSupportCases: supportOpen, questions: questionCount, reviews: rating._count._all, avgRating: rating._avg.rating, afterSales: afterCount, refunds: Number(refunded?.n ?? 0) },
     arrived: { partners: partners.map((p) => p.partnerName!), coupons: coupons.map((c) => c.couponCode!) },
     account: { createdAt: h.created_at, emailVerifiedAt: h.email_verified_at, lastSeenAt: h.last_seen_at, deletionRequestedAt: deletion?.requestedAt ?? privacy?.createdAt ?? null },
     timeline,
