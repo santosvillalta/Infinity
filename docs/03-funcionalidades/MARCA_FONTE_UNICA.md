@@ -60,6 +60,18 @@ texto das páginas públicas e de produto (passo 4), `config/admin-actions.ts` (
 linha:coluna de cada menção; a ferramenta de telas falha se o arquivo de comparação não existir, estiver vazio, não for JSON ou não tiver tela, e percebe linha repetida a mais ou a menos e linha fora de
 ordem (`tests/e2e/helpers/comparar-telas.ts`, teste em `config/__tests__/comparar-telas.test.ts`).
 
+## Passo 2 — e-mails
+`notifications.service.ts` (códigos de acesso, segurança da conta, exclusão e troca de e-mail, 40 menções), `templates.ts` (atendimento e "a equipe enviou uma mensagem", 8), `email-copy.ts` (retirada expressa, 1) e
+`product-feedback/question-notices.ts` (pergunta respondida, 1) leem `brand`. **Nenhum e-mail muda: nem um byte.** A prova é a foto dourada `src/modules/notifications/__tests__/email-golden.test.ts`: 82 modelos
+(pedido nos 6 avisos, com e sem prazo/rastreio/desconto/retirada expressa; códigos; os 19 e-mails de segurança da conta; devolução e reembolso; lembrete de pagamento; orçamento; atendimento e conversa da equipe;
+avisos ao dono — venda, retirada expressa, parceiro, orçamento, dúvida, pergunta, Mercado Livre, privacidade; perguntas do cliente). Para cada um, o assunto e o hash do texto simples, do HTML e da chave de idempotência
+do envio (`deliveryIdempotencyKey`, que depende do conteúdo) ficam em `email-golden.json`. A foto foi tirada ANTES da troca; depois da troca o conteúdo inteiro de cada modelo foi comparado byte a byte (0 campos
+diferentes) e a chave sai igual: um aviso que já estava na fila antes da instalação **não é enviado de novo**. O remetente e o endereço de resposta não passam por esses arquivos e não mudaram.
+**O que a foto pegou:** em `notifications.service.ts` e `question-notices.ts` já existe um parâmetro/variável chamado `brand` (a marca do layout do e-mail, com contatos). O conversor trocou "da Infinity" por `brand.of`,
+que ali lia o objeto errado e sairia "undefined" (ou "Infinity Technology") sem erro de tipo. Agora o conversor usa o nome `brandText` quando o arquivo já declara `brand` (teste em `config/__tests__/brand-codemod.test.ts`),
+e esses dois arquivos importam `brand as brandText`. **Regra:** depois de converter, rode a foto dourada; ela só muda de propósito (`EMAIL_GOLDEN_UPDATE=1`, num PR que diga isso).
+A catraca desce de 141 para 91 menções (50 → 46 arquivos). **Fora:** reembolso e estorno nos textos de dinheiro (passo 6), páginas públicas (passo 4), remetente e endereço de resposta (configuração de e-mail).
+
 ## Ferramenta de comparação de telas (`tests/e2e/telas-texto.spec.ts`)
 Não roda sozinha. `TELAS_SALVAR=antes.json` fotografa as telas (texto + soma do HTML) no código de antes; depois de trocar o código,
 `TELAS_COMPARAR=antes.json` fotografa de novo e falha mostrando as linhas que diferem. Hoje fotografa a conta do cliente de teste e o atendimento, no computador e no celular (16 telas). O painel do admin **não** entra: duas fotos seguidas do mesmo código

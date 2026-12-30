@@ -1,0 +1,24 @@
+Marca em um lugar só, passo 2 — e-mails (dados inventados, e-mail em memória, banco só de teste)
+
+1) Os e-mails não mudam
+   Foto dourada: src/modules/notifications/__tests__/email-golden.test.ts (82 modelos; assunto, texto, HTML, chave de idempotência).
+   Tirada ANTES da troca (commit "test(marca): foto dourada…"); depois da troca, o conteúdo inteiro de cada modelo foi gravado nos dois momentos
+   (EMAIL_GOLDEN_DUMP) e comparado byte a byte:
+     modelos: 82 x 82; campos diferentes (assunto, texto, HTML): 0
+   Chave de idempotência (deliveryIdempotencyKey) de cada modelo: igual à da foto (o aviso que já estava na fila antes da instalação mantém a chave).
+   Remetente e endereço de resposta: não passam pelos 4 arquivos convertidos (vêm da configuração de e-mail) — não mudaram.
+
+2) O que a foto pegou (antes de ir para o PR)
+   A 1ª conversão automática deu 28 campos diferentes em 82 modelos: em notifications.service.ts e question-notices.ts já havia um parâmetro/variável
+   "brand" (a marca do layout do e-mail), e o texto saía "…conta Infinity Technology:" ou "a equipe undefined nunca pede…". Corrigido no conversor
+   (usa o nome brandText quando o arquivo já declara brand; teste em config/__tests__/brand-codemod.test.ts) e nos 2 arquivos. Depois: 0 diferenças.
+
+3) O2 da r294 — marcador da instalação estragado (tests/db/r294-o2-marcador.test.ts)
+   caso                                         antes (código da r298)                          depois
+   valor "lixo", "", 12345, null, {a:1}         marcador segue ilegível; cada rodada lê "agora"    regravado com o horário atual, 1 aviso no log; rodadas seguintes usam o gravado
+   valor bom / ausente                          sem mudança                                         sem mudança (não avisa)
+   5 casos falham antes; 6 passam depois.
+
+4) Verificações
+   tsc e eslint limpos; src/modules/notifications + product-feedback + config + quotes: 59 arquivos, 502 testes passam (100 pulados: dependem de serviços externos).
+   Catraca da marca: 141 -> 91 menções (50 -> 46 arquivos).
