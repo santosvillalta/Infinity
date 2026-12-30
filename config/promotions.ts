@@ -5,6 +5,8 @@
  * a ajustar ao histórico da loja. Sem scraping: o calendário é calculado aqui + eventos manuais (tabela commercial_events).
  */
 
+import { brand } from "@config/brand-text";
+
 export const promotionLimits = {
   nameMin: 2, nameMax: 120, descriptionMax: 500,
   percentMin: 1, percentMax: 90,
@@ -61,7 +63,7 @@ export const suggestionConfig = {
 
 // ------------------------------------------------------------------ calendário comercial (calculado por ano)
 export type CalendarKind = "seasonal" | "marketplace" | "internal" | "sector";
-export const CALENDAR_KIND_LABEL: Record<CalendarKind, string> = { seasonal: "Data sazonal", marketplace: "Marketplace (referência)", internal: "Campanha da Infinity", sector: "Setor (hipótese)" };
+export const CALENDAR_KIND_LABEL: Record<CalendarKind, string> = { seasonal: "Data sazonal", marketplace: "Marketplace (referência)", internal: `Campanha ${brand.of}`, sector: "Setor (hipótese)" };
 export type CalendarEntry = { key: string; name: string; kind: CalendarKind; start: string; end: string; prepDays: number; note?: string; source: "system" | "manual"; id?: string };
 
 const iso = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;

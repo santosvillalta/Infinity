@@ -19,7 +19,7 @@ import { publicBaseUrl, staffConversationEmail, supportTemplates, type SupportTe
 import { loadEmailBrand } from "./email-brand";
 import { staffCustomerLink, staffLinkInAccount, staffTargetForCase } from "@/modules/support/staff-target";
 import { isAlertTemplate, renderAlertDelivery } from "@/modules/security-alerts/alerts.service";
-import { ORDER_PAID_TEMPLATE, ORDER_PAID_TEMPLATES, isOrderPaidTemplate, sweepMissingOrderNotices, withinMs, isLockOrPoolError } from "./order-notices";
+import { ORDER_PAID_TEMPLATE, ORDER_PAID_TEMPLATES, isOrderPaidTemplate, sweepMissingOrderNotices, withinMs, isLockOrPoolError, isLockError } from "./order-notices";
 
 type Tx = Prisma.TransactionClient;
 export type DeliveryError = "not_configured" | "send_failed" | "no_recipient" | "no_public_url" | "entity_missing";
@@ -98,7 +98,7 @@ export async function deliver(id: string, opts: { force?: boolean; now?: Date; r
       UPDATE notification_deliveries SET attempts = attempts + 1, next_attempt_at = ${next}, updated_at = ${now}
       WHERE id = ${id}::uuid AND status <> 'sent' AND (${!!opts.force} OR next_attempt_at <= ${now})
       RETURNING id, template, entity_id::text, event_key, attempts, created_at`;
-  }, { timeout: 10_000, maxWait: 2_000 }).catch((e: unknown) => { if (isLockOrPoolError(e)) return null; throw e; });
+  }, { timeout: 10_000, maxWait: 2_000 }).catch((e: unknown) => { if (isLockError(e)) return null; throw e; });   // r305 B1: só a trava vira "pulado"; falta de conexão sobe
   if (!claimed) return "skipped";
   const d = claimed[0];
   if (!d) return "skipped";

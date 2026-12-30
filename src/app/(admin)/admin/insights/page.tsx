@@ -11,7 +11,7 @@ import { AiPanel } from "@/components/admin/ai-panel";
 import { PageFeedback } from "@/components/admin/page-feedback";
 import { getStoredInterpretations, aiAvailable } from "@/modules/ai/ai-insights.service";
 import { generateAiAction } from "./actions";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 export const dynamic = "force-dynamic";
 

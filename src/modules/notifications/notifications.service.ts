@@ -26,6 +26,7 @@ import { maskEmail, quoteNoticeEmail, quoteNoticeLink } from "@/modules/quotes/q
 import { reminderTimeLabel } from "@/modules/payments/payment-reminder";
 import { isAnonymizedEmail } from "@/lib/anonymized-email";
 import { dispatchDaysFor } from "@/modules/shipping/dispatch-days";
+import { brand as brandText } from "@config/brand-text";
 
 export type OrderEmailKind = "order_placed" | "payment_approved" | "order_shipped" | "order_delivered" | "order_cancelled" | "order_refunded";
 
@@ -174,16 +175,16 @@ export async function sendOrderEmail(orderId: string, kind: OrderEmailKind) {
  * auditoria; o destinatário também não é registrado aqui. Falha de envio devolve `false` (a tela mostra mensagem neutra).
  */
 type AccessCodePurpose = "login" | "google_login" | "order_lookup" | "quote_access" | "quote_list";
-const ACCESS_CODE_SUBJECT = "Seu código de acesso à Infinity";
+const ACCESS_CODE_SUBJECT = `Seu código de acesso ${brandText.to}`;
 /** O código fica FORA do assunto: o adapter de console registra o assunto no log. Exportado para teste (sem banco). */
 export function accessCodeEmail(code: string, purpose: AccessCodePurpose, minutes: number, number?: string, brand?: EmailBrand): RenderedEmail {
-  const what = purpose === "login" ? "entrar na sua conta Infinity"
-    : purpose === "google_login" ? "entrar com o Google na sua conta Infinity"
-    : purpose === "quote_list" ? "ver seus orçamentos na Infinity"
+  const what = purpose === "login" ? `entrar na sua conta ${brandText.name}`
+    : purpose === "google_login" ? `entrar com o Google na sua conta ${brandText.name}`
+    : purpose === "quote_list" ? `ver seus orçamentos ${brandText.in}`
     : purpose === "quote_access" ? `consultar o orçamento ${number ?? ""}`.trim() : `consultar o pedido ${number ?? ""}`.trim();
   const uses = purpose === "login" ? "Com ele você entra na sua conta e acompanha seus pedidos."
     // M-1 (LOGIN_GOOGLE.md §10): fora do Gmail, o Google não garante que o e-mail ainda é da mesma pessoa — por isso o código
-    : purpose === "google_login" ? "Alguém escolheu \"Entrar com o Google\" usando este e-mail. Como ele não é do Gmail, a Infinity confere que você ainda recebe mensagens nele antes de abrir a conta. Se não foi você, ignore: ninguém entra sem este código. Se alguém pedir este código a você (por mensagem, e-mail ou ao telefone), essa pessoa está tentando entrar na SUA conta: nunca o repasse."
+    : purpose === "google_login" ? `Alguém escolheu "Entrar com o Google" usando este e-mail. Como ele não é do Gmail, ${brandText.the} confere que você ainda recebe mensagens nele antes de abrir a conta. Se não foi você, ignore: ninguém entra sem este código. Se alguém pedir este código a você (por mensagem, e-mail ou ao telefone), essa pessoa está tentando entrar na SUA conta: nunca o repasse.`
     : purpose === "quote_list" ? "Com ele você vê os seus orçamentos."
     : purpose === "quote_access" ? `Com ele você vê o orçamento ${number ?? ""}, sem precisar criar conta.`.replace(" ,", ",")
     : `Com ele você vê o pedido ${number ?? ""}, sem criar conta.`.replace(" ,", ",");
@@ -193,7 +194,7 @@ export function accessCodeEmail(code: string, purpose: AccessCodePurpose, minute
     { kind: "p", text: `Seu código para ${what}:` }, { kind: "code", code },
     { kind: "p", text: uses },
     { kind: "p", text: `Digite o código na página onde você o pediu. Ele vale por ${minutes} minutos e só pode ser usado uma vez.` },
-    { kind: "p", text: "Não compartilhe este código com ninguém: a equipe da Infinity nunca pede o seu código." },
+    { kind: "p", text: `Não compartilhe este código com ninguém: a equipe ${brandText.of} nunca pede o seu código.` },
     { kind: "p", text: "Se você não pediu este código, ignore este e-mail." }, helpBlock(support)] });
 }
 
@@ -423,23 +424,23 @@ export type AccountSecurityEmail =
   | { kind: "email_change_reverted_new" };
 
 const SECURITY_SUBJECTS: Record<AccountSecurityEmail["kind"], string> = {
-  verify_email: "Confirme seu e-mail na Infinity",
-  password_reset: "Redefinição de senha na Infinity",
-  signup_existing: "Você já tem conta na Infinity",
-  password_changed: "Sua senha da Infinity foi alterada",
-  google_linked: "Sua conta da Infinity foi acessada com o Google",
-  account_delete: "Código para excluir sua conta na Infinity",
-  email_change_current: "Pedido para trocar o e-mail da sua conta Infinity",
-  email_change_new: "Confirme seu novo e-mail na Infinity",
-  email_change_taken: "Tentativa de usar este e-mail na Infinity",
-  email_changed_old: "O e-mail da sua conta Infinity foi trocado",
-  email_changed_new: "E-mail trocado na sua conta Infinity",
-  email_change_reverted: "Desfizemos a troca de e-mail da sua conta Infinity",
+  verify_email: `Confirme seu e-mail ${brandText.in}`,
+  password_reset: `Redefinição de senha ${brandText.in}`,
+  signup_existing: `Você já tem conta ${brandText.in}`,
+  password_changed: `Sua senha ${brandText.of} foi alterada`,
+  google_linked: `Sua conta ${brandText.of} foi acessada com o Google`,
+  account_delete: `Código para excluir sua conta ${brandText.in}`,
+  email_change_current: `Pedido para trocar o e-mail da sua conta ${brandText.name}`,
+  email_change_new: `Confirme seu novo e-mail ${brandText.in}`,
+  email_change_taken: `Tentativa de usar este e-mail ${brandText.in}`,
+  email_changed_old: `O e-mail da sua conta ${brandText.name} foi trocado`,
+  email_changed_new: `E-mail trocado na sua conta ${brandText.name}`,
+  email_change_reverted: `Desfizemos a troca de e-mail da sua conta ${brandText.name}`,
   deletion_requested: "Recebemos seu pedido de exclusão da conta",
-  deletion_done: "Exclusão concluída: sua conta na Infinity foi excluída",
+  deletion_done: `Exclusão concluída: sua conta ${brandText.in} foi excluída`,
   deletion_blocked: "Não conseguimos concluir a exclusão da sua conta",
-  data_exported: "Você baixou os seus dados na Infinity",
-  data_export: "Código para baixar os seus dados na Infinity",
+  data_exported: `Você baixou os seus dados ${brandText.in}`,
+  data_export: `Código para baixar os seus dados ${brandText.in}`,
   deletion_cancelled: "Exclusão da conta cancelada",
   email_change_reverted_new: "A troca de e-mail para este endereço foi desfeita",
 };
@@ -456,36 +457,36 @@ function privacyAccountParas(m: AccountSecurityEmail, site: string): string[] | 
     case "account_delete": return ["Use este código para confirmar o pedido de exclusão da sua conta:", `§${m.code}`, valid(m.minutes),
       "Depois de confirmar, a exclusão fica marcada para daqui a 7 dias, e você pode cancelar até lá.",
       `Se não foi você, ignore este código e troque a senha em ${forgot} (isso encerra todas as sessões abertas).`, scam];
-    case "email_change_current": return [`Alguém pediu para trocar o e-mail da sua conta Infinity para ${m.target}.`, "Se foi você, use este código:", `§${m.code}`, valid(m.minutes),
+    case "email_change_current": return [`Alguém pediu para trocar o e-mail da sua conta ${brandText.name} para ${m.target}.`, "Se foi você, use este código:", `§${m.code}`, valid(m.minutes),
       `Se não foi você, ignore este código: sem ele, o e-mail não muda. E troque a senha agora em ${forgot} (isso encerra todas as sessões abertas).`, scam];
-    case "email_change_new": return ["Use este código para confirmar que este e-mail é seu e passar a usá-lo na sua conta Infinity:", `§${m.code}`, valid(m.minutes),
+    case "email_change_new": return [`Use este código para confirmar que este e-mail é seu e passar a usá-lo na sua conta ${brandText.name}:`, `§${m.code}`, valid(m.minutes),
       "Se você não pediu, ignore este e-mail: nada muda sem o código."];
-    case "email_change_taken": return ["Alguém tentou trocar o e-mail de uma conta da Infinity para este endereço, mas ele já é usado na loja. Nada mudou.",
+    case "email_change_taken": return [`Alguém tentou trocar o e-mail de uma conta ${brandText.of} para este endereço, mas ele já é usado na loja. Nada mudou.`,
       `Se foi você, entre com este e-mail em ${site}/entrar (ou use "Esqueci minha senha").`, "Se não foi você, ignore este e-mail."];
-    case "email_changed_old": return [`O e-mail da sua conta Infinity foi trocado para ${m.target}. A partir de agora, os avisos da conta e dos pedidos vão para o novo endereço.`,
+    case "email_changed_old": return [`O e-mail da sua conta ${brandText.name} foi trocado para ${m.target}. A partir de agora, os avisos da conta e dos pedidos vão para o novo endereço.`,
       "Se foi você, não precisa fazer nada.",
       `Não foi você? Use o botão "Não fui eu" abaixo até ${m.until}: a troca é desfeita, todas as sessões são encerradas e você cria uma senha nova pelo "Esqueci minha senha".`,
       "Antes de usar o botão, não crie conta nem faça compra com este e-mail: isso impede desfazer a troca sozinho (aí só o nosso atendimento resolve)."];
-    case "email_changed_new": return ["Pronto: este passa a ser o e-mail da sua conta Infinity. Use-o para entrar e para acompanhar seus pedidos.",
+    case "email_changed_new": return [`Pronto: este passa a ser o e-mail da sua conta ${brandText.name}. Use-o para entrar e para acompanhar seus pedidos.`,
       "Se você entrava com o Google usando o e-mail antigo, agora entre com uma conta Google deste e-mail ou crie uma senha em \"Esqueci minha senha\"."];
-    case "email_change_reverted": return ["Desfizemos a troca de e-mail da sua conta Infinity: ela voltou a usar este endereço.",
+    case "email_change_reverted": return [`Desfizemos a troca de e-mail da sua conta ${brandText.name}: ela voltou a usar este endereço.`,
       `Por segurança, todas as sessões foram encerradas e a senha foi apagada. Crie uma senha nova em ${forgot}.`, "Se precisar de ajuda, fale com o nosso atendimento."];
-    case "deletion_requested": return [`Recebemos o pedido para excluir a sua conta na Infinity. A exclusão está marcada para ${m.date}.`,
+    case "deletion_requested": return [`Recebemos o pedido para excluir a sua conta ${brandText.in}. A exclusão está marcada para ${m.date}.`,
       "Até lá, sua conta continua funcionando. Para cancelar, use o botão abaixo (não precisa entrar na conta) ou vá em Minha conta → Privacidade.",
       `Na exclusão, apagamos do seu cadastro o nome, o telefone, o CPF/CNPJ, os endereços salvos e a senha. ${kept}`,
       `Se você não pediu, cancele pelo botão e troque sua senha em ${forgot}.`];
-    case "deletion_done": return ["A exclusão da sua conta na Infinity foi concluída. Apagamos do seu cadastro o nome, o telefone, o CPF/CNPJ, os endereços salvos e a senha.", kept,
+    case "deletion_done": return [`A exclusão da sua conta ${brandText.in} foi concluída. Apagamos do seu cadastro o nome, o telefone, o CPF/CNPJ, os endereços salvos e a senha.`, kept,
       "Este é o último e-mail sobre a sua conta. Se quiser comprar de novo, é só criar uma conta nova: ela começa vazia."];
     case "deletion_blocked": return ["Na data marcada, ainda havia pedido, pagamento, devolução ou conversa em andamento na sua conta, e por isso a exclusão não foi feita. Nada foi apagado.",
       "Quando tudo terminar (e passados 7 dias da entrega), peça de novo em Minha conta → Privacidade, ou fale com o nosso atendimento."];
-    case "data_exported": return ["O arquivo com os seus dados acabou de ser baixado na sua conta Infinity.", "Se foi você, não precisa fazer nada.",
+    case "data_exported": return [`O arquivo com os seus dados acabou de ser baixado na sua conta ${brandText.name}.`, "Se foi você, não precisa fazer nada.",
       `Se não foi você, alguém pode estar com acesso à sua conta: troque sua senha agora em ${forgot} (isso encerra todas as sessões abertas) e fale com o nosso atendimento.`];
     case "data_export": return ["Use este código para baixar o arquivo com os seus dados:", `§${m.code}`, valid(m.minutes),
       "O arquivo traz o que a sua conta mostra (o CPF/CNPJ só com o final). O arquivo completo, com as anotações da equipe, é pedido pelo atendimento.",
       `Se não foi você, não informe este código e troque a senha em ${forgot} (isso encerra todas as sessões abertas).`, scam];
-    case "deletion_cancelled": return ["A exclusão da sua conta na Infinity foi cancelada: nada será apagado e a conta continua como estava.",
+    case "deletion_cancelled": return [`A exclusão da sua conta ${brandText.in} foi cancelada: nada será apagado e a conta continua como estava.`,
       `Se não foi você que cancelou, alguém pode estar com acesso à sua conta: troque a senha em ${forgot} (isso encerra todas as sessões abertas) e fale com o nosso atendimento.`];
-    case "email_change_reverted_new": return ["A troca do e-mail de uma conta da Infinity para este endereço foi desfeita pelo dono do e-mail anterior (\"Não fui eu\"). Este endereço não é mais o da conta.",
+    case "email_change_reverted_new": return [`A troca do e-mail de uma conta ${brandText.of} para este endereço foi desfeita pelo dono do e-mail anterior ("Não fui eu"). Este endereço não é mais o da conta.`,
       "Se foi você que trocou o e-mail e não reconhece esse pedido, fale com o nosso atendimento."];
     default: return null;
   }
@@ -540,19 +541,19 @@ export function accountSecurityMail(m: AccountSecurityEmail, site: string, brand
   if (privacy) {
     const subject = SECURITY_SUBJECTS[m.kind];
     const cta = m.kind === "email_changed_old" ? { label: "Não fui eu", href: m.url } : m.kind === "deletion_requested" ? { label: "Cancelar a exclusão", href: m.url } : undefined;
-    const tail = "code" in m ? ["Não compartilhe este código com ninguém: a equipe da Infinity nunca pede o seu código."] : [];
+    const tail = "code" in m ? [`Não compartilhe este código com ninguém: a equipe ${brandText.of} nunca pede o seu código.`] : [];
     return renderEmail({ subject, title: subject, brand, cta,
       blocks: [...[...privacy, ...tail].map((p): EmailBlock => p.startsWith("§") ? { kind: "code", code: p.slice(1) } : { kind: "p", text: p }), helpBlock(`${site}${SUPPORT_PAGE_PATH}`)] });
   }
   const paras: string[] = m.kind === "verify_email"
     ? ["Use este código para confirmar seu e-mail e ativar sua conta:", `§${m.code}`, `Ele vale por ${m.minutes} minutos e só pode ser usado uma vez.`, "Depois de confirmar, sua conta fica ativa e você acompanha seus pedidos por ela.", "Não compartilhe este código com ninguém.", ignore]
     : m.kind === "password_reset"
-      ? ["Use este código para criar uma nova senha:", `§${m.code}`, `Ele vale por ${m.minutes} minutos e só pode ser usado uma vez. Se fechou a página, informe o código em ${site}/redefinir-senha`, "Ao redefinir, todas as sessões abertas são encerradas.", "Escolha uma senha que você não usa em outros sites. A Infinity nunca pede a sua senha por e-mail, WhatsApp ou telefone.", "Não compartilhe este código com ninguém.", "Se você não pediu, ignore este e-mail: sua senha continua a mesma."]
+      ? ["Use este código para criar uma nova senha:", `§${m.code}`, `Ele vale por ${m.minutes} minutos e só pode ser usado uma vez. Se fechou a página, informe o código em ${site}/redefinir-senha`, "Ao redefinir, todas as sessões abertas são encerradas.", `Escolha uma senha que você não usa em outros sites. ${brandText.The} nunca pede a sua senha por e-mail, WhatsApp ou telefone.`, "Não compartilhe este código com ninguém.", "Se você não pediu, ignore este e-mail: sua senha continua a mesma."]
       : m.kind === "signup_existing"
-        ? ["Alguém tentou criar uma conta na Infinity com este e-mail, mas ele já tem conta.", `Para entrar: ${site}/entrar`, `Esqueceu a senha? ${site}/esqueci-minha-senha`, "Se foi você mesmo que tentou, não precisa fazer nada: é só entrar com a sua conta.", "Se não foi você, ignore este e-mail. Nenhuma alteração foi feita."]
+        ? [`Alguém tentou criar uma conta ${brandText.in} com este e-mail, mas ele já tem conta.`, `Para entrar: ${site}/entrar`, `Esqueceu a senha? ${site}/esqueci-minha-senha`, "Se foi você mesmo que tentou, não precisa fazer nada: é só entrar com a sua conta.", "Se não foi você, ignore este e-mail. Nenhuma alteração foi feita."]
         : m.kind === "google_linked"
-          ? ["Sua conta da Infinity acabou de ser acessada pela primeira vez com \"Entrar com o Google\", usando este e-mail.", "Se foi você, não precisa fazer nada. Das próximas vezes, entre com o Google de novo: se o seu e-mail não for do Gmail, mandamos um código para ele a cada entrada.", `Se não foi você: troque a senha da sua conta Google e a do seu e-mail (quem entra neles consegue entrar na loja), crie uma senha nova na Infinity em ${site}/esqueci-minha-senha (isso encerra todas as sessões abertas) e fale com o nosso atendimento.`, "A Infinity nunca pede a sua senha por e-mail, WhatsApp ou telefone."]
-        : ["A senha da sua conta Infinity acabou de ser alterada.", "Se foi você, não precisa fazer nada.", `Se não foi você, redefina agora: ${site}/esqueci-minha-senha — e fale com o nosso atendimento.`, "A Infinity nunca pede a sua senha por e-mail, WhatsApp ou telefone.", `Atendimento: ${site}${SUPPORT_PAGE_PATH}`];
+          ? [`Sua conta ${brandText.of} acabou de ser acessada pela primeira vez com "Entrar com o Google", usando este e-mail.`, "Se foi você, não precisa fazer nada. Das próximas vezes, entre com o Google de novo: se o seu e-mail não for do Gmail, mandamos um código para ele a cada entrada.", `Se não foi você: troque a senha da sua conta Google e a do seu e-mail (quem entra neles consegue entrar na loja), crie uma senha nova ${brandText.in} em ${site}/esqueci-minha-senha (isso encerra todas as sessões abertas) e fale com o nosso atendimento.`, `${brandText.The} nunca pede a sua senha por e-mail, WhatsApp ou telefone.`]
+        : [`A senha da sua conta ${brandText.name} acabou de ser alterada.`, "Se foi você, não precisa fazer nada.", `Se não foi você, redefina agora: ${site}/esqueci-minha-senha — e fale com o nosso atendimento.`, `${brandText.The} nunca pede a sua senha por e-mail, WhatsApp ou telefone.`, `Atendimento: ${site}${SUPPORT_PAGE_PATH}`];
   const subject = SECURITY_SUBJECTS[m.kind];
   const help = m.kind === "password_changed" ? [] : [helpBlock(`${site}${SUPPORT_PAGE_PATH}`)];     // a "senha alterada" já leva o link de Atendimento no próprio texto
   return renderEmail({ subject, title: subject, brand, blocks: [...paras.map((p): EmailBlock => p.startsWith("§") ? { kind: "code", code: p.slice(1) } : { kind: "p", text: p }), ...help] });

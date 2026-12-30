@@ -1,4 +1,4 @@
-import { storeBrand } from "@config/store";
+import { storeBrand } from "./store";
 
 /**
  * Formas do nome da marca em português, a partir de `config/store.ts › storeBrand` (fonte única do texto).

@@ -12,7 +12,7 @@ import { AttentionActions } from "@/components/admin/attention-actions";
 import { PageFeedback } from "@/components/admin/page-feedback";
 import { ATTENTION_STATES, STATE_LABEL } from "@config/attention";
 import { changeStateAction } from "./actions";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 export const dynamic = "force-dynamic";
 

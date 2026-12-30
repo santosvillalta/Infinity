@@ -4,7 +4,7 @@ import { Button, ButtonLink, Feedback, inputClass } from "./ui";
 import { StepUpField } from "./step-up-field";
 import type { CodesState } from "@/app/(admin)/admin/seguranca/actions";
 import type { StepUpView } from "@/modules/auth/step-up";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 type CodesAction = (s: CodesState, fd: FormData) => Promise<CodesState>;
 

@@ -1,7 +1,7 @@
 import { MessageSquare, ShieldCheck } from "lucide-react";
 import { STAFF_CONVERSATION_SAFETY_NOTE } from "@/modules/support/support-model";
 import { ReplyToEntity } from "./support-ui";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 type Conv = { caseNumber: string; statusLabel: string; hasOlder: boolean; maxChars: number;
   messages: { id: string; author: "customer" | "staff" | "system"; authorLabel: string; body: string; at: Date }[] };

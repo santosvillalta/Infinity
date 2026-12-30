@@ -26,17 +26,29 @@ const TEXT_KINDS = new Set<ts.SyntaxKind>([
 ]);
 const scriptKind = (file: string) => (/\.tsx$/.test(file) ? ts.ScriptKind.TSX : /\.ts$/.test(file) ? ts.ScriptKind.TS : /\.jsx$/.test(file) ? ts.ScriptKind.JSX : ts.ScriptKind.JS);
 
-/** Quantas vezes o nome da marca aparece escrito em texto (e não em comentário, nome de código ou número). */
-export function brandMentions(source: string, fileName = "arquivo.tsx"): number {
+/** Onde o nome da marca aparece escrito em texto (linha e coluna, a partir de 1); comentário, nome de código e número não entram. */
+export function brandPlaces(source: string, fileName = "arquivo.tsx"): { line: number; col: number }[] {
   const sf = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, scriptKind(fileName));
-  let n = 0;
+  const out: { line: number; col: number }[] = [];
   const visit = (node: ts.Node) => {
-    if (TEXT_KINDS.has(node.kind)) n += (source.slice(node.getStart(sf), node.end).match(BRAND_RE) ?? []).length;
+    if (TEXT_KINDS.has(node.kind)) {
+      const start = node.getStart(sf);
+      for (const m of source.slice(start, node.end).matchAll(BRAND_RE)) {
+        const p = sf.getLineAndCharacterOfPosition(start + m.index!);
+        out.push({ line: p.line + 1, col: p.character + 1 });
+      }
+    }
     ts.forEachChild(node, visit);
   };
   visit(sf);
-  return n;
+  return out;
 }
+
+/** Quantas vezes o nome da marca aparece escrito em texto (e não em comentário, nome de código ou número). */
+export const brandMentions = (source: string, fileName = "arquivo.tsx"): number => brandPlaces(source, fileName).length;
+
+/** "12:5, 40:9" — para a mensagem da catraca apontar o lugar de cada menção. */
+export const formatPlaces = (places: { line: number; col: number }[]) => places.map((p) => `${p.line}:${p.col}`).join(", ");
 
 function walk(dir: string, root: string, out: string[]) {
   for (const e of readdirSync(path.join(root, dir), { withFileTypes: true })) {

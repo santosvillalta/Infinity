@@ -37,15 +37,29 @@ export function withinMs<T>(ms: number, p: Promise<T>): Promise<T> {
 }
 
 /**
- * r298 M2/B1: o erro é "fila travada / sem conexão" (trava que não veio no prazo `55P03`, impasse `40P01`/`P2034`, conexão que não veio `P2024`, transação `P2028`)?
- * Só nesses casos vale parar a rodada (o resto vai para a rodada seguinte). Qualquer outro erro é daquele pedido: registra, pula e segue.
+ * r298 M2/B1: o erro é TRAVA da fila (trava que não veio no prazo `55P03`, impasse `40P01`/`P2034`, conexão do pool que não veio `P2024`, transação `P2028`)?
+ * É o único erro que `deliver` converte em "pulado" (a linha segue vencida e entra na próxima rodada). r305 B1: falta de conexão com o banco NÃO entra aqui:
+ * em `deliver` ela sobe como antes, para a rodada não terminar como se estivesse tudo certo.
  */
-export function isLockOrPoolError(e: unknown): boolean {
+export function isLockError(e: unknown): boolean {
   const x = e as { code?: unknown; meta?: { code?: unknown } } | null;
   if (x?.code === "P2034" || x?.code === "P2024" || x?.code === "P2028") return true;
   if (x?.meta?.code === "40P01" || x?.meta?.code === "55P03") return true;
   return /40P01|55P03|deadlock detected|lock timeout|connection pool|Timed out fetching a new connection/i.test(String((e as Error)?.message ?? ""));
 }
+
+/** Falta de conexão com o banco (r302 B1): P1001 não alcança, P1002 tempo, P1008 limite, P1017 fechou, 57P03 subindo; o driver também devolve SEM código ("timeout exceeded when trying to connect"). */
+export function isConnectionError(e: unknown): boolean {
+  const x = e as { code?: unknown } | null;
+  if (typeof x?.code === "string" && /^(P1001|P1002|P1008|P1017|57P03)$/.test(x.code)) return true;
+  return /timeout exceeded when trying to connect|connection error|Connection terminated|not currently accepting connections|Can't reach database server/i.test(String((e as Error)?.message ?? ""));
+}
+
+/**
+ * Para a VARREDURA e o ENCERRAMENTO POR IDADE (leituras): trava ou falta de conexão param a rodada na primeira vez (as outras tarefas andam; o que faltou sai
+ * na rodada seguinte). Qualquer outro erro é daquele pedido: registra, pula e segue. NÃO usar em `deliver` (ver `isLockError`).
+ */
+export function isLockOrPoolError(e: unknown): boolean { return isLockError(e) || isConnectionError(e); }
 
 export const orderPaidKeys = (orderId: string) => ({ customer: `order.payment_approved:${orderId}`, owner: `owner.sale:${orderId}`, partner: `owner.partner_sale:${orderId}` });
 
@@ -79,10 +93,20 @@ export async function noticesAfterPayment(orderId: string, now = new Date()) {
   await withinMs(cfg.deliverMs, deliverOrderPaidNotices(orderId)).catch(() => undefined);
 }
 
-/** Marcador da instalação: lê ou grava (1ª vez = agora). Valor ilegível = agora (nunca varre o passado por engano). */
-async function installMarker(now: Date): Promise<Date> {
+/**
+ * Marcador da instalação: lê ou grava (1ª vez = agora). Valor ilegível = agora (nunca varre o passado por engano) E o marcador é
+ * REGRAVADO com esse horário: sem isso, cada rodada leria "agora" de novo e o corte da varredura andaria junto com o relógio — a rede de
+ * segurança ficaria desligada para sempre (r294 O2). Log sem o valor nem dado pessoal.
+ */
+export async function installMarker(now: Date): Promise<Date> {
   const s = await db.setting.findUnique({ where: { key: ORDER_NOTICE_SINCE_SETTING }, select: { value: true } });
-  if (s) { const d = typeof s.value === "string" ? new Date(s.value) : null; return d && Number.isFinite(d.getTime()) ? d : now; }
+  if (s) {
+    const d = typeof s.value === "string" ? new Date(s.value) : null;
+    if (d && Number.isFinite(d.getTime())) return d;
+    console.warn("[aviso] marcador da instalação ilegível; reiniciado com o horário atual");
+    await db.setting.updateMany({ where: { key: ORDER_NOTICE_SINCE_SETTING }, data: { value: now.toISOString() } });
+    return now;
+  }
   await db.setting.createMany({ data: [{ key: ORDER_NOTICE_SINCE_SETTING, value: now.toISOString(), type: "string", group: "notifications", label: "Início dos avisos de pagamento pela fila (marcador interno)" }], skipDuplicates: true });
   return now;
 }

@@ -7,7 +7,7 @@ import { formatBRL } from "@/lib/money";
 import { PageHeader, Section, Feedback, DataTable, THead, TH, TBody, TR, TD } from "@/components/admin/ui";
 import { PeriodFilter, Delta, qs } from "@/components/admin/insights-ui";
 import { pct1 } from "@/components/admin/analytics-ui";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 export const dynamic = "force-dynamic";
 

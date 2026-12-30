@@ -5,7 +5,7 @@ import { currentSessionToken, requireCustomer } from "@/lib/customer-session";
 import { deletionStatus } from "@/modules/privacy/privacy-account.service";
 import { pendingEmailChange } from "@/modules/privacy/email-change.service";
 import { DeleteAccountForm, DownloadDataForm, EmailChangeForm } from "@/components/store/account/privacy-forms";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Seus dados e privacidade", robots: { index: false } };
