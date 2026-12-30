@@ -1,7 +1,8 @@
 "use client";
 import { usePathname, useRouter } from "next/navigation";
-import { startTransition } from "react";
+import { startTransition, useEffect } from "react";
 import { Button, ButtonLink, Card } from "@/components/admin/ui";
+import { clearPending } from "@/lib/draft-store";
 import { ERROR_TEXT, adminSectionFor } from "@/lib/error-screen";
 import { useOnline } from "./use-online";
 
@@ -18,6 +19,8 @@ export function AdminError({ error, reset, offline }: { error: Error & { digest?
   const T = ERROR_TEXT.admin;
   const section = adminSectionFor(pathname);
   const sem = offline ?? !online;
+  // a tela de erro é a resposta ao envio que acabou de sair: o texto continua guardado e a resposta de OUTRA tela não pode apagá-lo (r286 M1)
+  useEffect(() => { try { clearPending(window.sessionStorage); } catch { /* sem armazenamento da aba: nada a limpar */ } }, []);
   return (
     <Card className="mx-auto mt-4 max-w-xl p-6">
       <div role="alert" data-testid="erro-painel">

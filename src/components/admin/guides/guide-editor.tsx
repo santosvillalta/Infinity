@@ -37,6 +37,7 @@ export function GuideEditor({ guide, targets, texts, others, siteHost, stepUp, s
   const [blocks, setBlocks] = useState<EditorBlock[]>(() => guide.doc.blocks.map((block, i) => ({ key: i + 1, block })));
   const [checks, setChecks] = useState<GuideCheck[]>(guide.doc.checks);
   const [version, setVersion] = useState(guide.version);
+  const versionRef = useRef(guide.version);                  // a versão de AGORA, sem esperar a tela redesenhar (a faixa compara na hora em que o servidor responde)
   const content = { ...fields, blocks: blocks.map((b) => b.block) };
   const payload = JSON.stringify(contentOf(content));
   const [saved, setSaved] = useState(() => JSON.stringify(contentOf(guide.doc)));
@@ -61,7 +62,7 @@ export function GuideEditor({ guide, targets, texts, others, siteHost, stepUp, s
   const failure = useMemo(() => (state.error ? { error: state.error } : null), [state]);
   const guard = useDraftGuard({
     name: "guia", result: failure,
-    baseId: () => String(version),                       // r284 M3: a versão do guia em que o texto nasceu; se mudou, a faixa avisa antes de restaurar
+    baseId: () => String(versionRef.current),            // r284 M3: a versão do guia em que o texto nasceu; se mudou, a faixa avisa antes de restaurar
     read: () => ({ payload }),
     apply: (f) => {
       try {
@@ -79,7 +80,7 @@ export function GuideEditor({ guide, targets, texts, others, siteHost, stepUp, s
   /** O servidor gravou o que foi enviado: passa a ser o "salvo" (e as respostas seguem a mesma conta do servidor). */
   const accept = (newVersion: string) => {
     const before = JSON.parse(savedRef.current) as ReturnType<typeof contentOf>; const after = JSON.parse(sent.current) as ReturnType<typeof contentOf>;
-    savedRef.current = sent.current; setSaved(sent.current); setVersion(Number(newVersion));
+    savedRef.current = sent.current; setSaved(sent.current); versionRef.current = Number(newVersion); setVersion(Number(newVersion));
     guard.succeeded({ payload: sent.current });   // gravou no servidor: o rascunho do navegador não serve mais
     setChecks((list) => reconcileChecks(list, before, after));
     return after;

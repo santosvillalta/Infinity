@@ -12,7 +12,7 @@ const CHAVE = "infinity:rascunho:v1:";
 const LONGO = "Módulo LED P3.9 para uso externo, com proteção contra chuva, cabo de dados e parafusos de fixação. Texto de teste do rascunho local.";
 const unico = () => `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`.toUpperCase();
 
-const guardados = (page: Page) => page.evaluate((p) => Object.entries(localStorage).filter(([k]) => k.startsWith(p) && !k.endsWith("__saiu")), CHAVE);
+const guardados = (page: Page) => page.evaluate((p) => Object.entries(localStorage).filter(([k]) => k.startsWith(p) && !/__(saiu|quem)$/.test(k)), CHAVE);
 const abrirTudo = (campo: Locator) => campo.evaluate((t) => { for (let d = t.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.setAttribute("open", ""); });
 
 /** Digita e espera o guardar (pausa de 1 s); se a página ainda não "acordou", limpa e digita de novo até guardar. */
@@ -68,7 +68,7 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
     test("M2 produto: editar e salvar com sucesso apaga o rascunho; recarregar não mostra a faixa", async ({ page }) => {
       await staffLogin(page, E2E_STAFF.admin);
       await abrirProdutoParaEditar(page);
-      const texto = `${LONGO} Versão ${unico()}.`;
+      const texto = `${LONGO} Versão ${unico()}. `;   // com espaço no fim (r286 O1): foi o que o código antigo deixava passar
       await digitar(page, descricao(page), texto);
       await page.getByRole("button", { name: /^Salvar/ }).first().click();
       await expect.poll(async () => (await guardados(page)).length, { timeout: 30_000 }).toBe(0);
@@ -83,7 +83,7 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
       await page.goto("/admin/politicas");
       const texto = page.locator("#texto-politica");
       await expect(texto).toBeVisible({ timeout: 90_000 });
-      const novo = `${LONGO} Política de teste ${unico()}.`;
+      const novo = `${LONGO} Política de teste ${unico()}. \n`;   // com espaço e linha no fim (r286 O1)
       await digitar(page, texto, novo);
       await fillStepUp(page);
       await page.getByRole("button", { name: "Salvar e publicar" }).click();
@@ -109,12 +109,12 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
       await expect.poll(async () => (await guardados(page)).length, { timeout: 15_000 }).toBe(0);
     });
 
-    test("M3 produto: outra pessoa salvou depois → a faixa avisa ANTES de restaurar e não passa por cima em silêncio", async ({ page, browser }) => {
+    test("M3 produto: outra pessoa salvou depois → a faixa avisa ANTES de restaurar e não passa por cima em silêncio", async ({ page, browser, baseURL }) => {
       await staffLogin(page, E2E_STAFF.admin);
       await abrirProdutoParaEditar(page);
       await digitar(page, descricao(page), `${LONGO} (rascunho antigo)`);
       // o texto do servidor muda depois: outra pessoa corrige e salva (outra aba)
-      const ctx = await browser.newContext({ baseURL: process.env.E2E_BASE_URL, viewport });          // outra pessoa, outro navegador (outro armazenamento)
+      const ctx = await browser.newContext({ baseURL, viewport });          // outra pessoa, outro navegador (outro armazenamento)
       const outra = await ctx.newPage();
       await staffLogin(outra, E2E_STAFF.admin, { fresh: true });
       await outra.goto(page.url());
@@ -170,7 +170,7 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
     test("M2 guia: salvar rascunho com sucesso apaga o rascunho local", async ({ page }) => {
       await staffLogin(page, E2E_STAFF.admin);
       await page.goto("/admin/guias");
-      await page.getByRole("button", { name: "Novo guia" }).click();
+      await page.getByRole("button", { name: "Novo guia", exact: true }).click();
       await expect(page).toHaveURL(/\/admin\/guias\/(?!textos)[^/]+$/, { timeout: 60_000 });
       await expect(page.getByLabel("Título da página")).toBeVisible({ timeout: 90_000 });
       await digitar(page, page.getByLabel("Título da página"), `Guia r284 ${unico()}`);
@@ -179,15 +179,15 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
       await expect.poll(async () => (await guardados(page)).length, { timeout: 15_000 }).toBe(0);
     });
 
-    test("M3 guia: outra pessoa salvou uma versão nova depois → a faixa avisa antes de restaurar", async ({ page, browser }) => {
+    test("M3 guia: outra pessoa salvou uma versão nova depois → a faixa avisa antes de restaurar", async ({ page, browser, baseURL }) => {
       await staffLogin(page, E2E_STAFF.admin);
       await page.goto("/admin/guias");
-      await page.getByRole("button", { name: "Novo guia" }).click();
+      await page.getByRole("button", { name: "Novo guia", exact: true }).click();
       await expect(page).toHaveURL(/\/admin\/guias\/(?!textos)[^/]+$/, { timeout: 60_000 });
       await expect(page.getByLabel("Título da página")).toBeVisible({ timeout: 90_000 });
       const meu = `Meu título antigo ${unico()}`;
       await digitar(page, page.getByLabel("Título da página"), meu);
-      const ctx = await browser.newContext({ baseURL: process.env.E2E_BASE_URL, viewport });          // outra pessoa, outro navegador (outro armazenamento)
+      const ctx = await browser.newContext({ baseURL, viewport });          // outra pessoa, outro navegador (outro armazenamento)
       const outra = await ctx.newPage();
       await staffLogin(outra, E2E_STAFF.admin, { fresh: true });
       await outra.goto(page.url());
@@ -215,9 +215,9 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
       await descricao(page).fill(novo);
       await page.waitForTimeout(1800);
       const [, bruto] = (await guardados(page))[0];
-      expect(JSON.parse(bruto).fields.descriptionHtml).toBe(antigo);                               // o antigo não foi apagado
-      expect(JSON.parse(bruto).typed.descriptionHtml).toBe(novo);                                  // o novo também está guardado
-      await page.getByRole("button", { name: "Descartar" }).click();                               // descartar o antigo: o novo vira o rascunho
+      expect(JSON.parse(bruto).fields.descriptionHtml).toBe(novo);                                 // o novo está guardado (no topo)
+      expect(JSON.parse(bruto).older[0].fields.descriptionHtml).toBe(antigo);                      // o antigo não foi apagado
+      await page.getByRole("button", { name: "Descartar" }).click();                               // descartar o antigo: o novo continua guardado
       await page.reload();
       await expect(faixa(page)).toBeVisible({ timeout: 60_000 });
       await page.getByRole("button", { name: /^Restaurar/ }).click();

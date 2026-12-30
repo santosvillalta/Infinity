@@ -9,7 +9,7 @@ import { staffLogin } from "./helpers/staff-login";
 const LONGO = "Módulo LED P3.9 para uso externo, com proteção contra chuva, cabo de dados e parafusos de fixação. Texto de teste do rascunho local.";
 const CHAVE = "infinity:rascunho:v1:";
 
-const guardados = (page: Page) => page.evaluate((p) => Object.entries(localStorage).filter(([k]) => k.startsWith(p) && !k.endsWith("__saiu")), CHAVE);
+const guardados = (page: Page) => page.evaluate((p) => Object.entries(localStorage).filter(([k]) => k.startsWith(p) && !/__(saiu|quem)$/.test(k)), CHAVE);
 
 async function abrirProduto(page: Page) {
   await page.goto("/admin/produtos?q=PIX-P39-OUT");
@@ -68,7 +68,7 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
       await abrirProduto(page);
       await digitar(page, descricao(page), LONGO);
       await expect.poll(async () => (await guardados(page)).length, { timeout: 10_000 }).toBe(1);
-      await page.evaluate((p) => { for (const [k, v] of Object.entries(localStorage)) if (k.startsWith(p)) { const e = JSON.parse(v); e.savedAt -= 13 * 3600_000; localStorage.setItem(k, JSON.stringify(e)); } }, CHAVE);
+      await page.evaluate((p) => { for (const [k, v] of Object.entries(localStorage)) if (k.startsWith(p) && !/__(saiu|quem)$/.test(k)) { const e = JSON.parse(v); e.savedAt -= 13 * 3600_000; for (const o of e.older ?? []) o.savedAt -= 13 * 3600_000; localStorage.setItem(k, JSON.stringify(e)); } }, CHAVE);
       await page.reload();
       await expect(descricao(page)).toBeAttached({ timeout: 90_000 });
       await expect(page.getByText(/Recuperamos o que você digitava/)).toHaveCount(0);

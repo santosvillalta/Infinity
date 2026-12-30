@@ -11,20 +11,21 @@ const GUARD = "src/components/admin/draft-guard.tsx";
 const LAYOUT = "src/app/(admin)/admin/layout.tsx";
 
 describe("peças do rascunho", () => {
-  it("o componente existe, é de cliente e só guarda pelo módulo testado (nada de sessionStorage, cookie, rede)", () => {
+  it("o componente existe, é de cliente e só guarda pelo módulo testado (nada de cookie nem rede; o armazenamento da ABA só para a marca de envio)", () => {
     const s = read(GUARD);
     expect(s).not.toBe("ARQUIVO AUSENTE");
     expect(s.startsWith('"use client"')).toBe(true);
     expect(s).toMatch(/from "@\/lib\/draft-store"/);
     expect(s).toMatch(/isDraftableField\(/);
-    expect(s).not.toMatch(/sessionStorage|document\.cookie|fetch\(|XMLHttpRequest|sendBeacon|indexedDB/);
+    expect(s).not.toMatch(/document\.cookie|fetch\(|XMLHttpRequest|sendBeacon|indexedDB/);
     expect(s).toMatch(/window\.localStorage/);
+    expect((s.match(/window\.sessionStorage/g) ?? []).length).toBe(1);        // r286 M1: só no auxiliar `sessionStore`, para a marca "este texto acabou de ser enviado"
   });
   it("não restaura sozinho: `apply` só roda dentro de `restore` (botão)", () => {
     const s = read(GUARD);
     const usos = s.match(/latest\.current\.apply\(/g) ?? [];
     expect(usos.length).toBe(1);
-    expect(s).toMatch(/const restore = useCallback\(\(\) => \{[\s\S]{0,200}latest\.current\.apply\(r\.fields\)/);
+    expect(s).toMatch(/const restore = useCallback\(\(\) => \{[\s\S]{0,800}latest\.current\.apply\(r\.fields\)/);
     expect(s).toMatch(/Restaurar meu texto/); expect(s).toMatch(/Descartar/);
   });
   it("sem internet: aviso do desenho e Salvar desligado", () => {
@@ -57,6 +58,28 @@ describe("o painel dá a pessoa certa e limpa ao sair", () => {
     expect(s).not.toMatch(/DraftSweepWhenSignedOut/);
     expect(read("src/components/admin/draft-guard.tsx")).not.toMatch(/DraftSweepWhenSignedOut/);
     expect(read("src/components/admin/draft-guard.tsx")).toMatch(/clearDraftsOfOthers\(storage\(\), userId\)/);
+  });
+  it("r286 M2: Restaurar TROCA — grava o que está na tela antes, não pula campo mexido, e recusa só se o digitado não ficou guardado", () => {
+    const g = read(GUARD);
+    const restore = g.slice(g.indexOf("const restore = useCallback"), g.indexOf("const discard = useCallback"));
+    expect(restore.indexOf("flush();")).toBeGreaterThan(-1); expect(restore.indexOf("flush();")).toBeLessThan(restore.indexOf("apply(r.fields)"));
+    expect(restore).toMatch(/canOverwrite\(/); expect(restore).toMatch(/c\.accept\(\)/);
+    expect(g).not.toMatch(/el\.value !== el\.defaultValue/);                 // antes, um toque no campo fazia Restaurar não trazer nada
+    expect(g).toMatch(/data-draft-kept/);
+  });
+  it("r286 B2: salvar ou responder no guia não fecha a faixa (a oferta continua até a pessoa decidir)", () => {
+    const g = read(GUARD);
+    expect(g.slice(g.indexOf("const succeeded = useCallback"), g.indexOf("const lastResult"))).toMatch(/setRecover\(ctrl\.current\?\.offer\(\) \?\? null\)/);
+    expect(read("src/components/admin/guides/guide-editor.tsx")).toMatch(/guard\.succeeded\(\{ payload: sent\.current \}\)/);
+  });
+  it("r286 M1/M3/B3: o envio leva a própria identidade e o dono é quem tem a sessão agora (sem estado de módulo, sem eventos entre abas)", () => {
+    const g = read(GUARD); const st = read("src/lib/draft-store.ts");
+    expect(g).toMatch(/resolveSubmitted\(storage\(\), sessionStore\(\), userId, q, Date\.now\(\)\)/);
+    expect(g).not.toMatch(/settleSubmitted|revokeDrafts|SIGNOUT_KEY|addEventListener\("storage"/);
+    expect(g).toMatch(/claimOwner\(storage\(\), userId\)/);
+    expect(st).not.toMatch(/^let revoked|settleSubmitted|revokeDrafts/m);
+    expect(st).toMatch(/export function mayWrite/);
+    expect(read("src/components/errors/admin-error.tsx")).toMatch(/clearPending\(window\.sessionStorage\)/);   // a tela de erro apaga a marca: a resposta de outra tela não pode atingir o texto
   });
   it("os dois formulários de \"Sair\" são marcados para a limpeza", () => {
     for (const f of ["src/components/admin/account-actions.tsx", "src/components/admin/account-actions-compact.tsx"]) {

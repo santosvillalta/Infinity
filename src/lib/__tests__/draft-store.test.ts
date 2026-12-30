@@ -1,7 +1,9 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
 import {
-  DRAFT_PREFIX, DRAFT_TTL_MS, clearAllDrafts, createDraftController, draftKey, draftTimeLabel, filterDraftFields, isDraftableField, isSensitiveName, purgeExpired, readDraft,
-  SIGNOUT_KEY, _resetRevokedForTests, announceSignOut, clearDraftsOfOthers, draftsRevoked, fingerprint, hasPersonData, settleSubmitted,
+  DRAFT_PREFIX, DRAFT_TTL_MS, MAX_TEXTS, OWNER_KEY, announceSignOut, claimOwner, clearAllDrafts, clearDraftsOfOthers, clearPending, createDraftController, draftKey, draftTimeLabel, filterDraftFields,
+  fingerprint, hasPersonData, isDraftableField, isSensitiveName, mayWrite, purgeExpired, readDraft, resolveSubmitted,
   type DraftStorage,
 } from "../draft-store";
 
@@ -150,7 +152,6 @@ describe("uma pessoa nunca vê o rascunho de outra no mesmo computador", () => {
     expect(c.start({ a: "um" }, "").recover).toBeNull();
   });
 });
-
 describe("ao voltar: oferece, nunca restaura sozinho", () => {
   it("devolve o rascunho para a tela OFERECER; o controlador não aplica nada", () => {
     const s = memory();
@@ -167,65 +168,32 @@ describe("ao voltar: oferece, nunca restaura sozinho", () => {
     expect(c.start({ a: LONGO }, "").recover).toBeNull();
     expect(s.length).toBe(0);
   });
-  it("envio que voltou com `?msg=` (ou `?ok=`) foi salvo: apaga; `?erro=` marca \"não deu certo\"", () => {
+  it("envio que voltou com `?msg=` (ou `?ok=`) foi salvo: o texto ENVIADO some; `?erro=` marca \"não deu certo\"", () => {
     const mk = () => {
-      const s = memory();
-      const a = createDraftController({ storage: s, userId: "u-1", scope: "/s", now: () => T0 });
+      const s = memory(); const aba = memory();
+      const a = createDraftController({ storage: s, userId: "u-1", scope: "/s", now: () => T0, session: aba });
       a.start({ a: "antigo" }, ""); a.submit({ a: LONGO });
-      return s;
+      return { s, aba };
     };
-    const ok = mk();
-    expect(createDraftController({ storage: ok, userId: "u-1", scope: "/s", now: () => T0 + 5000 }).start({ a: "antigo" }, "?msg=Pol%C3%ADtica+salva").recover).toBeNull();
-    expect(ok.length).toBe(0);
-    const ok2 = mk();
-    expect(createDraftController({ storage: ok2, userId: "u-1", scope: "/s", now: () => T0 + 5000 }).start({ a: "antigo" }, "?ok=1").recover).toBeNull();
-    const erro = mk();
-    const r = createDraftController({ storage: erro, userId: "u-1", scope: "/s", now: () => T0 + 5000 }).start({ a: "antigo" }, "?erro=Sess%C3%A3o+vencida").recover;
-    expect(r?.fields.a).toBe(LONGO);
-    expect(r?.failedAt).toBe(T0);
+    const volta = (x: { s: DraftStorage; aba: DraftStorage }, q: string) => createDraftController({ storage: x.s, userId: "u-1", scope: "/s", now: () => T0 + 5000, session: x.aba }).start({ a: "antigo" }, q).recover;
+    const ok = mk(); expect(volta(ok, "?msg=Pol%C3%ADtica+salva")).toBeNull(); expect(ok.s.length).toBe(0);
+    const ok2 = mk(); expect(volta(ok2, "?ok=1")).toBeNull();
+    const erro = mk(); const r = volta(erro, "?erro=Sess%C3%A3o+vencida");
+    expect(r?.fields.a).toBe(LONGO); expect(r?.failedAt).toBe(T0 + 5000);
     const incerto = mk();   // sem aviso nenhum na volta: não sabemos se salvou; não afirma "não deu certo"
-    expect(createDraftController({ storage: incerto, userId: "u-1", scope: "/s", now: () => T0 + 5000 }).start({ a: "antigo" }, "").recover?.failedAt).toBeNull();
+    expect(volta(incerto, "")?.failedAt).toBeNull();
   });
-  it("erro de envio na própria tela marca o rascunho como \"não deu certo\"", () => {
+  it("erro de envio na própria tela marca SÓ o texto enviado como \"não deu certo\"", () => {
     const s = memory(); const key = draftKey("u-1", "/s")!;
     const c = createDraftController({ storage: s, userId: "u-1", scope: "/s", now: () => T0 });
-    c.start({ a: "antigo" }, ""); c.submit({ a: LONGO });
-    const c2 = createDraftController({ storage: s, userId: "u-1", scope: "/s", now: () => T0 + 2000 });
-    c2.start({ a: "antigo" }, ""); c2.failed();
-    expect(readDraft(s, key, T0 + 3000)?.failedAt).toBe(T0 + 2000);
+    c.start({ a: "antigo" }, ""); c.submit({ a: LONGO }); c.failed();
+    expect(readDraft(s, key, T0 + 3000)?.failedAt).toBe(T0);
   });
-  it("descartar apaga", () => {
-    const s = memory(); const c = createDraftController({ storage: s, userId: "u-1", scope: "/s", now: () => T0 });
-    c.start({ a: "x" }, ""); c.save({ a: LONGO }); c.discard(); expect(s.length).toBe(0);
-  });
-});
-
-describe("oferta aberta: digitar não apaga o texto que ainda pode voltar", () => {
-  const guardado = () => {
+  it("descartar apaga o texto oferecido", () => {
     const s = memory();
     createDraftController({ storage: s, userId: "u-1", scope: "/s", now: () => T0 }).save({ a: LONGO });
-    return s;
-  };
-  it("enquanto a oferta está aberta nada é gravado nem apagado (nem texto igual ao do servidor, nem texto novo)", () => {
-    const s = guardado();
     const c = createDraftController({ storage: s, userId: "u-1", scope: "/s", now: () => T0 + 1000 });
-    expect(c.start({ a: "antigo" }, "").recover).not.toBeNull();
-    c.save({ a: "antigo" });                // a tela abriu e nada mudou: o rascunho antigo fica
-    expect(s.length).toBe(1);
-    c.save({ a: "comecei a digitar outra coisa" });
-    c.submit({ a: "comecei a digitar outra coisa" });
-    expect(JSON.parse(Object.values(s.dump())[0]).fields.a).toBe(LONGO);
-  });
-  it("depois de aceitar a oferta a gravação volta; descartar apaga; salvar com sucesso apaga mesmo sem decidir", () => {
-    const s = guardado();
-    const c = createDraftController({ storage: s, userId: "u-1", scope: "/s", now: () => T0 + 1000 });
-    c.start({ a: "antigo" }, ""); c.accepted();
-    c.save({ a: LONGO + " mais um pouco" });
-    expect(JSON.parse(Object.values(s.dump())[0]).fields.a).toContain("mais um pouco");
-    const s2 = guardado(); const c2 = createDraftController({ storage: s2, userId: "u-1", scope: "/s", now: () => T0 + 1000 });
-    c2.start({ a: "antigo" }, ""); c2.discard(); expect(s2.length).toBe(0); expect(c2.offering).toBe(false);
-    const s3 = guardado(); const c3 = createDraftController({ storage: s3, userId: "u-1", scope: "/s", now: () => T0 + 1000 });
-    c3.start({ a: "antigo" }, ""); c3.succeeded({ a: "outro texto salvo" }); expect(s3.length).toBe(0);
+    expect(c.start({ a: "antigo" }, "").recover).not.toBeNull(); c.discard(); expect(s.length).toBe(0); expect(c.offer()).toBeNull();
   });
 });
 
@@ -238,34 +206,181 @@ describe("hora mostrada na faixa", () => {
   });
 });
 
-/** r284 (revisão do #278): promessas que o texto da tela faz e o código tem de cumprir. */
-describe("r284 M2 — enviado e confirmado pelo servidor: o rascunho some (e se falhou, fica)", () => {
-  const mk = (st: ReturnType<typeof memory>, escopo: string, now = () => T0) => createDraftController({ storage: st, userId: "u1", scope: escopo, now });
-  it("settleSubmitted(ok) apaga só os rascunhos DESTA pessoa enviados há pouco; os de outra pessoa e os não enviados ficam", () => {
-    const st = memory();
-    const a = mk(st, "/admin/politicas#politica-a"); a.start({ text: "velho" }, ""); a.submit({ text: LONGO });
-    const b = mk(st, "/admin/politicas#politica-b"); b.start({ text: "velho" }, ""); b.save({ text: LONGO });
-    const o = createDraftController({ storage: st, userId: "u2", scope: "/admin/politicas#politica-a", now: () => T0 }); o.start({ text: "velho" }, ""); o.submit({ text: LONGO });
-    expect(settleSubmitted(st, "u1", "ok", T0 + 1000)).toBe(1);
-    expect(Object.keys(st.dump()).sort()).toEqual([`${DRAFT_PREFIX}u1:/admin/politicas#politica-b`, `${DRAFT_PREFIX}u2:/admin/politicas#politica-a`].sort());
+/**
+ * r286 (reconferência do #278): UMA regra. O texto guardado só some por salvar com sucesso AQUELE texto, Descartar AQUELE texto, Sair, 12 h ou outra pessoa entrar.
+ * Cada caso abaixo é do revisor (M1, M2, M3, B1, B2, B3, B4) e falha no código de antes.
+ */
+describe("r286 M1 — o envio leva a própria identidade: a resposta de outra tela não apaga o texto que falhou", () => {
+  const mk = (st: DraftStorage, aba: DraftStorage, escopo: string, u = "u1", now = T0) => createDraftController({ storage: st, userId: u, scope: escopo, now: () => now, session: aba });
+  it("P1: o produto falhou (tela de erro), depois um parceiro foi criado com sucesso → o texto do produto continua", () => {
+    const st = memory(); const aba = memory();
+    const produto = mk(st, aba, "/admin/produtos/p1#produto-editar"); produto.start({ d: "texto do banco" }, ""); produto.submit({ d: LONGO });
+    clearPending(aba);                                                    // a tela de erro abriu: a resposta ao envio do produto é desconhecida
+    const parceiro = mk(st, aba, "/admin/parceiros/novo#parceiro-novo", "u1", T0 + 60_000); parceiro.start({ n: "" }, ""); parceiro.submit({ n: LONGO });
+    expect(resolveSubmitted(st, aba, "u1", "?msg=Parceiro+criado", T0 + 61_000)).toBe("ok");
+    expect(readDraft(st, `${DRAFT_PREFIX}u1:/admin/produtos/p1#produto-editar`, T0 + 62_000)?.fields.d).toBe(LONGO);   // o do produto fica
+    expect(readDraft(st, `${DRAFT_PREFIX}u1:/admin/parceiros/novo#parceiro-novo`, T0 + 62_000)).toBeNull();           // só o do parceiro saiu
   });
-  it("envio antigo (mais de 5 minutos) não é apagado por uma mensagem de sucesso de outra ação", () => {
-    const st = memory(); const a = mk(st, "/x#f"); a.start({ t: "v" }, ""); a.submit({ t: LONGO });
-    expect(settleSubmitted(st, "u1", "ok", T0 + 6 * 60_000)).toBe(0);
-    expect(Object.keys(st.dump())).toHaveLength(1);
+  it("sem marca de envio nesta aba, `?msg=` não apaga nada (mesmo tendo um texto recém-enviado de outra aba)", () => {
+    const st = memory(); const aba = memory(); const outraAba = memory();
+    const a = mk(st, outraAba, "/x#f"); a.start({ d: "v" }, ""); a.submit({ d: LONGO });
+    expect(resolveSubmitted(st, aba, "u1", "?msg=ok", T0 + 1000)).toBeNull();
+    expect(readDraft(st, `${DRAFT_PREFIX}u1:/x#f`, T0 + 2000)?.fields.d).toBe(LONGO);
   });
-  it("settleSubmitted(fail) mantém o texto e marca 'não deu certo'; a oferta depois diz isso", () => {
-    const st = memory(); const a = mk(st, "/x#f"); a.start({ t: "v" }, ""); a.submit({ t: LONGO });
-    expect(settleSubmitted(st, "u1", "fail", T0 + 2000)).toBe(1);
-    const e = readDraft(st, `${DRAFT_PREFIX}u1:/x#f`, T0 + 3000);
-    expect(e?.fields.t).toBe(LONGO); expect(e?.failedAt).toBe(T0 + 2000); expect(e?.submittedAt).toBeUndefined();
-    expect(settleSubmitted(st, "u1", "ok", T0 + 4000)).toBe(0);            // já não conta como enviado: uma mensagem de sucesso de OUTRA ação não o apaga
+  it("a marca vale 5 minutos e só para a pessoa dela; a resposta de erro marca \"não deu certo\" só o texto enviado", () => {
+    const st = memory(); const aba = memory();
+    const a = mk(st, aba, "/x#f"); a.start({ d: "v" }, ""); a.submit({ d: LONGO });
+    expect(resolveSubmitted(st, aba, "u2", "?msg=ok", T0 + 1000)).toBeNull();          // outra pessoa: nada
+    expect(readDraft(st, `${DRAFT_PREFIX}u1:/x#f`, T0 + 2000)).not.toBeNull();
+    const b = mk(st, aba, "/x#f"); b.submit({ d: LONGO + "!" });
+    expect(resolveSubmitted(st, aba, "u1", "?msg=ok", T0 + 6 * 60_000)).toBeNull();    // marca velha
+    expect(readDraft(st, `${DRAFT_PREFIX}u1:/x#f`, T0 + 6 * 60_000)).not.toBeNull();
+    const c = mk(st, aba, "/x#f", "u1", T0 + 7 * 60_000); c.start({ d: "v" }, ""); c.submit({ d: LONGO + "?" });
+    expect(resolveSubmitted(st, aba, "u1", "?erro=nao+deu", T0 + 7 * 60_000 + 500)).toBe("fail");
+    expect(readDraft(st, `${DRAFT_PREFIX}u1:/x#f`, T0 + 8 * 60_000)?.failedAt).toBe(T0 + 7 * 60_000 + 500);
   });
-  it("sem pessoa válida ou sem armazenamento: nada acontece", () => {
-    expect(settleSubmitted(null, "u1", "ok", T0)).toBe(0); expect(settleSubmitted(memory(), "u:1", "ok", T0)).toBe(0); expect(settleSubmitted(memory(), null, "ok", T0)).toBe(0);
+  it("envio com sucesso apaga SÓ o texto enviado: o outro texto que a faixa oferecia continua", () => {
+    const st = memory(); const aba = memory();
+    createDraftController({ storage: st, userId: "u1", scope: "/x#f", now: () => T0 }).save({ d: "ANTIGO " + LONGO });
+    const c = mk(st, aba, "/x#f", "u1", T0 + HORA); c.start({ d: "servidor" }, ""); c.save({ d: "NOVO " + LONGO }); c.submit({ d: "NOVO " + LONGO });
+    expect(resolveSubmitted(st, aba, "u1", "?msg=salvo", T0 + HORA + 1000)).toBe("ok");
+    const e = readDraft(st, `${DRAFT_PREFIX}u1:/x#f`, T0 + HORA + 2000)!;
+    expect(e.fields.d).toBe("ANTIGO " + LONGO); expect(e.older).toBeUndefined();
   });
 });
 
+describe("r286 M2/B2 — Restaurar TROCA e a faixa aberta nunca perde o que foi digitado", () => {
+  const cria = (st: DraftStorage, now = T0) => createDraftController({ storage: st, userId: "u1", scope: "/x#f", now: () => now });
+  const antigo = "ANTIGO " + LONGO, novo = "NOVO " + LONGO;
+  it("digitar com a faixa aberta guarda o texto novo à parte; o antigo continua oferecido", () => {
+    const st = memory(); cria(st).save({ t: antigo });
+    const c = cria(st, T0 + HORA); expect(c.start({ t: "servidor" }, "").recover?.fields.t).toBe(antigo);
+    expect(c.save({ t: novo })).toBe(true);
+    const e = readDraft(st, `${DRAFT_PREFIX}u1:/x#f`, T0 + HORA)!;
+    expect(e.fields.t).toBe(novo); expect(e.older?.[0].fields.t).toBe(antigo);
+    expect(c.offer()?.fields.t).toBe(antigo);                                   // a faixa segue oferecendo o antigo
+    c.save({ t: "servidor" });                                                  // voltar ao texto do servidor tira só o da tela
+    expect(readDraft(st, `${DRAFT_PREFIX}u1:/x#f`, T0 + HORA)?.fields.t).toBe(antigo);
+  });
+  it("P2: com um toque no campo, Restaurar põe o texto antigo e o que estava digitado vira a oferta (nada se perde)", () => {
+    const st = memory(); cria(st).save({ t: antigo });
+    const c = cria(st, T0 + HORA); c.start({ t: "servidor" }, "");
+    c.save({ t: "servidorx" });                                                 // um toque: uma letra a mais
+    expect(c.canOverwrite({ t: "servidorx" }, { t: antigo })).toBe(true);       // o que está na tela foi guardado
+    c.accept();
+    expect(c.offer()?.fields.t).toBe("servidorx");                              // o digitado passou a ser o oferecido
+    expect(readDraft(st, `${DRAFT_PREFIX}u1:/x#f`, T0 + HORA)?.fields.t).toBe(antigo);   // e o antigo é o texto da tela
+    c.accept();                                                                 // trocar de novo desfaz
+    expect(c.offer()?.fields.t).toBe(antigo);
+    expect(readDraft(st, `${DRAFT_PREFIX}u1:/x#f`, T0 + HORA)?.fields.t).toBe("servidorx");
+  });
+  it("sem nada digitado, Restaurar simplesmente aceita e a faixa fecha", () => {
+    const st = memory(); cria(st).save({ t: antigo });
+    const c = cria(st, T0 + HORA); c.start({ t: "servidor" }, ""); c.accept();
+    expect(c.offer()).toBeNull(); expect(readDraft(st, `${DRAFT_PREFIX}u1:/x#f`, T0 + HORA)?.fields.t).toBe(antigo);
+  });
+  it("só recusa trocar quando o que está na tela NÃO foi guardado (não perde texto em silêncio)", () => {
+    const st = memory(); cria(st).save({ t: antigo });
+    const c = cria(st, T0 + HORA); c.start({ t: "servidor", text_email: "" }, "");
+    expect(c.save({ text_email: "fale com ana@exemplo.com", t: "servidor" })).toBe(false);   // dado de pessoa: ficou sem guardar
+    expect(c.canOverwrite({ text_email: "fale com ana@exemplo.com", t: "servidor" }, { t: antigo, text_email: "outro texto" })).toBe(false);
+    expect(c.canOverwrite({ text_email: "", t: "servidor" }, { t: antigo, text_email: "outro" })).toBe(true);
+  });
+  it("B2: salvar o que está na tela (ou responder no guia) apaga o da tela e NÃO o que a faixa oferece", () => {
+    const st = memory(); const a = cria(st); a.start({ t: "servidor" }, ""); a.save({ t: antigo });
+    const c = cria(st, T0 + HORA); c.start({ t: "servidor" }, ""); expect(c.offer()?.stale).toBe(false);
+    c.succeeded({ t: "servidor" });                                             // guia: respondeu "Sim" sem digitar nada
+    expect(c.offer()?.fields.t).toBe(antigo); expect(readDraft(st, `${DRAFT_PREFIX}u1:/x#f`, T0 + HORA)?.fields.t).toBe(antigo);
+    c.save({ t: novo }); c.succeeded({ t: novo });                              // digitou e salvou: some o digitado, o oferecido fica
+    const e = readDraft(st, `${DRAFT_PREFIX}u1:/x#f`, T0 + HORA)!; expect(e.fields.t).toBe(antigo); expect(e.older).toBeUndefined();
+    expect(c.offer()?.stale).toBe(true);                                        // o registro mudou: a faixa avisa antes de restaurar
+  });
+});
+
+describe("r286 B1 — dois textos guardados: a faixa oferece o mais novo e, depois da escolha, o outro", () => {
+  const cria = (st: DraftStorage, now = T0) => createDraftController({ storage: st, userId: "u1", scope: "/x#f", now: () => now });
+  const dois = () => { const st = memory(); cria(st).save({ t: "A " + LONGO }); const b = cria(st, T0 + HORA); b.start({ t: "servidor" }, ""); b.save({ t: "B " + LONGO }); return st; };
+  it("voltando à tela: oferece o mais novo (B); Restaurar → oferece o outro (A); Descartar → fecha", () => {
+    const st = dois(); const c = cria(st, T0 + 2 * HORA);
+    expect(c.start({ t: "servidor" }, "").recover?.fields.t).toBe("B " + LONGO);
+    c.accept(); expect(c.offer()?.fields.t).toBe("A " + LONGO);
+    c.discard(); expect(c.offer()).toBeNull();
+    expect(readDraft(st, `${DRAFT_PREFIX}u1:/x#f`, T0 + 2 * HORA)?.fields.t).toBe("B " + LONGO);   // o restaurado continua guardado (é o da tela)
+  });
+  it("Descartar o mais novo oferece o outro em seguida", () => {
+    const st = dois(); const c = cria(st, T0 + 2 * HORA); c.start({ t: "servidor" }, "");
+    c.discard(); expect(c.offer()?.fields.t).toBe("A " + LONGO);
+  });
+  it("cada texto vence sozinho em 12 horas; passando de 3 textos o mais velho sai (limite documentado)", () => {
+    const st = dois();
+    const antes = readDraft(st, `${DRAFT_PREFIX}u1:/x#f`, T0 + 12 * HORA + 1000)!; expect(antes.older).toBeUndefined();   // A (T0) venceu às 12 h; B (T0+1h) ainda vale
+    expect(antes.fields.t).toBe("B " + LONGO);
+    const s2 = memory(); for (let i = 1; i <= 4; i++) { const c = cria(s2, T0 + i * 1000); c.start({ t: "servidor" }, ""); c.save({ t: `V${i} ` + LONGO }); }
+    const e = readDraft(s2, `${DRAFT_PREFIX}u1:/x#f`, T0 + 5000)!; expect(MAX_TEXTS).toBe(3);
+    expect([e.fields.t, ...(e.older ?? []).map((o) => o.fields.t)].map((x) => x.slice(0, 2))).toEqual(["V4", "V3", "V2"]);
+  });
+  it("entrada da r284 (com `typed` e `submittedAt`) ainda é lida sem quebrar", () => {
+    const st = memory(); st.setItem(`${DRAFT_PREFIX}u1:/x#f`, JSON.stringify({ v: 1, savedAt: T0, fields: { t: LONGO }, typed: { t: "x" }, submittedAt: T0 }));
+    expect(cria(st, T0 + 1000).start({ t: "servidor" }, "").recover?.fields.t).toBe(LONGO);
+  });
+});
+
+describe("r286 M3/B3 — o dono do texto é quem está com a sessão NAQUELE momento", () => {
+  const cria = (st: DraftStorage, u: string, esc = "/x#f") => createDraftController({ storage: st, userId: u, scope: esc, now: () => T0 });
+  it("M3: Sair e entrar de novo (mesma aba, sem recarregar) volta a guardar", () => {
+    const st = memory(); const c = cria(st, "u1"); c.start({ t: "a" }, ""); claimOwner(st, "u1");
+    expect(c.save({ t: LONGO })).toBe(true);
+    announceSignOut(st);
+    expect(mayWrite(st, "u1")).toBe(false); expect(c.save({ t: LONGO + "!" })).toBe(false);          // depois de Sair ninguém grava, nem esta aba
+    claimOwner(st, "u1");                                                                              // entrou de novo, sem recarregar
+    expect(c.save({ t: LONGO + "!!" })).toBe(true);
+    expect(Object.keys(st.dump()).filter((k) => k !== OWNER_KEY)).toHaveLength(1);
+  });
+  it("M3: as outras abas da MESMA pessoa também voltam a guardar quando ela entra de novo", () => {
+    const st = memory(); const velha = cria(st, "u1"); velha.start({ t: "a" }, ""); claimOwner(st, "u1"); announceSignOut(st);
+    expect(velha.save({ t: LONGO })).toBe(false); claimOwner(st, "u1"); expect(velha.save({ t: LONGO })).toBe(true);
+  });
+  it("B3: a sessão de A venceu, B entrou por outra aba → a aba velha (de A) não guarda mais nada, nem com o nome de A", () => {
+    const st = memory(); const velha = cria(st, "uA"); velha.start({ t: "a" }, ""); claimOwner(st, "uA"); expect(velha.save({ t: "texto de A " + LONGO })).toBe(true);
+    claimOwner(st, "uB"); clearDraftsOfOthers(st, "uB");                                              // B entra por outra aba
+    expect(Object.keys(st.dump()).filter((k) => k !== OWNER_KEY)).toHaveLength(0);                    // o texto de A saiu
+    expect(velha.save({ t: "texto escrito por B na aba velha " + LONGO })).toBe(false);
+    expect(Object.keys(st.dump()).filter((k) => k !== OWNER_KEY)).toHaveLength(0);                    // nada gravado com o nome de A
+    expect(mayWrite(st, "uB")).toBe(true); expect(mayWrite(st, "uA")).toBe(false);
+  });
+  it("primeira vez (ninguém reclamou o navegador ainda): grava; sem pessoa ou sem armazenamento, não", () => {
+    const st = memory(); expect(mayWrite(st, "u1")).toBe(true); expect(mayWrite(st, null)).toBe(false); expect(mayWrite(null, "u1")).toBe(false);
+  });
+  it("a marca de dono não é tratada como rascunho (nem apagada por `clearDraftsOfOthers`/`purgeExpired`)", () => {
+    const st = memory(); claimOwner(st, "u1"); clearDraftsOfOthers(st, "u9"); purgeExpired(st, T0 + 99 * HORA); clearAllDrafts(st);
+    expect(st.getItem(OWNER_KEY)).toBe("u1");
+  });
+});
+
+describe("r286 B4 — dado de pessoa: telefone e CNPJ em mais formatos, sem barrar texto comum da loja", () => {
+  const PESSOA = [
+    "11 91234-5678", "11 91234 5678", "(11) 91234 5678", "(11) 91234-5678", "(11)91234-5678", "11912345678", "+55 11 91234-5678", "+5511912345678",
+    "(11) 3456-7890", "11 3456-7890", "11 3456 7890", "1134567890", "(11) 3456 7890",
+    "12345678000195", "12.345.678/0001-95", "123.456.789-09", "12345678909", "fale com ana@exemplo.com", "Ligue 11 91234-5678 hoje", "Ligue 11 91234-5678 ",
+  ];
+  const LOJA = [
+    "Módulo 320 x 160 mm, P3.9, 220 V", "Fita 12 V 5050 60 LEDs/m, IP65", "5050 3528 2835", "Cód. de barras 7891234567895", "Cupom válido de 12/12/2026 a 31/12/2026",
+    "Preço R$ 1.299,90 em 12x", "Atendimento de segunda a sexta, das 8h às 18h", "SKU LED-5050-60 e P3.9-OUT", "Rolo de 5 m x 10 mm, 2700 K a 6500 K", "Pedido 1042 enviado",
+    "Potência 14,4 W/m, 24 V, 60 LEDs", "Bivolt 127 220 V", "Garantia de 12 meses",
+  ];
+  it.each(PESSOA)("%s → dado de pessoa", (t) => expect(hasPersonData(t)).toBe(true));
+  it.each(LOJA)("%s → texto comum da loja", (t) => expect(hasPersonData(t)).toBe(false));
+  it("o campo liberado pelo nome exato (`text_email`) não guarda mais nenhum desses formatos", () => {
+    for (const t of ["11 91234-5678", "11 91234 5678", "(11) 91234 5678", "1134567890", "12345678000195"]) expect(filterDraftFields({ text_email: t })).toEqual({});
+    expect(filterDraftFields({ text_email: "Atendemos de segunda a sexta." })).toEqual({ text_email: "Atendemos de segunda a sexta." });
+  });
+  it("a expressão não usa `lookbehind` (navegador antigo recusaria a página inteira)", () => {
+    const fonte = readFileSync(join(process.cwd(), "src/lib/draft-store.ts"), "utf8");
+    expect(fonte).not.toMatch(/\(\?<[=!]/);
+  });
+});
+
+/** r284 (revisão do #278), ainda valem. */
 describe("r284 M3 — o registro mudou depois que o rascunho nasceu: avisa antes de restaurar", () => {
   const novo = (st: ReturnType<typeof memory>, baseId?: () => string | undefined) => createDraftController({ storage: st, userId: "u1", scope: "/admin/produtos/p1#produto", now: () => T0, baseId });
   it("texto mostrado pela tela mudou (outra pessoa salvou) → stale", () => {
@@ -288,25 +403,6 @@ describe("r284 M3 — o registro mudou depois que o rascunho nasceu: avisa antes
   });
   it("a impressão não guarda texto legível", () => { expect(fingerprint(["d"], { d: "segredo da loja" })).not.toMatch(/segredo/); });
 });
-
-describe("r284 B1 — com a oferta aberta, o que se digita de novo não se perde nem apaga o texto antigo", () => {
-  const novo = (st: ReturnType<typeof memory>) => createDraftController({ storage: st, userId: "u1", scope: "/x#f", now: () => T0 });
-  it("digitar com a faixa aberta guarda em `typed` e o texto antigo continua o mesmo", () => {
-    const st = memory(); const a = novo(st); a.start({ t: "servidor" }, ""); a.save({ t: LONGO });
-    const b = novo(st); expect(b.start({ t: "servidor" }, "").recover?.fields.t).toBe(LONGO);
-    expect(b.save({ t: "texto novo digitado com a faixa aberta" })).toBe(true);
-    const e = readDraft(st, `${DRAFT_PREFIX}u1:/x#f`, T0)!;
-    expect(e.fields.t).toBe(LONGO); expect(e.typed?.t).toBe("texto novo digitado com a faixa aberta");
-  });
-  it("Descartar o antigo promove o que foi digitado depois a rascunho; sem digitação, apaga tudo", () => {
-    const st = memory(); const a = novo(st); a.start({ t: "servidor" }, ""); a.save({ t: LONGO });
-    const b = novo(st); b.start({ t: "servidor" }, ""); b.save({ t: "novo" }); b.discard();
-    expect(readDraft(st, `${DRAFT_PREFIX}u1:/x#f`, T0)?.fields.t).toBe("novo");
-    const c = novo(st); c.start({ t: "servidor" }, ""); c.discard();
-    expect(Object.keys(st.dump())).toHaveLength(0);
-  });
-});
-
 describe("r284 B2 — texto de e-mail do parceiro: só esse campo, pelo nome exato, e sem dado de pessoa", () => {
   const el = (o: Partial<{ tagName: string; type: string; name: string; id: string; draft: boolean }>) => ({ tagName: "TEXTAREA", type: "textarea", name: "", id: "", ...o });
   it("name text_email com id que contém 'email' é guardado; outro campo com 'email' no id continua barrado", () => {
@@ -338,20 +434,6 @@ describe("r284 B3 — só se promete 'guardado' quando ficou guardado", () => {
     const e = createDraftController({ storage: st, userId: null, scope: "/z#f", now: () => T0 }); e.start({ t: "a" }, ""); expect(e.save({ t: LONGO })).toBe(false);
   });
 });
-
-describe("r284 B4 — Sair em uma aba impede as outras de gravar de novo", () => {
-  afterEach(_resetRevokedForTests);
-  it("announceSignOut apaga tudo, deixa a marca para as outras abas e esta aba para de gravar", () => {
-    const st = memory(); const c = createDraftController({ storage: st, userId: "u1", scope: "/x#f", now: () => T0 }); c.start({ t: "a" }, ""); c.save({ t: LONGO });
-    announceSignOut(st);
-    expect(draftsRevoked()).toBe(true);
-    expect(Object.keys(st.dump())).toEqual([SIGNOUT_KEY]);                       // só a marca; nenhum texto
-    expect(c.save({ t: LONGO + "mais" })).toBe(false);                            // depois de sair, digitar não grava
-    expect(Object.keys(st.dump())).toEqual([SIGNOUT_KEY]);
-    clearAllDrafts(st); purgeExpired(st, T0); expect(Object.keys(st.dump())).toEqual([SIGNOUT_KEY]);   // a marca não é tratada como rascunho
-  });
-});
-
 describe("r284 M1 — sessão vencida não apaga o texto da pessoa; quem entra apaga o que não é dele", () => {
   const com = (st: ReturnType<typeof memory>, u: string, esc: string) => { const c = createDraftController({ storage: st, userId: u, scope: esc, now: () => T0 }); c.start({ t: "v" }, ""); c.save({ t: LONGO }); };
   it("a mesma pessoa entrando de novo (sessão vencida) mantém e é oferecido o texto", () => {
@@ -371,9 +453,9 @@ describe("r284 M1 — sessão vencida não apaga o texto da pessoa; quem entra a
     expect(clearDraftsOfOthers(st, "u1")).toBe(1);
     expect(clearDraftsOfOthers(null, "u1")).toBe(0); expect(clearDraftsOfOthers(st, null)).toBe(0); expect(clearDraftsOfOthers(st, "a:b")).toBe(0);
   });
-  it("não mexe na marca de Sair nem em chaves de outros assuntos", () => {
-    const st = memory(); st.setItem("outra-coisa", "fica"); announceSignOut(st); com(st, "u3", "/x#f");
+  it("não mexe na marca de dono nem em chaves de outros assuntos", () => {
+    const st = memory(); st.setItem("outra-coisa", "fica"); announceSignOut(st); claimOwner(st, "u3"); com(st, "u3", "/x#f");
     clearDraftsOfOthers(st, "u9");
-    expect(Object.keys(st.dump()).sort()).toEqual([SIGNOUT_KEY, "outra-coisa"].sort());
+    expect(Object.keys(st.dump()).sort()).toEqual([OWNER_KEY, "outra-coisa"].sort());
   });
 });

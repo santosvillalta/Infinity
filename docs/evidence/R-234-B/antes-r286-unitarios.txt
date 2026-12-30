@@ -1,0 +1,38 @@
+# R-234 B — r286: testes unitários NOVOS rodados contra o código de ANTES (a5f042a0). Esperado: falham.
+# Comando: vitest run (arquivo de teste novo apontando para a cópia do draft-store.ts do a5f042a0).
+⎯⎯⎯⎯⎯⎯ Failed Tests 31 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  1 failed (1)
+      Tests  31 failed | 107 passed (138)
+
+# Casos que falharam no código de antes:
+ao voltar: oferece, nunca restaura sozinho > descartar apaga o texto oferecido
+ao voltar: oferece, nunca restaura sozinho > envio que voltou com `?msg=` (ou `?ok=`) foi salvo: o texto ENVIADO some; `?erro=` marca "não deu certo"
+r284 M1 — sessão vencida não apaga o texto da pessoa; quem entra apaga o que não é dele > não mexe na marca de dono nem em chaves de outros assuntos
+r286 B1 — dois textos guardados: a faixa oferece o mais novo e, depois da escolha, o outro > Descartar o mais novo oferece o outro em seguida
+r286 B1 — dois textos guardados: a faixa oferece o mais novo e, depois da escolha, o outro > cada texto vence sozinho em 12 horas; passando de 3 textos o mais velho sai (limite documentado)
+r286 B1 — dois textos guardados: a faixa oferece o mais novo e, depois da escolha, o outro > voltando à tela: oferece o mais novo (B); Restaurar → oferece o outro (A); Descartar → fecha
+r286 B4 — dado de pessoa: telefone e CNPJ em mais formatos, sem barrar texto comum da loja > (11) 3456 7890 → dado de pessoa
+r286 B4 — dado de pessoa: telefone e CNPJ em mais formatos, sem barrar texto comum da loja > (11) 91234 5678 → dado de pessoa
+r286 B4 — dado de pessoa: telefone e CNPJ em mais formatos, sem barrar texto comum da loja > 11 3456 7890 → dado de pessoa
+r286 B4 — dado de pessoa: telefone e CNPJ em mais formatos, sem barrar texto comum da loja > 11 3456-7890 → dado de pessoa
+r286 B4 — dado de pessoa: telefone e CNPJ em mais formatos, sem barrar texto comum da loja > 11 91234 5678 → dado de pessoa
+r286 B4 — dado de pessoa: telefone e CNPJ em mais formatos, sem barrar texto comum da loja > 11 91234-5678 → dado de pessoa
+r286 B4 — dado de pessoa: telefone e CNPJ em mais formatos, sem barrar texto comum da loja > 1134567890 → dado de pessoa
+r286 B4 — dado de pessoa: telefone e CNPJ em mais formatos, sem barrar texto comum da loja > 12345678000195 → dado de pessoa
+r286 B4 — dado de pessoa: telefone e CNPJ em mais formatos, sem barrar texto comum da loja > Ligue 11 91234-5678  → dado de pessoa
+r286 B4 — dado de pessoa: telefone e CNPJ em mais formatos, sem barrar texto comum da loja > Ligue 11 91234-5678 hoje → dado de pessoa
+r286 B4 — dado de pessoa: telefone e CNPJ em mais formatos, sem barrar texto comum da loja > o campo liberado pelo nome exato (`text_email`) não guarda mais nenhum desses formatos
+r286 M1 — o envio leva a própria identidade: a resposta de outra tela não apaga o texto que falhou > P1: o produto falhou (tela de erro), depois um parceiro foi criado com sucesso → o texto do produto continua
+r286 M1 — o envio leva a própria identidade: a resposta de outra tela não apaga o texto que falhou > a marca vale 5 minutos e só para a pessoa dela; a resposta de erro marca "não deu certo" só o texto enviado
+r286 M1 — o envio leva a própria identidade: a resposta de outra tela não apaga o texto que falhou > envio com sucesso apaga SÓ o texto enviado: o outro texto que a faixa oferecia continua
+r286 M1 — o envio leva a própria identidade: a resposta de outra tela não apaga o texto que falhou > sem marca de envio nesta aba, `?msg=` não apaga nada (mesmo tendo um texto recém-enviado de outra aba)
+r286 M2/B2 — Restaurar TROCA e a faixa aberta nunca perde o que foi digitado > B2: salvar o que está na tela (ou responder no guia) apaga o da tela e NÃO o que a faixa oferece
+r286 M2/B2 — Restaurar TROCA e a faixa aberta nunca perde o que foi digitado > P2: com um toque no campo, Restaurar põe o texto antigo e o que estava digitado vira a oferta (nada se perde)
+r286 M2/B2 — Restaurar TROCA e a faixa aberta nunca perde o que foi digitado > digitar com a faixa aberta guarda o texto novo à parte; o antigo continua oferecido
+r286 M2/B2 — Restaurar TROCA e a faixa aberta nunca perde o que foi digitado > sem nada digitado, Restaurar simplesmente aceita e a faixa fecha
+r286 M2/B2 — Restaurar TROCA e a faixa aberta nunca perde o que foi digitado > só recusa trocar quando o que está na tela NÃO foi guardado (não perde texto em silêncio)
+r286 M3/B3 — o dono do texto é quem está com a sessão NAQUELE momento > B3: a sessão de A venceu, B entrou por outra aba → a aba velha (de A) não guarda mais nada, nem com o nome de A
+r286 M3/B3 — o dono do texto é quem está com a sessão NAQUELE momento > M3: Sair e entrar de novo (mesma aba, sem recarregar) volta a guardar
+r286 M3/B3 — o dono do texto é quem está com a sessão NAQUELE momento > M3: as outras abas da MESMA pessoa também voltam a guardar quando ela entra de novo
+r286 M3/B3 — o dono do texto é quem está com a sessão NAQUELE momento > a marca de dono não é tratada como rascunho (nem apagada por `clearDraftsOfOthers`/`purgeExpired`)
+r286 M3/B3 — o dono do texto é quem está com a sessão NAQUELE momento > primeira vez (ninguém reclamou o navegador ainda): grava; sem pessoa ou sem armazenamento, não

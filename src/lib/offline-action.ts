@@ -1,7 +1,7 @@
 import { unstable_rethrow } from "next/navigation";
 import type { ActionState } from "@/lib/admin-action";
 
-/** r284 B3 (frase proposta, aguarda o "sim" do dono): o envio pode ter chegado e só a resposta se perdeu; não afirma que nada foi criado. */
+/** r284 B3 (frase aprovada pelo dono em 29/12, segundo a coordenação): o envio pode ter chegado e só a resposta se perdeu; não afirma que nada foi criado. */
 export const offlineActionError = (item: string): string => `Não recebemos a confirmação. Veja em outra aba se o ${item} já aparece na lista antes de tentar de novo. O que você digitou continua aqui.`;
 
 /**

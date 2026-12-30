@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, us
 import { usePathname, useSearchParams } from "next/navigation";
 import { Button, Feedback } from "./ui";
 import {
-  SIGNOUT_KEY, announceSignOut, clearDraftsOfOthers, createDraftController, draftTimeLabel, isDraftableField, purgeExpired, revokeDrafts, settleSubmitted, type DraftController, type DraftFields, type DraftStorage, type Recover,
+  announceSignOut, claimOwner, clearDraftsOfOthers, createDraftController, draftTimeLabel, isDraftableField, purgeExpired, resolveSubmitted, type DraftController, type DraftFields, type DraftStorage, type Recover,
 } from "@/lib/draft-store";
 
 /**
@@ -15,18 +15,21 @@ const Scope = createContext<string | null>(null);
 /**
  * Põe a PESSOA do painel no contexto (vem da sessão do servidor, no layout). Sem ela nenhum formulário guarda ou lê rascunho.
  * r284 M1 (aprovado pelo dono): quem entra apaga só o que NÃO é dele; a sessão vencida NÃO apaga o texto da própria pessoa.
+ * r286 B3/M3: quem entra vira o DONO do navegador (as abas de outra pessoa param de gravar; entrar de novo na mesma aba volta a gravar, sem recarregar).
  */
 export function DraftScope({ userId, children }: { userId: string; children: ReactNode }) {
-  useEffect(() => { clearDraftsOfOthers(storage(), userId); }, [userId]);
+  useEffect(() => { claimOwner(storage(), userId); clearDraftsOfOthers(storage(), userId); }, [userId]);
   return <Scope.Provider value={userId}>{children}</Scope.Provider>;
 }
 
 const storage = (): DraftStorage | null => { try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; } };
+/** O armazenamento da ABA: só ela sabe qual texto acabou de enviar (r286 M1). */
+const sessionStore = (): DraftStorage | null => { try { return typeof window === "undefined" ? null : window.sessionStorage; } catch { return null; } };
 
 /**
- * No layout do painel (precisa de <Suspense>): (1) limpa o que venceu ao abrir qualquer tela; (2) "Sair" apaga TUDO, avisa as outras abas e esta deixa de gravar
- * (formulário marcado `data-sign-out`); (3) outra aba que saiu avisa por aqui (evento `storage`) e esta deixa de gravar (r284 B4); (4) o servidor respondeu
- * ao envio desta aba: `?msg=`/`?ok=` → o texto foi salvo, o rascunho enviado some; `?erro=` → fica, marcado "não deu certo" (r284 M2). Não desenha nada.
+ * No layout do painel (precisa de <Suspense>): (1) limpa o que venceu ao abrir qualquer tela; (2) "Sair" apaga TUDO e ninguém mais grava (formulário
+ * marcado `data-sign-out`); (3) o servidor respondeu ao envio desta aba: `?msg=`/`?ok=` → SÓ o texto que esta aba enviou sai; `?erro=` → ele fica,
+ * marcado "não deu certo" (r286 M1: a resposta de outra tela não apaga o texto de uma que falhou). Não desenha nada.
  */
 export function DraftLifecycle() {
   const userId = useContext(Scope);
@@ -34,13 +37,11 @@ export function DraftLifecycle() {
   useEffect(() => {
     purgeExpired(storage(), Date.now());
     const onSubmit = (e: Event) => { if ((e.target as Element | null)?.closest?.("form[data-sign-out]")) announceSignOut(storage()); };
-    const onStorage = (e: StorageEvent) => { if (e.key === SIGNOUT_KEY && e.newValue) revokeDrafts(); };
     document.addEventListener("submit", onSubmit, true);
-    window.addEventListener("storage", onStorage);
-    return () => { document.removeEventListener("submit", onSubmit, true); window.removeEventListener("storage", onStorage); };
+    return () => document.removeEventListener("submit", onSubmit, true);
   }, []);
-  const feito = search.has("erro") ? "fail" : search.has("msg") || search.has("ok") ? "ok" : null;
-  useEffect(() => { if (feito) settleSubmitted(storage(), userId, feito, Date.now()); }, [feito, userId, search]);
+  const q = search.toString();
+  useEffect(() => { resolveSubmitted(storage(), sessionStore(), userId, q, Date.now()); }, [q, userId]);
   return null;
 }
 
@@ -72,6 +73,8 @@ export function useDraftGuard({ name, read, apply, result, baseId }: Options) {
   const [enabled, setEnabled] = useState(false);
   /** Só vale "guardado" quando a última gravação deu certo (r284 B3). */
   const [stored, setStored] = useState(false);
+  /** "Restaurar" não trocou o campo porque o que a pessoa digitou ali não ficou guardado (r286 M2). */
+  const [kept, setKept] = useState(false);
   /** Texto da loja que ficou sem guardar por ter dado de pessoa (r284 B2). */
   const [skipped, setSkipped] = useState<string[]>([]);
   const online = useOnline();
@@ -83,7 +86,7 @@ export function useDraftGuard({ name, read, apply, result, baseId }: Options) {
   }, []);
 
   useEffect(() => {
-    const c = createDraftController({ storage: storage(), userId, scope: `${pathname}#${name}`, now: Date.now, baseId: () => baseRef.current?.() });
+    const c = createDraftController({ storage: storage(), userId, scope: `${pathname}#${name}`, now: Date.now, session: sessionStore(), baseId: () => baseRef.current?.() });
     ctrl.current = c; setEnabled(c.enabled);
     setRecover(c.start(latest.current.read(), window.location.search).recover);
     // sair da página só grava se há digitação pendente: o navegador pode devolver o texto de antes ao recarregar, e isso não pode renovar as 12 horas
@@ -107,9 +110,10 @@ export function useDraftGuard({ name, read, apply, result, baseId }: Options) {
     const cur = latest.current.read();
     if (ctrl.current && Object.keys(cur).length) ctrl.current.submit(cur);
   }, []);
+  /** Salvou: some só o texto que acabou de ser salvo; um texto que a faixa ainda oferece continua (r286 B2). */
   const succeeded = useCallback((fields?: DraftFields) => {
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
-    ctrl.current?.succeeded(fields ?? latest.current.read()); setRecover(null);
+    ctrl.current?.succeeded(fields ?? latest.current.read()); setRecover(ctrl.current?.offer() ?? null); setKept(false);
   }, []);
 
   const lastResult = useRef(result);
@@ -120,18 +124,23 @@ export function useDraftGuard({ name, read, apply, result, baseId }: Options) {
     else if (result?.error) ctrl.current?.failed();
   }, [result, succeeded]);
 
+  /** Restaurar TROCA (r286 M2/B2): o texto oferecido vai para a tela e o que estava na tela passa a ser o oferecido. Nada se perde. */
   const restore = useCallback(() => {
-    const r = recover; if (!r || !ctrl.current) return;
-    ctrl.current.accepted(); latest.current.apply(r.fields); setRecover(null); setStored(true);
-  }, [recover]);
-  const discard = useCallback(() => { ctrl.current?.discard(); setRecover(null); }, []);
-  return { recover, enabled, stored, skipped, online, schedule, submitNow, succeeded, restore, discard };
+    const c = ctrl.current; if (!c) return;
+    flush();                                                     // o que está na tela entra no armazenamento ANTES da troca
+    const r = c.offer(); if (!r) return;
+    if (!c.canOverwrite(latest.current.read(), r.fields)) { setKept(true); return; }
+    setKept(false);
+    latest.current.apply(r.fields); c.accept(); setRecover(c.offer()); setStored(true);
+  }, [flush]);
+  const discard = useCallback(() => { ctrl.current?.discard(); setRecover(ctrl.current?.offer() ?? null); setKept(false); }, []);
+  return { recover, enabled, stored, skipped, kept, online, schedule, submitNow, succeeded, restore, discard };
 }
 
 type Guard = ReturnType<typeof useDraftGuard>;
 
 /**
- * Frases novas da r284 (PROPOSTAS, dependem do "sim" do dono): ficam todas aqui para trocar num lugar só.
+ * Frases novas: as da r284 já têm o "sim" do dono (29/12); `kept` é PROPOSTA da r286 e espera o "sim". Ficam todas aqui para trocar num lugar só.
  * As outras (Recuperamos…, Sem internet…) são as já aprovadas.
  */
 export const DRAFT_TEXT = {
@@ -139,12 +148,14 @@ export const DRAFT_TEXT = {
   restore: "Restaurar meu texto",
   restoreAnyway: "Restaurar mesmo assim",
   skipped: "Este texto não fica guardado neste aparelho, porque parece ter dados de uma pessoa (e-mail, telefone ou CPF). Salve para não perder.",
+  /** PROPOSTA r286 (depende do "sim" do dono): só aparece no caso raro de o que foi digitado não ter ficado guardado. */
+  kept: "Não trocamos o texto, porque o que você digitou aqui não ficou guardado. Salve ou copie o seu texto e clique de novo.",
 } as const;
 
 /** A faixa âmbar do desenho aprovado (rascunho-* e semnet-*). */
 export function DraftNotices({ guard }: { guard: Guard }) {
   const [now] = useState(() => Date.now());
-  const { recover, stored, online, restore, discard } = guard;
+  const { recover, stored, kept, online, restore, discard } = guard;
   return (<div data-draft-notices className="md:col-span-2">
     {!online && (
       <Feedback kind="warning"><strong>Sem internet.</strong> Não clique em Salvar agora.{stored || recover ? " Os textos longos que você digitou estão guardados neste aparelho." : ""} Quando a internet voltar, este aviso some.</Feedback>
@@ -154,6 +165,7 @@ export function DraftNotices({ guard }: { guard: Guard }) {
         <p><strong>Recuperamos o que você digitava às {draftTimeLabel(recover.savedAt, now)}.</strong>{" "}
           {recover.failedAt ? `A última vez que você tentou salvar foi às ${draftTimeLabel(recover.failedAt, now)} e não deu certo.` : "Esse texto não chegou a ser salvo."}</p>
         {recover.stale && <p className="mt-1" data-draft-stale><strong>{DRAFT_TEXT.stale}</strong></p>}
+        {kept && <p className="mt-1" data-draft-kept><strong>{DRAFT_TEXT.kept}</strong></p>}
         <div className="mt-2 flex flex-wrap gap-2">
           <Button type="button" size="sm" onClick={restore}>{recover.stale ? DRAFT_TEXT.restoreAnyway : DRAFT_TEXT.restore}</Button>
           <Button type="button" size="sm" variant="secondary" onClick={discard}>Descartar</Button>
@@ -190,8 +202,8 @@ export function FormDraftGuard({ name, result }: { name: string; result?: DraftR
   const guard = useDraftGuard({
     name, result,
     read: () => Object.fromEntries(fields().map((el) => [keyOf(el), el.value])),
-    // restaura só os campos que a pessoa ainda não mexeu (o que ela digitou depois vale mais) e abre a parte fechada que recebeu texto (r284 B1, B5)
-    apply: (saved) => { for (const el of fields()) { const v = saved[keyOf(el)]; if (v === undefined || el.value !== el.defaultValue) continue; setNative(el, v); for (let d = el.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.setAttribute("open", ""); } },
+    // põe o texto oferecido nos campos (o que estava digitado já foi guardado e passa a ser o oferecido) e abre a parte fechada que recebeu texto (r286 M2, r284 B5)
+    apply: (saved) => { for (const el of fields()) { const v = saved[keyOf(el)]; if (v === undefined) continue; setNative(el, v); for (let d = el.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.setAttribute("open", ""); } },
   });
   const { schedule, submitNow, online, skipped } = guard;
   const onlineRef = useRef(online); onlineRef.current = online;
