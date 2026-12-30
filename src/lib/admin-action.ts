@@ -4,7 +4,8 @@ import { DomainError } from "@/lib/errors";
 import { ForbiddenError } from "@/modules/auth/rbac";
 import type { AdminSessionUser } from "@/modules/auth/admin-sessions.service";
 
-export type ActionState = { ok?: boolean; error?: string; field?: string; id?: string };
+/** `unconfirmed`: o envio saiu e a resposta não voltou — a loja não sabe se salvou; a tela mostra aviso amarelo ("Atenção:"), nunca falha em vermelho. */
+export type ActionState = { ok?: boolean; error?: string; field?: string; id?: string; unconfirmed?: boolean };
 
 /**
  * Envelopa uma Server Action do painel: exige sessão (a do servidor — B1), converte erros de domínio em mensagens, nunca vaza

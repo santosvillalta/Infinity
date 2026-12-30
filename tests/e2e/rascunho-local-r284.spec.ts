@@ -235,9 +235,54 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
       expect(JSON.stringify(await guardados(page))).toContain("text_email");
       await email.fill("Fale com ana.souza@exemplo.com ou (11) 91234-5678");
       await page.waitForTimeout(1800);
-      await expect(page.locator("[data-draft-skipped]")).toBeVisible();
+      const aviso = email.locator("xpath=following-sibling::p[@data-draft-skipped]");                // o aviso pequeno fica colado ao campo...
+      await expect(aviso).toBeVisible();
+      await expect(aviso).toContainText("Este texto não fica guardado neste aparelho");
+      const idAviso = await aviso.getAttribute("id");
+      expect(await email.getAttribute("aria-describedby")).toContain(idAviso!);                       // ...e o leitor de tela o lê junto com o campo
+      await expect(page.locator("[data-draft-notices] [data-draft-skipped]")).toHaveCount(0);        // nada no topo
+      await email.fill("Obrigado por comprar pelo nosso parceiro.");
+      await page.waitForTimeout(1800);
+      await expect(page.locator("[data-draft-skipped]")).toHaveCount(0);                              // trocou o texto: o aviso some e o campo volta ao normal
+      expect(await email.getAttribute("aria-describedby")).toBeNull();
+      await email.fill("Fale com ana.souza@exemplo.com ou (11) 91234-5678");
+      await page.waitForTimeout(1800);
       expect(JSON.stringify(await guardados(page))).not.toContain("ana.souza");
       expect(JSON.stringify(await guardados(page))).not.toContain("91234");
+    });
+
+    test("B3 envio sem resposta: aviso AMARELO ('Atenção:'), nunca falha vermelha, no cadastro de produto e no de parceiro", async ({ page }) => {
+      await staffLogin(page, E2E_STAFF.admin);
+      await page.goto("/admin/produtos/novo");
+      await expect(page.locator('input[name="name"]')).toBeVisible({ timeout: 90_000 });
+      await page.locator('input[name="name"]').fill(`Produto sem resposta ${unico()}`);
+      await page.locator('input[name="sku"]').fill(`R284-${unico()}`);
+      await abrirTudo(descricao(page));
+      await digitar(page, descricao(page), LONGO);
+      await page.route("**/admin/produtos/novo**", (r) => (r.request().method() === "POST" ? r.abort("connectionreset") : r.continue()));
+      await page.getByRole("button", { name: /^Criar produto/ }).click();
+      const aviso = page.getByRole("status").filter({ hasText: /Não recebemos a confirmação/ });
+      await expect(aviso).toBeVisible({ timeout: 60_000 });
+      await expect(aviso).toContainText("Atenção:");
+      await expect(aviso).not.toContainText("Não foi possível");
+      await expect(page.getByRole("alert").filter({ hasText: /Não recebemos a confirmação/ })).toHaveCount(0);
+      await page.unroute("**/admin/produtos/novo**");
+      await page.goto("/admin/parceiros/novo");
+      const id = unico().toLowerCase();
+      await expect(page.locator('input[name="name"]')).toBeVisible({ timeout: 90_000 });
+      await page.locator('input[name="name"]').fill(`Parceiro ${id}`);
+      await page.locator('input[name="slug"]').fill(`p${id}`.slice(0, 30));
+      await page.locator('input[name="percent"]').fill("5");
+      const topo = page.locator('textarea[name="text_topo"]');
+      await abrirTudo(topo);
+      await digitar(page, topo, "Compre com o parceiro e ganhe atendimento prioritário na sua primeira compra.");
+      await page.route("**/admin/parceiros/novo**", (r) => (r.request().method() === "POST" ? r.abort("connectionreset") : r.continue()));
+      await page.getByRole("button", { name: "Criar parceiro" }).click();
+      const avisoP = page.getByRole("status").filter({ hasText: /Não recebemos a confirmação\. Veja em outra aba se o parceiro/ });
+      await expect(avisoP).toBeVisible({ timeout: 60_000 });
+      await expect(avisoP).toContainText("Atenção:");
+      await expect(avisoP).not.toContainText("Não foi possível");
+      await expect(topo).toHaveValue(/Compre com o parceiro/);
     });
 
     test("B3 sem internet: só campo curto digitado → não promete 'guardado'; com texto longo → promete", async ({ page, context }) => {

@@ -11,5 +11,5 @@ export const offlineActionError = (item: string): string => `Não recebemos a co
  */
 export const offlineAction = (action: (s: ActionState, fd: FormData) => Promise<ActionState>, item: "produto" | "parceiro") => async (s: ActionState, fd: FormData): Promise<ActionState> => {
   try { return await action(s, fd); }
-  catch (e) { unstable_rethrow(e); return { error: offlineActionError(item) }; }
+  catch (e) { unstable_rethrow(e); return { error: offlineActionError(item), unconfirmed: true }; }
 };

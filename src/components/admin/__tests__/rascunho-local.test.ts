@@ -42,6 +42,16 @@ describe("o painel dá a pessoa certa e limpa ao sair", () => {
     expect(s).toMatch(/<DraftScope userId=\{user\.id\}>/);
     expect(s).toMatch(/<DraftLifecycle \/>/);
   });
+  it("r284 retoques: envio sem resposta é AVISO amarelo (a loja não sabe se salvou) e o aviso de texto não guardado fica colado ao campo, ligado por aria-describedby", () => {
+    expect(read("src/lib/offline-action.ts")).toMatch(/unconfirmed: true/);
+    expect(read("src/lib/admin-action.ts")).toMatch(/unconfirmed\?: boolean/);
+    expect(read("src/components/admin/product-form.tsx")).toMatch(/<Alert kind=\{state\.unconfirmed \? "warn" : "error"\}>\{state\.error\}<\/Alert>/);
+    expect(read("src/components/admin/partner-form.tsx")).toMatch(/<Feedback kind=\{state\.unconfirmed \? "warning" : "error"\} className="self-start">\{state\.error\}<\/Feedback>/);
+    const g = read("src/components/admin/draft-guard.tsx");
+    expect(g).toMatch(/insertAdjacentElement\("afterend", p\)/);
+    expect(g).toMatch(/setAttribute\("aria-describedby"/);
+    expect(g.slice(g.indexOf("export function DraftNotices"), g.indexOf("export function FormDraftGuard"))).not.toMatch(/data-draft-skipped/);
+  });
   it("r284 M1: a tela de entrada (sessão vencida) NÃO apaga rascunho; só quem entra apaga o que não é dele", () => {
     const s = read(LAYOUT);
     expect(s).not.toMatch(/DraftSweepWhenSignedOut/);

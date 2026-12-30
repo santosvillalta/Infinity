@@ -38,7 +38,7 @@ export function PartnerForm({ action, stepUp, initial, id, fingerprint, siteUrl,
     <FormDraftGuard name={editing ? `parceiro-editar-${id}` : "parceiro-novo"} result={state} />
     {id && <input type="hidden" name="id" value={id} />}
     {fingerprint && <input type="hidden" name="fingerprint" value={fingerprint} />}
-    {state.error && (!state.field || !FIELDS.includes(state.field)) && <Feedback kind="error">{state.error}</Feedback>}
+    {state.error && (!state.field || !FIELDS.includes(state.field)) && <Feedback kind={state.unconfirmed ? "warning" : "error"} className="self-start">{state.error}</Feedback>}
 
     <div className="grid gap-4 md:grid-cols-2">
       <Field label="Nome do parceiro" htmlFor={`${p}-name`} error={err("name")} hint="Como aparece para o cliente na faixa, no carrinho e no pedido (ex.: RGBTech).">

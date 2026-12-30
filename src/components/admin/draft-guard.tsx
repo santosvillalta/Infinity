@@ -73,13 +73,13 @@ export function useDraftGuard({ name, read, apply, result, baseId }: Options) {
   /** Só vale "guardado" quando a última gravação deu certo (r284 B3). */
   const [stored, setStored] = useState(false);
   /** Texto da loja que ficou sem guardar por ter dado de pessoa (r284 B2). */
-  const [skipped, setSkipped] = useState(false);
+  const [skipped, setSkipped] = useState<string[]>([]);
   const online = useOnline();
 
   const flush = useCallback(() => {
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
     const cur = latest.current.read();
-    if (ctrl.current && Object.keys(cur).length) { setStored(ctrl.current.save(cur)); setSkipped(ctrl.current.skipped.length > 0); }   // tela já desmontada devolve {}: nunca apaga por isso
+    if (ctrl.current && Object.keys(cur).length) { setStored(ctrl.current.save(cur)); setSkipped(ctrl.current.skipped); }   // tela já desmontada devolve {}: nunca apaga por isso
   }, []);
 
   useEffect(() => {
@@ -144,12 +144,11 @@ export const DRAFT_TEXT = {
 /** A faixa âmbar do desenho aprovado (rascunho-* e semnet-*). */
 export function DraftNotices({ guard }: { guard: Guard }) {
   const [now] = useState(() => Date.now());
-  const { recover, stored, skipped, online, restore, discard } = guard;
+  const { recover, stored, online, restore, discard } = guard;
   return (<div data-draft-notices className="md:col-span-2">
     {!online && (
       <Feedback kind="warning"><strong>Sem internet.</strong> Não clique em Salvar agora.{stored || recover ? " Os textos longos que você digitou estão guardados neste aparelho." : ""} Quando a internet voltar, este aviso some.</Feedback>
     )}
-    {skipped && <Feedback kind="warning"><p data-draft-skipped>{DRAFT_TEXT.skipped}</p></Feedback>}
     {recover && (
       <Feedback kind="warning">
         <p><strong>Recuperamos o que você digitava às {draftTimeLabel(recover.savedAt, now)}.</strong>{" "}
@@ -194,7 +193,7 @@ export function FormDraftGuard({ name, result }: { name: string; result?: DraftR
     // restaura só os campos que a pessoa ainda não mexeu (o que ela digitou depois vale mais) e abre a parte fechada que recebeu texto (r284 B1, B5)
     apply: (saved) => { for (const el of fields()) { const v = saved[keyOf(el)]; if (v === undefined || el.value !== el.defaultValue) continue; setNative(el, v); for (let d = el.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.setAttribute("open", ""); } },
   });
-  const { schedule, submitNow, online } = guard;
+  const { schedule, submitNow, online, skipped } = guard;
   const onlineRef = useRef(online); onlineRef.current = online;
 
   useEffect(() => {
@@ -205,6 +204,24 @@ export function FormDraftGuard({ name, result }: { name: string; result?: DraftR
     return () => { f.removeEventListener("input", onInput); f.removeEventListener("submit", onSubmit, true); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [schedule, submitNow]);
+
+  // texto da loja que NÃO foi guardado (tem dado de pessoa): o aviso pequeno fica colado ao campo e o leitor de tela o lê com ele (aria-describedby)
+  const skippedKey = skipped.join("|");
+  useEffect(() => {
+    const f = form(); if (!f || !skippedKey) return;
+    const undo: (() => void)[] = [];
+    for (const nome of skippedKey.split("|")) {
+      const el = Array.from(f.querySelectorAll<HTMLTextAreaElement>("textarea")).find((t) => t.name === nome); if (!el) continue;
+      const id = `draft-skipped-${nome}`;
+      const p = document.createElement("p");
+      p.id = id; p.setAttribute("data-draft-skipped", nome); p.className = "mt-1 text-xs text-ad-warning"; p.textContent = DRAFT_TEXT.skipped;
+      el.insertAdjacentElement("afterend", p);
+      const antes = el.getAttribute("aria-describedby");
+      el.setAttribute("aria-describedby", antes ? `${antes} ${id}` : id);
+      undo.push(() => { p.remove(); if (antes) el.setAttribute("aria-describedby", antes); else el.removeAttribute("aria-describedby"); });
+    }
+    return () => undo.forEach((u) => u());
+  }, [skippedKey]);
 
   // sem internet: o Salvar fica desligado (só o que NÓS desligamos volta a ligar)
   useEffect(() => {

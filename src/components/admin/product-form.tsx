@@ -49,7 +49,7 @@ export function ProductForm({ action, values = {}, categories, brands, mode }: {
     <form ref={setForm} action={act} className="grid gap-4 md:grid-cols-2">
       <FormDraftGuard name="produto" result={state} />
       {values.id && <input type="hidden" name="$id" value={String(values.id)} />}
-      {state.error && <div className="md:col-span-2"><Alert kind="error">{state.error}</Alert></div>}
+      {state.error && <div className="md:col-span-2"><Alert kind={state.unconfirmed ? "warn" : "error"}>{state.error}</Alert></div>}
       {state.ok && <div className="md:col-span-2"><Alert kind="ok">Salvo.</Alert></div>}
 
       {/* ===== essenciais ===== */}
