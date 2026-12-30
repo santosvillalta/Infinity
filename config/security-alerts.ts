@@ -48,7 +48,7 @@ export const alertConfig = {
    * R-23 completo (§9): OPERAÇÃO — o que já é auditado (e-mail ao cliente que não saiu, Mercado Pago recusando criar o pagamento, backup)
    * e os sinais `ops.*` (`src/modules/ops/ops-signals.ts`: 5xx, job com erro, webhook, token do Melhor Envio), com a contagem em `after.count`
    */
-  opsActions: ["email.failed", "checkout_session.create.failed", "backup.offsite.failed", "backup.retention.failed"],
+  opsActions: ["email.failed", "notification.expired", "checkout_session.create.failed", "backup.offsite.failed", "backup.retention.failed"],
   opsPrefix: "ops.",
   /** webhook recusado por assinatura só alerta a partir de N na janela (soma das contagens): um robô isolado não acorda o dono */
   webhookRejectedMin: 3,

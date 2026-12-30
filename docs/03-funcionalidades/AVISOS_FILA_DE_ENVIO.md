@@ -52,5 +52,80 @@ A revisão independente r288 pediu correção (1 média, 3 baixas, 3 observaçõ
 
 **Reversão**: reverter o commit dos acertos (o #279 volta ao estado 52525299). Sem migration, sem dado novo: nada gravado muda de formato.
 
-## Parte B-2 (PR seguinte, empilhado neste)
-Gravar o aviso de pagamento aprovado (cliente) e de venda (dono) **na mesma transação** que liquida o pagamento, espaçar as tentativas até o teto de 48 h (sem migration) e mostrar no painel o que passou do teto. Ver `coordenacao/analises/R-241.md`.
+## Parte B-2 — o aviso nasce junto com o dinheiro (PR empilhado no B-1)
+
+### O defeito
+Depois que o banco confirma "pago", o código chamava, **fora da transação**, `sendOrderEmail(…, "payment_approved")` e `notifyOwnerSale(…)`, os dois com `.catch(() => undefined)`, e só quando o pagamento **acabou de mudar** (`settlement.moved`). Sem conexão naquele instante, o e-mail ao cliente não saía e **nada o lembrava depois** (o aviso repetido do provedor encontra o pedido já pago). Se o provedor de e-mail falhava, o `sendOrderEmail` só gravava `email.failed` e também não havia nova tentativa. O pedido ficava certo; o aviso, não.
+
+### O que muda
+1. **[substituído pela r291: ver "Acertos da revisão r291" — as linhas agora são gravadas logo DEPOIS do commit e, se faltarem, pela tarefa]** Na primeira versão do PR, na transação da liquidação (`settleApprovedPayment`, quando o pedido vira pago **e** há estoque) entravam até três linhas na fila `notification_deliveries`, com `INSERT … ON CONFLICT DO NOTHING` (chave repetida **não** lança erro e não derruba a transação do pagamento): `order.payment_approved:<pedido>` (cliente), `owner.sale:<pedido>` (dono, só se houver e-mail do dono) e `owner.partner_sale:<pedido>` (parceiro com aviso ligado). As chaves do dono são as mesmas de hoje.
+2. **Logo depois do commit** o envio é tentado (como antes), cada aviso **independente** dos outros (a falha de um não segura o outro). Se falhar ou o processo cair, o job `retry-notifications` cumpre.
+3. O e-mail do cliente passa a sair por `deliver()` (template `order_payment_approved`), montado na hora com **a mesma função** que `sendOrderEmail` usa (`buildOrderEmail`, extraída sem mudar uma vírgula). O registro `email.sent.payment_approved` na auditoria continua sendo gravado; se já existir (versão antiga), o cliente **não** recebe outro.
+4. O caminho "exceção de estoque resolvida depois" (`payment-exceptions.service.ts`) grava as **mesmas chaves** (depois da resolução, r291): um aviso por pedido, venha de onde vier.
+5. **Pedido que deixou de estar pago não envia**: na hora do envio, só `paid` e `preparing` saem (r291: enviado e entregue também não); cancelado, estornado ou aguardando pagamento terminam em `failed/entity_missing` (código que já existe para "o aviso deixou de valer"), sem e-mail. Titular removido/anonimizado e pedido sem e-mail: `failed/no_recipient`, sem e-mail (e `email.skipped` na auditoria como antes).
+6. **Teto de 48 h e tentativas espaçadas** (só avisos de pedido pago; os demais mantêm 4 tentativas): esperas de 5 min, 15 min, 1 h, 3 h, 6 h, 12 h e 24 h, sempre dentro de 48 h do nascimento do aviso (`orderNoticeRetry` em `config/support.ts`). Passou das 48 h sem sair: o job **não envia mais**, deixa a linha como `failed` (visível), a tira da fila e grava `notification.expired` na auditoria do pedido. Nada some.
+
+### Remetente de console
+A fila **não finge envio**: com o remetente de console (desenvolvimento, sem provedor configurado) o aviso fica `failed/not_configured` e é tentado de novo até as 48 h — o envio antigo "simulava" e gravava `simulated: true`. Em produção com o provedor configurado nada muda; sem provedor, o aviso do cliente agora fica **visível** em vez de parecer enviado.
+
+### Sem migration
+A tabela tem `CHECK` nos códigos de erro (`not_configured, send_failed, no_recipient, no_public_url, entity_missing`). Por isso o B-2 **não cria código novo**: "deixou de valer" usa `entity_missing` (já é o que o aviso de venda ao dono usa) e "passou do teto" usa `failed/send_failed` com `next_attempt_at` marcado como encerrado e a auditoria `notification.expired`. Códigos próprios (`not_applicable`, `expired`) pedem uma migration de uma linha no `CHECK`; fica como melhoria, junto com o painel.
+
+### Impacto
+- Toca **pagamento e pedido** (a transação que liquida), dados pessoais em trânsito e a fila. Revisão independente **e financeira** obrigatórias.
+- (Substituído pela r291.) Na primeira versão, a gravação ficava no *lock* do pedido e, se falhasse, desfazia a confirmação — por isso o desenho mudou.
+- Pedido não pago, pedido sem estoque (`stockMissing`) e pedido cancelado **não** geram linha (como hoje não geravam e-mail).
+- `recordPurchase` (analytics) não muda.
+- Textos dos e-mails **não mudam**.
+
+### Cenários de falha (tests/db/r241-b2-aviso-no-pagamento.test.ts)
+| Cenário | Antes | Depois |
+|---|---|---|
+| provedor de e-mail fora na hora do pagamento, volta depois | cliente nunca recebe | sai pelo job |
+| processo cai depois do commit (nada enviado) | cliente nunca recebe | as linhas já existem; o job envia |
+| webhook repetido / dois webhooks juntos | 1 | 1 |
+| pedido cancelado antes do envio | (e-mail já tinha saído) | nada sai; `failed/entity_missing` |
+| titular removido / sem e-mail | pula | pula (`no_recipient`), sem e-mail |
+| estoque faltando | nenhum aviso | nenhum aviso e nenhuma linha; depois de resolvida a exceção, 1 de cada, mesma chave |
+| um aviso falha, o outro não | — | o outro sai |
+| passou de 48 h | — | não envia, fica visível, `notification.expired` |
+| tentativas espaçadas | 4 em ~20 min | até 7 em 48 h |
+| registro antigo `email.sent.payment_approved` | — | cliente não recebe de novo |
+| texto do e-mail | — | idêntico ao de `sendOrderEmail` |
+
+### Reversão
+Reverter o PR (sem migration). Ver a reversão da r291 abaixo (o código antigo encerra a linha do cliente como `entity_missing`: listar os pendentes antes). As chaves `owner.*` continuam as mesmas, então nada sai em dobro na troca.
+
+### Acertos da revisão r291 (dinheiro — impacto e reversão escritos ANTES do código)
+
+A revisão r291 achou que, no desenho acima, **um problema na fila de avisos desfazia a confirmação do pagamento** (fila recusando a linha, travada por 15 s ou com defeito além do prazo da reserva: o pedido voltava a "aguardando pagamento", com o estoque liberado e o dinheiro já no Mercado Pago; e "Alocar estoque agora" falhava com a exceção aberta). A decisão da coordenação: **um problema no aviso nunca segura nem desfaz um pagamento.** O texto dos e-mails não muda. Sem migration.
+
+**O desenho (o mais simples; aceito pela coordenação às 04h30)**
+1. **A transação do pagamento não toca mais a fila.** Saem as chamadas `enqueueOrderPaidNotices(tx, …)` de `settleApprovedPayment` (`payments.service.ts`) e de `allocateStockForException` (`payment-exceptions.service.ts`). Esses são os dois únicos pontos que deixam o pedido pago com estoque (conferido no mapa e no código).
+2. **Logo depois do commit** (`noticesAfterPayment`): uma transação pequena grava as até três linhas (cliente, dono, parceiro) com `SET LOCAL lock_timeout = '1s'`; **a espera por uma conexão livre também tem teto** (2 s no total para gravar; 3 s para a tentativa de envio). Estourou ou deu erro → o erro é engolido (só um aviso no log, sem dado pessoal), o pagamento já está confirmado e **a resposta ao Mercado Pago sai em poucos segundos**: nunca espera 12–60 s por causa do aviso (a origem de tudo foi o conjunto cheio, r270).
+3. **A rede de segurança fica no job `retry-notifications`** (nenhuma tarefa nova e nenhuma trava nova no runner): a cada rodada, antes dos envios, `sweepMissingOrderNotices` procura pedidos `paid` ou `preparing` (enviado/entregue não recebe "Pagamento aprovado") confirmados nas últimas 48 h a quem falta **algum** dos três avisos (cliente, dono, parceiro — cada um por si) e grava o que falta com as mesmas chaves (`ON CONFLICT DO NOTHING`). Ficam de fora: pedido que já tem `email.sent.payment_approved` na auditoria (versão antiga já avisou), pedido com exceção "pago sem estoque" **aberta**, e pedido confirmado **antes da instalação** (marcador `notifications.order_notice_since`, gravado na tabela `settings` na primeira rodada, sem migration). Lote de 25 por rodada.
+4. **Exceção "pago sem estoque" resolvida dias depois:** `paid_at` é a hora da confirmação, então no 3º dia o pedido já passou de 48 h. Para esses, o prazo (da busca **e** do teto de envio de 48 h) conta de `resolved_at` da exceção (`stock_allocated`). A linha criada pela tarefa nasce com `created_at` = o fato (pagamento ou resolução), então o teto de 48 h não "recomeça" quando a tarefa grava tarde.
+5. **Não envia em estorno ou cancelamento em andamento (B1)** nem em `shipped`/`delivered` (B2): na hora do envio, o aviso ao cliente, o de venda ao dono e o do parceiro conferem `orderFulfillmentBlocks` (estorno não concluído, cobrança retida do Checkout Pro) e o pedido de cancelamento em andamento (`shippingHold`). Em andamento = o aviso fica **reservado e volta depois** (nada de e-mail; se o estorno concluir, vira "estornado" e fecha; se não, sai); não vira "falha". Em dúvida (trava ou erro ao conferir) também segura e tenta de novo, dentro das 48 h.
+6. **O dono volta a ser alertado (M2):** a falha do aviso de pagamento ao cliente grava `email.failed` (uma vez, na 1ª tentativa que falha por `send_failed` ou `not_configured`; sem destinatário) e `notification.expired` entra na lista de operação dos alertas (`opsActions` de `config/security-alerts.ts`). O Histórico do pedido continua mostrando `notification.expired` como código até o dono aprovar o nome em português (ver "Texto pendente").
+7. **Vencimento e registro juntos (O2):** a linha vai a "encerrada" e `notification.expired` é gravado **na mesma transação**; se o registro falhar, nada muda e a próxima rodada repete. **O1** (na instalação, avisos de venda antigos que já tinham falhado e têm mais de 48 h ganham `notification.expired` uma vez cada) fica **só documentado**: separar "antigo" de "novo" exigiria olhar o marcador em mais um ponto, e o efeito é um registro a mais, sem e-mail.
+
+**Impacto (dinheiro, pedido, dados pessoais)**
+- **Pagamento:** o resultado da confirmação deixa de depender da fila. Antes: fila recusando/travada = pedido `awaiting_payment` com dinheiro no provedor e erro ao Mercado Pago. Depois: pedido pago, aviso gravado depois (ou pela tarefa). Menos tempo dentro do *lock* do pedido (some a inserção das linhas e as duas leituras).
+- **Quem espera:** a requisição que confirmou o pagamento espera no máximo ~2 s (gravar) + ~3 s (tentar enviar). Nada espera pela tarefa.
+- **Custo aceito:** em defeito raro o aviso pode atrasar até uma rodada da tarefa (5 min). O aviso é conferido de novo na hora do envio (cancelado/estornado/enviado não sai).
+- **Marcador da instalação (honesto):** pedido pago entre a troca de versão e a **primeira rodada** da tarefa, com a gravação do aviso falhando nesse intervalo, pode ficar de fora (o marcador nasce na primeira rodada). Janela de minutos, só com defeito simultâneo; o pedido e o pagamento estão certos. **Nova instalação:** banco vazio, o marcador nasce na 1ª rodada e nada é varrido. **Volta para a versão antiga e nova subida:** o marcador antigo continua valendo; pedidos pagos com a versão antiga e avisados por ela têm `email.sent.payment_approved` e não recebem de novo; um pedido pago na versão antiga cujo e-mail falhou lá pode receber o aviso atrasado se estiver dentro das 48 h.
+- **Peso da busca:** roda a cada rodada. Usa o índice `(status, placed_at)` de `orders` (só pedidos `paid`/`preparing`, um conjunto pequeno) e a chave única `event_key`; conferido com `EXPLAIN` (ver a prova em `docs/evidence/R-241/b2-r291-explain.txt`). Sem índice novo.
+- **Dados pessoais:** nada novo guardado. Falha de envio grava só código; `email.failed` sem destinatário.
+
+**Medido (banco de teste, fila travada por outra transação durante 9 s):** a confirmação do pagamento levou **1,3 s** (antes: ~9,6 s, a trava inteira). Provas em `docs/evidence/R-241/b2-r291-{antes,depois,explain}.txt`.
+
+**Cenários de falha novos (tests/db/r241-b2-r291.test.ts)**: fila recusando a gravação (pedido continua pago; a tarefa grava depois); fila travada por outra transação (corta em ~1 s, pedido pago); queda entre o commit e o aviso (a tarefa grava); conexão livre esgotada (resposta em poucos segundos); exceção resolvida no 3º dia com a fila recusando; "pago sem estoque" aberto: nenhum aviso; pedido pago antes da instalação: nenhum aviso; pedido já avisado pela versão antiga: nenhum aviso; só falta o aviso do dono ou do parceiro: grava só esse; app e tarefa ao mesmo tempo: um aviso de cada; estorno e cancelamento em andamento: reserva sem e-mail e volta depois; enviado/entregue: nada; falha do e-mail do cliente: `email.failed` e alerta; vencimento: linha e registro juntos.
+
+**Reversão (em duas formas)**
+- *Normal:* reverter o PR (sem migration). Volta ao B-1 + envio antigo direto: nada de dado muda de formato.
+- *De emergência para a versão ANTIGA com avisos pendentes:* o código antigo **não reconhece** a linha `order_payment_approved` e a **encerra como `entity_missing`** (o cliente não recebe, e nem voltando à versão nova ela é tentada de novo — a tarefa só repete `send_failed` e `not_configured`). Antes de voltar, listar os pedidos com aviso pendente para avisá-los depois: `SELECT entity_id FROM notification_deliveries WHERE template = 'order_payment_approved' AND status <> 'sent'`. (Os de venda ao dono usam as mesmas chaves de antes e saem normalmente.) Isto corrige a frase anterior de que as linhas "ficam inertes".
+
+**Texto pendente do dono ("sim")**: o nome em português de `notification.expired` no Histórico do pedido. Proposta: **"E-mail não enviado em 48 horas"**. Fica em `config/labels.ts` (`HISTORY_EXACT`), **não ligado** até o "sim": a linha pronta para entrar é `"notification.expired": "E-mail não enviado em 48 horas",`.
+
+### O que fica para o painel (B-3, espera o "sim" do dono)
+Mostrar para a equipe os avisos de pedido que não saíram ou passaram do teto de 48 h. Precisa de texto novo de tela; não entra neste PR.

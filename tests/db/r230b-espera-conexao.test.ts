@@ -4,6 +4,8 @@
  * o aviso do provedor responde erro e o reenvio tem um efeito só. Banco `_test`, provedor SIMULADO.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { setEmailSenderForTests } from "@/modules/notifications/notifications.service";
+import { RecordingSender } from "./helpers/stage26";
 import { db, truncateAll } from "./setup";
 import { admin, customer, orderFor, setupStore } from "./helpers/stage25";
 import { FakeCheckoutPro } from "./helpers/fake-checkout-pro";
@@ -59,11 +61,11 @@ function depoisDaResposta() {
   };
 }
 
-beforeAll(async () => { await truncateAll(); await setupStore(); cliente = await customer(EMAIL); }, 120_000);
+beforeAll(async () => { await truncateAll(); await setupStore(); cliente = await customer(EMAIL); setEmailSenderForTests(new RecordingSender()); }, 120_000);   // R-241 B-2: o aviso de pagamento aprovado vai pela fila (que não finge envio com o console)
 beforeEach(() => { CS.setCheckoutProForTests({ gateway: null, env: null, observed: null, contracts: null }); Pay.setGatewayForTests(null); Pay.setCheckoutProObservableForTests(false); });
 afterAll(async () => {
   CS.setCheckoutProForTests({ gateway: null, env: null, observed: null, contracts: null }); Pay.setGatewayForTests(null); Pay.setCheckoutProObservableForTests(false);
-  await truncateAll(); await db.$disconnect();
+  setEmailSenderForTests(null); await truncateAll(); await db.$disconnect();
 });
 
 describe("R-230b — a espera termina", () => {

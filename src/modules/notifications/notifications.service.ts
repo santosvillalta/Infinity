@@ -116,20 +116,22 @@ async function orderDispatchDays(shippingSelected: unknown, items: { productId: 
  * LGPD, PR-L2 (R-08 §14.5): destino no domínio anonimizado (titular removido) → o aviso é PULADO e registrado como pulado
  * (`email.skipped.*`, motivo `titular_removido`), nunca como `email.failed` (que vira ruído nos alertas). Nada é enviado.
  */
-async function skippedForRemovedSubject(entityType: string, entityId: string, sentAction: string) {
+export async function skippedForRemovedSubject(entityType: string, entityId: string, sentAction: string) {
   await audit({ actorType: "system", action: sentAction.replace(/^email\.sent\./, "email.skipped."), entityType, entityId, after: { reason: "titular_removido" } }).catch(() => undefined);
   return { sent: false as const, reason: "titular removido" };
 }
 
-/** Envia um aviso do pedido. Idempotente: registra em audit_logs e não repete o mesmo tipo. */
-export async function sendOrderEmail(orderId: string, kind: OrderEmailKind) {
-  const already = await db.auditLog.findFirst({ where: { entityType: "order", entityId: orderId, action: `email.sent.${kind}` } });
-  if (already) return { sent: false, reason: "já enviado" };
+/**
+ * Monta o aviso do pedido (destinatário + conteúdo) lendo o estado ATUAL. Uma função só para os dois caminhos — `sendOrderEmail` e a
+ * fila (R-241 B-2) — para o texto nunca divergir. `removed_subject` = titular removido/anonimizado (nada sai).
+ */
+export type BuiltOrderEmail = { error: "entity_missing" | "no_recipient" | "removed_subject" } | { to: string; content: RenderedEmail };
+export async function buildOrderEmail(orderId: string, kind: OrderEmailKind): Promise<BuiltOrderEmail> {
   const order = await db.order.findUnique({ where: { id: orderId }, select: { id: true, number: true, totalCents: true, subtotalCents: true, shippingCents: true, discountCents: true, couponCode: true, partnerName: true, partnerDiscount: true, partner: { select: { display: true } }, customerSnapshot: true, shippingSelected: true, pickupHandoff: { select: { collectedAt: true } }, ...FOLLOW_SELECT, items: { select: { nameSnapshot: true, offerLabelSnapshot: true, quantity: true, productId: true } }, shipments: { select: { trackingCode: true, provider: true, serviceName: true }, orderBy: { createdAt: "desc" }, take: 1 } } });
-  if (!order) return { sent: false, reason: "pedido inexistente" };
+  if (!order) return { error: "entity_missing" };
   const to = (order.customerSnapshot as { email?: string }).email;
-  if (!to) return { sent: false, reason: "sem e-mail" };
-  if (isAnonymizedEmail(to)) return skippedForRemovedSubject("order", orderId, `email.sent.${kind}`);
+  if (!to) return { error: "no_recipient" };
+  if (isAnonymizedEmail(to)) return { error: "removed_subject" };
   // configurações fora do ar não calam o aviso: sai sem os contatos de Empresa (WhatsApp, e-mail), com a página de Atendimento (revisão do PR #35)
   const contact = await storeContact().catch(() => null);
   const eta = (order.shippingSelected as { etaDays?: unknown } | null)?.etaDays;
@@ -141,6 +143,20 @@ export async function sendOrderEmail(orderId: string, kind: OrderEmailKind) {
     etaDays: typeof eta === "number" && Number.isFinite(eta) && eta >= 0 ? eta : null, dispatchDays: kind === "payment_approved" || kind === "order_placed" ? await orderDispatchDays(order.shippingSelected, order.items) : null, pickup, pickupExpress, pickupCollectedLabel: order.pickupHandoff?.collectedAt ? pickupWhenLabel(order.pickupHandoff.collectedAt) : null,
     follow: followUp(site, String(order.number), order), discount: order.discountCents > 0 ? { label: orderDiscountLabel(order, "email"), cents: order.discountCents, subtotalCents: order.subtotalCents, shippingCents: order.shippingCents } : null },
     { whatsappUrl: contact?.whatsappUrl ?? null, supportUrl: absoluteUrl(SUPPORT_PAGE_PATH) }, buildBrand(contact));
+  return { to, content };
+}
+
+/** Envia um aviso do pedido. Idempotente: registra em audit_logs e não repete o mesmo tipo. */
+export async function sendOrderEmail(orderId: string, kind: OrderEmailKind) {
+  const already = await db.auditLog.findFirst({ where: { entityType: "order", entityId: orderId, action: `email.sent.${kind}` } });
+  if (already) return { sent: false, reason: "já enviado" };
+  const built = await buildOrderEmail(orderId, kind);
+  if ("error" in built) {
+    if (built.error === "entity_missing") return { sent: false, reason: "pedido inexistente" };
+    if (built.error === "no_recipient") return { sent: false, reason: "sem e-mail" };
+    return skippedForRemovedSubject("order", orderId, `email.sent.${kind}`);
+  }
+  const { to, content } = built;
   const sender = getEmailSender();
   try {
     const r = await sender.send({ to, ...content });

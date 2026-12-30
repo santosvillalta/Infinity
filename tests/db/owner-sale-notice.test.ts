@@ -82,14 +82,14 @@ describe("aviso de venda — no ponto em que o pedido vira pago", () => {
     await Pay.applyPaymentStatus(p.id, "approved", { source: "manual" });
     await notifyOwnerSale(o.orderId); await notifyOwnerSale(o.orderId);
     expect(sales().length).toBe(count);
-    expect(await db.notificationDelivery.count({ where: { entityType: "order", entityId: o.orderId } })).toBe(1);
+    expect(await db.notificationDelivery.count({ where: { entityType: "order", entityId: o.orderId, eventKey: { startsWith: "owner." } } })).toBe(1);        // R-241 B-2: o aviso ao CLIENTE (order.payment_approved) também mora na fila; aqui contam os do dono
   });
 
   it("sem e-mail configurado → nada sai e nada fica na fila", async () => {
     await setOwner("");
     const b = await buyer();
     const o = await orderFor(b.id, b.email, "paid");
-    expect(await db.notificationDelivery.count({ where: { entityType: "order", entityId: o.orderId } })).toBe(0);
+    expect(await db.notificationDelivery.count({ where: { entityType: "order", entityId: o.orderId, eventKey: { startsWith: "owner." } } })).toBe(0);
     expect(sales().filter((m) => m.text.includes(o.orderId))).toHaveLength(0);
   });
 
@@ -116,7 +116,7 @@ describe("aviso de venda — no ponto em que o pedido vira pago", () => {
     expect(await db.notificationDelivery.count({ where: { entityType: "order", entityId: o.orderId } })).toBe(0);
     await recordMovement(admin, { productId: ctx.productId, type: "in_", quantity: available, note: "teste aviso de venda: reposição" });
     expect(await allocateStockForException(admin, ex.id)).toMatchObject({ resolved: true });
-    expect(await db.notificationDelivery.count({ where: { entityType: "order", entityId: o.orderId } })).toBe(1);
+    expect(await db.notificationDelivery.count({ where: { entityType: "order", entityId: o.orderId, eventKey: { startsWith: "owner." } } })).toBe(1);
     expect(sales().filter((m) => m.text.includes(o.orderId))).toHaveLength(1);
   });
 
