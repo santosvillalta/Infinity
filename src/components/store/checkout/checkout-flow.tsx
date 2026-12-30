@@ -29,6 +29,7 @@ import {
   CHECKOUT_STEPS, addressErrors, changedPriceOfferIds, contactErrors, emptyAddress, emptyContact, formatDocument, formatPhone,
   type Address, type CheckoutStep, type Contact, type PaymentChoice,
 } from "@/modules/checkout/checkout-request";
+import { brand } from "@config/brand-text";
 
 type Initial = { lines: CartLine[]; subtotalCents: number; discountCents: number; coupon: CartCoupon | null; couponProblem: string | null; partner: CartPartner | null };
 type Quote = { zip: string; options: ShippingOptionView[]; unavailableReason: string | null; unquotedAllowed: boolean; dispatchDays: number | null; pickupNotice: string | null };
@@ -525,7 +526,7 @@ function PickupExpressTerms({ closed, accepted, onAccept }: { closed: boolean; a
       <li>Você chama um Uber, 99 ou motoboy. <b>O app e o valor da corrida são por sua conta</b>: a loja não cobra nada a mais.</li>
       <li>O motorista diz o <b>nº do pedido e o código</b>. Conferimos e entregamos a peça.</li>
     </ol>
-    <p className="mt-3 rounded-xl border border-amber-300 bg-amber-100/60 px-3.5 py-2.5 dark:border-amber-700 dark:bg-amber-900/40"><b>Atenção:</b> o <b>código é a confirmação de que a Infinity entregou o produto ao seu motorista</b>. Sem o código, a peça não sai. Não compartilhe com ninguém além do motorista que você chamou.</p>
+    <p className="mt-3 rounded-xl border border-amber-300 bg-amber-100/60 px-3.5 py-2.5 dark:border-amber-700 dark:bg-amber-900/40"><b>Atenção:</b> o <b>código é a confirmação de que {brand.the} entregou o produto ao seu motorista</b>. Sem o código, a peça não sai. Não compartilhe com ninguém além do motorista que você chamou.</p>
     <p className="mt-2 rounded-xl bg-blue-50 px-3.5 py-2.5 text-blue-950 dark:bg-blue-950 dark:text-blue-100">Depois de chamar o app, <b>mande o link de acompanhamento da corrida pelo WhatsApp da loja</b> (a gente mostra o botão depois do pagamento).</p>
     <details className="mt-2">
       <summary className="inline-flex min-h-10 cursor-pointer list-none items-center [&::-webkit-details-marker]:hidden"><span className="st-link py-0.5">Ver as regras completas</span></summary>

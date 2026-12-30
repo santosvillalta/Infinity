@@ -2,6 +2,7 @@ import { Button, Feedback } from "@/components/admin/ui";
 import { formatBRL } from "@/lib/money";
 import { REFUND_STATUS_LABEL, refundCodeLabel } from "@config/returns";
 import { ImpactPanel } from "./impact-panel";
+import { brand } from "@config/brand-text";
 
 /**
  * Um estorno do ledger no painel (26C.3). `unknown`/`processing` do gateway NUNCA aparecem como "falhou": mostram o que se sabe
@@ -33,7 +34,7 @@ export function RefundEntry({ x, canVerify, verifyAction, reviewAction, back, ch
         <Feedback kind="warning" className="mb-0">
           <p><b>{x.status === "unknown" ? "Não faça outro estorno." : "Aguardando o meio de pagamento."}</b>{" "}
             {x.status === "unknown"
-              ? "A Infinity está verificando se o Mercado Pago processou esta devolução. O valor fica reservado até a confirmação."
+              ? `${brand.The} está verificando se o Mercado Pago processou esta devolução. O valor fica reservado até a confirmação.`
               : "O estorno foi enviado e ainda não tem resultado final. O valor fica reservado."}</p>
           <p className="mt-1 text-xs">
             {why ? <>Situação: {why}. </> : null}

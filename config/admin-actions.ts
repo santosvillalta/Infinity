@@ -19,6 +19,7 @@
  */
 import type { Permission } from "./roles";
 import { supportConfig } from "./support";
+import { brand } from "@config/brand-text";
 
 const STAFF_LIMITS = supportConfig.staffConversation.limits;
 
@@ -177,7 +178,7 @@ export const ADMIN_ACTIONS = {
   // externos que não se desfazem (e-mail ao cliente, pedido de fim do link no Mercado Pago, reserva liberada) → o registro
   // não volta; o efeito se COMPENSA com um novo pedido. Painel de impacto (A2): o fim do link é PEDIDO, sem prova (K2).
   "cancellation.execute": { label: "Cancelar pedido não pago", cls: "sensitive", reversibility: "compensable", undo: "O pedido cancelado não volta (o cliente já foi avisado). Se foi engano, faça um novo pedido — o estoque liberado pode ser reservado de novo.",
-    customer: "Recebe o e-mail de pedido cancelado. Se havia link de pagamento do Mercado Pago aberto, a Infinity pede o fim do link e o cancelamento das cobranças pendentes — sem garantia de que o link pare: se o cliente pagar depois, o dinheiro aparece neste pedido como pendência, preservado.",
+    customer: `Recebe o e-mail de pedido cancelado. Se havia link de pagamento do Mercado Pago aberto, ${brand.the} pede o fim do link e o cancelamento das cobranças pendentes — sem garantia de que o link pare: se o cliente pagar depois, o dinheiro aparece neste pedido como pendência, preservado.`,
     operation: "Libera a reserva de estoque (mercadoria não saiu). Recusado enquanto a cobrança ou o link estiverem com resultado não confirmado — use “Verificar” antes. Pelo pós-venda, a solicitação de cancelamento também é concluída.",
     money: "Nenhum por aqui: o pedido não foi pago pela loja (uma cobrança retida no Mercado Pago, se houver, não é devolvida por este botão).", permission: "orders.status" },
   "cancellation.refund": { stepUp: true, label: "Cancelar com estorno total", cls: "financial", reversibility: "irreversible", undo: "Estorno concluído NÃO se desfaz — não existe “desreembolsar”. Confira valor e pedido antes.",
@@ -189,7 +190,7 @@ export const ADMIN_ACTIONS = {
     customer: "Recebe “reembolso iniciado” na hora; quando concluir, “reembolso concluído”. “Pedido estornado” só se concluir na hora (também no estorno parcial). O prazo no extrato depende do banco ou da operadora.",
     operation: "O valor fica reservado na hora (não pode ser estornado duas vezes). Estorno total concluído: pedido “Estornado” e, se a mercadoria não saiu, a venda volta ao estoque. Mercadoria já enviada não volta ao estoque — isso é pela devolução.",
     money: "Saída de dinheiro pelo meio de pagamento. Resultado desconhecido = reservado e verificado sem repetir; sem gateway = pendente manual; recusado = nada sai — o cliente já recebeu “reembolso iniciado”: avise pelo atendimento.", permission: "refunds.execute",
-    risk: "Irreversível e financeiro. Pagamento do Checkout Pro não é estornado pela Infinity (só no painel do Mercado Pago)." },
+    risk: `Irreversível e financeiro. Pagamento do Checkout Pro não é estornado ${brand.by} (só no painel do Mercado Pago).` },
   "refund.return": { stepUp: true, label: "Reembolsar devolução", cls: "financial", reversibility: "irreversible", undo: "Estorno concluído NÃO se desfaz. Confira o valor antes.",
     customer: "Recebe “reembolso iniciado” na hora e “reembolso concluído” quando o meio de pagamento confirmar.",
     operation: "Só depois do recebimento; o teto são os itens RECEBIDOS pelo valor pago e, na desistência em 7 dias, a parte do frete de ida (não lance esse frete de novo como ajuste). Reembolsar não repõe estoque (isso é a inspeção).",
@@ -541,7 +542,7 @@ export const ADMIN_ACTIONS = {
     operation: "Nenhuma: as perguntas guardadas continuam no painel.", money: "Nenhum.", permission: "settings.write" },
   // ------------------------------------------------------------------ avaliações (product-feedback/reviews.service — PRODUTO_DUVIDAS_PERGUNTAS_AVALIACOES.md §2.2/§5)
   "product_review.reply": { label: "Responder a avaliação", cls: "safe_reversible", reversibility: "reversible", undo: "Responda de novo para corrigir; a auditoria guarda quem respondeu.",
-    customer: "A resposta da Infinity aparece embaixo da avaliação, na página do produto, para todos. A nota e o texto do cliente não mudam.",
+    customer: `A resposta ${brand.of} aparece embaixo da avaliação, na página do produto, para todos. A nota e o texto do cliente não mudam.`,
     operation: "Nenhuma.", money: "Nenhum.", permission: "product_feedback.moderate" },
   "product_review.hide_text": { label: "Ocultar o texto da avaliação", cls: "sensitive", reversibility: "reversible", undo: "Use \"Mostrar o texto de novo\".",
     customer: "Só o TEXTO some da loja (aparece o motivo); a NOTA continua valendo na média e nos dados do Google. O cliente recebe um e-mail com o motivo (sem o texto). Nota baixa ou crítica nunca é motivo (CDC).",

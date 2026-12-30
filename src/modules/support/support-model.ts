@@ -3,6 +3,7 @@
  * notificação e assunto gerado pelo servidor. Testado em `__tests__/support-model.test.ts`.
  */
 import { categoryLabel, PRODUCT_QUESTION, supportConfig, type SupportStatus } from "@config/support";
+import { brand } from "@config/brand-text";
 
 /**
  * Texto de mensagem: TEXTO SIMPLES. Remove controles (menos quebra de linha/tab), caracteres de direção (bidi — usados
@@ -71,9 +72,9 @@ export function staffNoticeDecision(p: { lastNoticeAt: Date | null; lastCustomer
  * M-3 da revisão do PR #62: aviso FIXO em toda página de conversa com a loja (bloco do pedido/orçamento e conversa pela conta) —
  * o texto da equipe aparece numa página legítima, então quem tomar uma sessão da equipe não pode usar a página para golpe.
  */
-export const STAFF_CONVERSATION_SAFETY_NOTE = "A Infinity nunca pede senha, código de acesso ou pagamento por aqui. Pagamento, só no checkout do site. "
+export const STAFF_CONVERSATION_SAFETY_NOTE = `${brand.The} nunca pede senha, código de acesso ou pagamento por aqui. Pagamento, só no checkout do site. `
   // M-1 da revisão do PR #79: a conversa da solicitação é o canal natural do estorno — o que a Infinity NÃO faz nele
-  + "O estorno volta pelo mesmo meio de pagamento da compra: a Infinity nunca cobra taxa nem pede Pix, depósito ou dados bancários para estornar ou devolver.";
+  + `O estorno volta pelo mesmo meio de pagamento da compra: ${brand.the} nunca cobra taxa nem pede Pix, depósito ou dados bancários para estornar ou devolver.`;
 
 /** Assunto da conversa iniciada pela loja (gerado no servidor): "Orçamento #3", "Pedido #8". */
 export function staffConversationSubject(kind: "quote" | "order" | "after_sales", number: string, afterSalesType?: "cancel" | "return"): string {

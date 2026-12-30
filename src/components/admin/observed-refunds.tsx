@@ -1,5 +1,6 @@
 import { Button } from "@/components/admin/ui";
 import { formatBRL } from "@/lib/money";
+import { brand } from "@config/brand-text";
 
 /**
  * A-10: estornos que o Mercado Pago informou e que não foram feitos pela Infinity (painel do Mercado Pago). Uma linha por
@@ -16,7 +17,7 @@ export function ObservedRefunds({ items, canEdit, noteAction, back }: { items: O
       {items.map((x) => (
         <li key={x.id} className="rounded-md border border-slate-200 p-3 dark:border-slate-700" data-observed-refund={x.status}>
           <p><b>Estorno de {formatBRL(x.amountCents)} feito no Mercado Pago</b> · {STATUS[x.status] ?? x.status}</p>
-          <p className="mt-0.5 text-xs text-slate-500">Identificação no Mercado Pago: <span className="font-mono">{x.providerRefundId}</span> · visto pela Infinity em {fmt(x.firstSeenAt)}</p>
+          <p className="mt-0.5 text-xs text-slate-500">Identificação no Mercado Pago: <span className="font-mono">{x.providerRefundId}</span> · visto {brand.by} em {fmt(x.firstSeenAt)}</p>
           {x.note && <p className="mt-1 text-xs"><span className="font-medium">Motivo:</span> {x.note} <span className="text-slate-500">({fmt(x.noteAt)})</span></p>}
           {canEdit && <details className="mt-2">
             <summary className="min-h-11 cursor-pointer py-2 text-xs font-medium sm:min-h-9">{x.note ? "Editar motivo" : "Adicionar motivo (opcional)"}</summary>
@@ -36,7 +37,7 @@ export function ObservedRefunds({ items, canEdit, noteAction, back }: { items: O
 export function CheckoutProRefundNotice({ cancellation = false }: { cancellation?: boolean }) {
   return (
     <div className="rounded-md border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950 dark:border-sky-900 dark:bg-sky-950 dark:text-sky-100" data-checkout-pro-refund-notice>
-      <p><b>Estorne no painel do Mercado Pago; a Infinity atualiza sozinha.</b> Pagamento do Checkout Pro não tem estorno pela Infinity. Cada estorno que o Mercado Pago informar aparece em “Estornos feitos no Mercado Pago”.</p>
+      <p><b>Estorne no painel do Mercado Pago; {brand.the} atualiza sozinha.</b> Pagamento do Checkout Pro não tem estorno {brand.by}. Cada estorno que o Mercado Pago informar aparece em “Estornos feitos no Mercado Pago”.</p>
       {cancellation && <p className="mt-1 text-xs">Cancelamento: estorne o valor total no painel do Mercado Pago. Quando o pedido aparecer aqui como estornado, conclua esta solicitação (situação “Concluída”).
         <b> Comportamento simulado em teste — ainda NÃO provado com o Mercado Pago real</b> (estorno total externo e notificação de estorno pendentes da homologação).</p>}
     </div>

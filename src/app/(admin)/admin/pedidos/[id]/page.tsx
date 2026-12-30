@@ -40,6 +40,7 @@ import { recordUnknownRefundReviewAction, observedRefundNoteAction, refreshTrack
 import { CheckoutProRefundNotice, ObservedRefunds } from "@/components/admin/observed-refunds";
 import { RefundEntry } from "@/components/admin/refund-entry";
 import { SHIPPING_HOLD_MESSAGE, TRACKING_ERROR_LABEL, TRACKING_EVENT_LABEL, type TrackingErrorCode, type TrackingEventStatus } from "@config/logistics";
+import { brand } from "@config/brand-text";
 
 /** "Entregue" aqui é CONFIRMAÇÃO MANUAL (envio sem rastreamento integrado) — registrada e auditada em nome de quem confirma. */
 const LABEL: Record<string, string> = { preparing: "Marcar em preparação", shipped: "Marcar como enviado", delivered: "Confirmar entrega (manual)" };
@@ -90,7 +91,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   const step = pickup && generalStep && (generalStep.target === "situacao" || generalStep.target === "expedicao") ? { label: "Conferir o código do motorista", target: "retirada" as const } : generalStep;
   const customerDigits = (c.phone ?? "").replace(/\D/g, "");
   const customerWhatsapp = pickup && customerDigits.length >= 10 && user.permissions.includes("customers.read")
-    ? `https://wa.me/${customerDigits.length <= 11 ? `55${customerDigits}` : customerDigits}?text=${encodeURIComponent(`Olá! Aqui é da Infinity, sobre a retirada do pedido nº ${o.number}.`)}` : null;
+    ? `https://wa.me/${customerDigits.length <= 11 ? `55${customerDigits}` : customerDigits}?text=${encodeURIComponent(`Olá! Aqui é ${brand.of}, sobre a retirada do pedido nº ${o.number}.`)}` : null;
 
   return (<div>
     <PageHeader title={`Pedido #${o.number}`} breadcrumbs={[{ label: "Pedidos", href: "/admin/pedidos" }, { label: `#${o.number}` }]}
@@ -187,7 +188,7 @@ export default async function OrderDetailPage({ params, searchParams }: { params
         {o.canSeeCost && payment.gatewayFeeCents != null && <span className="block text-xs opacity-60">taxa do gateway {formatBRL(payment.gatewayFeeCents)}</span>}</p>) : <p className="text-sm opacity-60">Sem pagamento registrado.</p>}
       {/* R-37: a cobrança pode existir no Mercado Pago sem a resposta ter chegado — só a CONSULTA resolve; nada de cobrar de novo */}
       {payment && unconfirmed && <Alert kind="warn">
-        <b>Não gere outra cobrança nem cancele o pedido.</b> A Infinity está verificando se o Mercado Pago criou esta cobrança ({formatBRL(payment.amountCents)}).
+        <b>Não gere outra cobrança nem cancele o pedido.</b> {brand.The} está verificando se o Mercado Pago criou esta cobrança ({formatBRL(payment.amountCents)}).
         <span className="mt-1 block text-xs">{refundCodeLabel(payment.lastReconcileCode ?? payment.failureCode) ? <>Situação: {refundCodeLabel(payment.lastReconcileCode ?? payment.failureCode)}. </> : null}Referência: <span className="font-mono">{payment.externalReference ?? "—"}</span> · última verificação: {fmtD(payment.lastReconciledAt)} · próxima automática: {payment.nextReconcileAt ? fmtD(payment.nextReconcileAt) : "manual"}</span>
         <form action={verifyPaymentCreationAction} className="mt-2 grid gap-2"><input type="hidden" name="orderId" value={o.id} /><input type="hidden" name="paymentId" value={payment.id} />
           <ImpactPanel action="payment.verify" compact />

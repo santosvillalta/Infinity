@@ -1,3 +1,5 @@
+import { brand } from "@config/brand-text";
+
 export const paymentsConfig = {
   gateways: ["mercadopago"] as const,
   methods: ["pix", "credit_card", "boleto"] as const,
@@ -75,6 +77,6 @@ export const PAYMENT_EXCEPTION_LABEL: Record<PaymentExceptionKind, { title: stri
   paid_without_stock: { title: "Pagamento recebido sem estoque disponível", action: "Não prepare nem envie. Reponha o estoque e use “Alocar estoque agora”, ou estorne o pagamento por inteiro — no Checkout Pro, pelo painel do Mercado Pago, e depois use “Verificar devolução no Mercado Pago”. Estorno parcial ou ciência registrada NÃO liberam o envio." },
   // R-101 (b): diz ONDE devolver — pelo painel do Mercado Pago: a Infinity não estorna pagamento de pedido cancelado, em nenhum
   // canal (`refundSummary`/`orderRefundTargetId` excluem; A-10 no Checkout Pro) — revisão do PR #53, BAIXA-5
-  paid_on_cancelled_order: { title: "Pagamento recebido em pedido cancelado", action: "O pedido continua cancelado (não reabre nem é enviado). Devolva o pagamento pelo painel do Mercado Pago (a Infinity não estorna pagamento de pedido cancelado) e depois use “Verificar devolução no Mercado Pago”. A pendência só encerra com o valor devolvido." },
+  paid_on_cancelled_order: { title: "Pagamento recebido em pedido cancelado", action: `O pedido continua cancelado (não reabre nem é enviado). Devolva o pagamento pelo painel do Mercado Pago (${brand.the} não estorna pagamento de pedido cancelado) e depois use “Verificar devolução no Mercado Pago”. A pendência só encerra com o valor devolvido.` },
   unmatched_provider_payment: { title: "Cobrança no Mercado Pago sem vínculo com o pedido", action: "Confira a cobrança no painel do Mercado Pago e devolva o valor por lá se não for devida; depois use “Verificar devolução no Mercado Pago” — a pendência só encerra com o valor devolvido." },
 };
