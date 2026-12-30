@@ -368,3 +368,10 @@ PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 
 - Recusado pelo dono: o aviso de "a imagem não pôde ser montada"; no lugar, a imagem nunca falta.
 - O backup não muda (decisão da coordenação): a tabela da imagem entra como as outras.
 - 29/12, depois da revisão: ordem de atualização igual à da compra (R-245), itens lidos em lote, lista com todos os links que valem, aviso do que ficou de fora do carrinho, teto por linha, imagem sem busca fora e com prazo, `noindex` também no cabeçalho da página, e testes de navegador do caminho inteiro.
+
+## R-227 B2 — botão Excluir (Arq 56, 30/12)
+
+- Aba "Arquivados": "Excluir", só Administrador, com confirmação (foto, nome, código). Marca `deleted_at`; histórico, fotos e código ficam.
+- Recusa com o motivo: pedido, venda do ML, orçamento, avaliação, pergunta, atendimento, reserva, carrinho no prazo, carrinho por link que vale,
+  peça de kit, anúncio do ML, estoque maior que zero.
+- Migration só de dados (`products.delete`), com rollback. Passo a passo do suporte para desfazer no `PRODUTOS_ARQUIVADOS.md` §3.4, ensaiado em teste.

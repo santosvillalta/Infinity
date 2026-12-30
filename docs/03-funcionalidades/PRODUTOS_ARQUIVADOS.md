@@ -37,7 +37,7 @@ Provas: `tests/db/r227-arquivados.test.ts` e `tests/e2e/produtos-arquivados.spec
 ## 3. Entrega B — excluir produto (aprovada pelo dono em 27/12: opção C)
 
 "Excluir" vai marcar `products.deleted_at` (o registro e as fotos ficam; o código não é reusado). Dois PRs: **B1, a trava** (este §), e B2, permissão,
-botão e auditoria. **Até o B2 não existe botão nem caminho no sistema para excluir**: a trava não muda nada visível.
+botão e auditoria (§3.3). A trava do B1, sozinha, não mudava nada visível.
 
 ### 3.1 B1, a trava: impacto e volta (escrito antes do código)
 
@@ -177,3 +177,46 @@ qualquer produto. Relatórios de visita que ignoram excluídos deixam de contar 
 B1 continua valendo para eles.
 
 **Desfazer a exclusão de um produto (suporte, sem botão):** passo a passo no §3.4, ensaiado em banco de teste por `tests/db/r227-excluir.test.ts`.
+
+### 3.4 Suporte: desfazer a exclusão de um produto
+
+Não há botão. É feito no banco, com cópia do banco antes. Trocar `O-CODIGO-DO-PRODUTO` pelo código (SKU) e rodar o bloco inteiro. O produto volta
+para **Arquivados** (nunca publicado, nem em destaque). Não voltam: itens de carrinho vencido, sugestões de apelido e o estado dos avisos. Código que
+nesse meio-tempo foi ligado a outro produto continua no outro; promoção apagada ou peça excluída depois ficam de fora.
+
+```sql
+BEGIN;
+UPDATE products SET deleted_at = NULL WHERE sku = 'O-CODIGO-DO-PRODUTO' AND deleted_at IS NOT NULL;
+
+INSERT INTO product_aliases
+SELECT r.* FROM (SELECT before FROM audit_logs WHERE action = 'product.deleted'
+        AND entity_id = (SELECT id::text FROM products WHERE sku = 'O-CODIGO-DO-PRODUTO') ORDER BY created_at DESC LIMIT 1) a,
+     jsonb_populate_recordset(NULL::product_aliases, a.before -> 'product_aliases') r
+ON CONFLICT DO NOTHING;
+
+INSERT INTO search_aliases
+SELECT r.* FROM (SELECT before FROM audit_logs WHERE action = 'product.deleted'
+        AND entity_id = (SELECT id::text FROM products WHERE sku = 'O-CODIGO-DO-PRODUTO') ORDER BY created_at DESC LIMIT 1) a,
+     jsonb_populate_recordset(NULL::search_aliases, a.before -> 'search_aliases') r
+ON CONFLICT DO NOTHING;
+
+INSERT INTO promotion_items
+SELECT r.* FROM (SELECT before FROM audit_logs WHERE action = 'product.deleted'
+        AND entity_id = (SELECT id::text FROM products WHERE sku = 'O-CODIGO-DO-PRODUTO') ORDER BY created_at DESC LIMIT 1) a,
+     jsonb_populate_recordset(NULL::promotion_items, a.before -> 'promotion_items') r
+WHERE EXISTS (SELECT 1 FROM promotions p WHERE p.id = r.promotion_id)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO bundle_items
+SELECT r.* FROM (SELECT before FROM audit_logs WHERE action = 'product.deleted'
+        AND entity_id = (SELECT id::text FROM products WHERE sku = 'O-CODIGO-DO-PRODUTO') ORDER BY created_at DESC LIMIT 1) a,
+     jsonb_populate_recordset(NULL::bundle_items, a.before -> 'bundle_items') r
+WHERE EXISTS (SELECT 1 FROM products c WHERE c.id = r.component_product_id AND c.deleted_at IS NULL)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO audit_logs (id, actor_type, action, entity_type, entity_id)
+SELECT gen_random_uuid(), 'system', 'product.delete_undone', 'product', id::text FROM products WHERE sku = 'O-CODIGO-DO-PRODUTO';
+COMMIT;
+```
+
+Depois: abrir o painel em Produtos › Arquivados e conferir o produto.

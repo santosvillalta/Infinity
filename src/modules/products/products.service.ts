@@ -92,7 +92,13 @@ export async function createProduct(user: Actor, raw: unknown) {
     throw new ConflictError(dono?.deletedAt ? `O código ${input.sku} é de um produto excluído; use outro código.` : `SKU ${input.sku} já existe`, "sku");
   }
   const slug = input.slug ?? slugify(input.name);
-  if (await slugExists(slug)) throw new ConflictError(`Slug ${slug} já existe`, "slug");
+  if (await slugExists(slug)) {
+    const dono = await db.product.findUnique({ where: { slug }, select: { deletedAt: true } });
+    throw new ConflictError(dono?.deletedAt ? `O endereço ${slug} é de um produto excluído; mude o nome.` : `Slug ${slug} já existe`, "slug");
+  }
+  // R-227: o código de barras também fica preso no excluído (sem isto, a pessoa veria um erro sem explicação)
+  if (input.gtin && (await db.product.findFirst({ where: { gtin: input.gtin, deletedAt: { not: null } }, select: { id: true } })))
+    throw new ConflictError(`O código de barras ${input.gtin} é de um produto excluído.`, "gtin");
   return db.$transaction((tx) => createProductTx(tx, user, input, slug));
 }
 

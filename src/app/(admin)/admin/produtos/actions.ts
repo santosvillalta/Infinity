@@ -8,6 +8,7 @@ import { revalidateStore } from "@/lib/store-revalidate";
 import { fromDecimal } from "@/lib/money";
 import { db } from "@/lib/db";
 import * as P from "@/modules/products/products.service";
+import { deleteArchivedProduct } from "@/modules/products/delete-product";
 import { setChannelPrice, zeroPriceWarning } from "@/modules/pricing/pricing.service";
 import { adjustStock } from "@/modules/inventory/inventory.service";
 import { ProductStatus } from "@/generated/prisma/enums";
@@ -89,6 +90,15 @@ export async function quickProductAction(fd: FormData) {
   if (!r.error) revalidateStore();                                       // publicar, tirar da loja ou destacar muda a vitrine
   const nome = (await db.product.findUnique({ where: { id }, select: { name: true } }))?.name ?? "Produto";
   backWith(`/admin/produtos${String(fd.get("$qs") ?? "")}`, r, op === "restore" ? `“${nome}” voltou para a lista como rascunho.` : op === "publish" ? `“${nome}” publicado.` : op === "unpublish" ? `“${nome}” saiu da loja.` : `Destaque de “${nome}” atualizado.`);
+}
+
+/** R-227 B2: excluir produto arquivado (só Administrador; o service confere tudo de novo com a linha do produto travada). */
+export async function deleteProductAction(fd: FormData) {
+  let nome = "Produto";
+  const r = await runAdminAction(async (u) => { nome = (await deleteArchivedProduct(u, String(fd.get("$id")))).name; });
+  revalidatePath("/admin/produtos");
+  if (!r.error) revalidateStore();
+  backWith(`/admin/produtos${String(fd.get("$qs") || "?status=archived")}`, r, `“${nome}” foi excluído.`);
 }
 
 export async function addOfferAction(fd: FormData) {
