@@ -1,5 +1,5 @@
 /**
- * Troca automática do nome da marca escrito em TEXTO por `brand` (src/lib/brand-text.ts). Usa o analisador do TypeScript, então só mexe em
+ * Troca automática do nome da marca escrito em TEXTO por `brand` (config/brand-text.ts). Usa o analisador do TypeScript, então só mexe em
  * texto entre aspas, texto de modelo e texto solto do JSX (nunca em comentário, nome de código ou `Infinity` numérico). O texto que o
  * cliente vê NÃO muda: "da Infinity" vira `${brand.of}` e continua sendo "da Infinity" para a marca de hoje.
  *
@@ -10,7 +10,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import ts from "typescript";
 
-export const BRAND_IMPORT = 'import { brand } from "@/lib/brand-text";';
+export const BRAND_IMPORT = 'import { brand } from "@config/brand-text";';
 const RE = /(?<![\p{L}\p{N}_])(com a|da|na|pela|à|a|A) Infinity(?![\p{L}\p{N}_])|(?<![\p{L}\p{N}_])Infinity(?![\p{L}\p{N}_])/gu;
 const FORM: Record<string, string> = { "com a": "with", da: "of", na: "in", pela: "by", "à": "to", a: "the", A: "The" };
 const expr = (art: string | undefined) => (art ? `brand.${FORM[art]}` : "brand.name");

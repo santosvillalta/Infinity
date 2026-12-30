@@ -5,7 +5,7 @@ import { safeAdminPath } from "@/lib/admin-redirect";
 import { adminSecurity as C } from "@config/admin-security";
 import { LoginShell } from "@/components/admin/login-shell";
 import { LoginCodeForm } from "@/components/admin/login-code-form";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 export const metadata = { title: "Código de verificação" };
 export const dynamic = "force-dynamic";

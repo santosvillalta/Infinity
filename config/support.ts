@@ -4,7 +4,7 @@
  * Sem SLA, sem "atrasado", sem prioridade inferida do texto: só fatos (quem está esperando, desde quando).
  */
 
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 /**
  * Assuntos. Fonte ÚNICA: o suporte contextual do pedido (24B.3, `afterSalesConfig.supportTopics`) e o analytics

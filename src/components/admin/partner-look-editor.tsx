@@ -6,7 +6,7 @@ import type { LookFormValues } from "@/modules/partners/partner-look";
 import { chosenColor } from "@/modules/partners/partner-preview";
 import { TEXT_SPECS, VAR_HINTS, hasTypedPercent, parseTemplate } from "@/modules/partners/partner-text";
 import { Button, Field, Input, Textarea } from "./ui";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 /**
  * Aparência do parceiro no formulário (Arq 51, PR 2 — docs/03-funcionalidades/LINK_PARCEIRO.md §14): textos de cada posição (com variáveis,

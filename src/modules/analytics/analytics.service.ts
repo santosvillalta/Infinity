@@ -15,7 +15,7 @@ import { productRevenueSql } from "@/modules/finance/product-revenue";
 import { NotFoundError } from "@/lib/errors";
 import { hasPermission, requirePermission, type SessionUser } from "@/modules/auth/rbac";
 import { periodInput, resolveRange, previousRange, type Range } from "@/modules/insights/insights.service";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 export const MIN_SAMPLE = 30;
 export const COMPARE_PAGE = 50;

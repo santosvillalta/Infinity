@@ -13,7 +13,7 @@ import { PageFeedback } from "@/components/admin/page-feedback";
 import { OpsAction } from "@/components/admin/ops-action";
 import { createEventAction, deactivateEventAction } from "./actions";
 import { brl, discountLabel, fmtDateTime, fmtDay, pct } from "./format";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Central de promoções" };

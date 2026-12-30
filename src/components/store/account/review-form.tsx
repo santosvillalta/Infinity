@@ -3,7 +3,7 @@ import { useActionState, useId, useState } from "react";
 import { AlertTriangle, CheckCircle2, Eye, Loader2, Star } from "lucide-react";
 import { saveReviewAction, type ReviewFormState } from "@/app/(storefront)/minha-conta/avaliacoes/actions";
 import { useKeepForm } from "../../use-keep-form";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 /** UUID v4 com getRandomValues (existe também fora de HTTPS). Só chave de idempotência — não é segredo. */
 function newKey() {

@@ -19,7 +19,7 @@ import { audit } from "@/modules/audit/audit.service";
 import { questionsForExport } from "@/modules/product-feedback/questions.service";
 import { reviewsForExport } from "@/modules/product-feedback/reviews.service";
 import { auditEmailRef } from "@/modules/customers/customer-auth.service";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 /** Campos de tela que não são dado do titular: ids internos, links, miniaturas, regras de botão. */
 const SCREEN_KEYS = new Set(["id", "href", "labelHref", "url", "thumb", "valuesSeen", "canAddPhotos", "photoLimit", "eligibility", "moreItems",

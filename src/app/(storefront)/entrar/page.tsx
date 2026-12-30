@@ -7,7 +7,7 @@ import { productForQuestion } from "@/modules/support/support.service";
 import { storeContact } from "@/modules/settings/store-contact";
 import { ItemThumb } from "@/components/store/account/item-thumb";
 import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 export const dynamic = "force-dynamic";
 const PRODUCT_DOUBT_BACK = "/minha-conta/suporte/novo?produto=";

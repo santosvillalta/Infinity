@@ -9,7 +9,7 @@
 - **`config/store.ts › storeBrand`** guarda o nome curto como aparece nos textos corridos (`shortName`), o gênero da marca em português
   (`article`: `"a"` ou `"o"`) e o `slug` (para nomes de arquivo baixados). O nome completo de exibição continua em `storeDefaults.name`
   e no banco (`settings › store.name`). Fica em **arquivo** de propósito: tela de erro, 404 e modo manutenção nunca dependem do banco.
-- **`src/lib/brand-text.ts`** dá as formas em português a partir dele: `brand.name` ("Infinity"), `brand.the` ("a Infinity"),
+- **`config/brand-text.ts`** dá as formas em português a partir dele: `brand.name` ("Infinity"), `brand.the` ("a Infinity"),
   `brand.The` ("A Infinity", começo de frase), `brand.of` ("da Infinity"), `brand.in` ("na Infinity"), `brand.by` ("pela Infinity"),
   `brand.to` ("à Infinity"), `brand.with` ("com a Infinity"). Marca masculina
   vira "do/no/pelo/ao". Serve a servidor e a componentes de navegador (`"use client"`). Um teste fixa que, para a Infinity, saem
@@ -55,6 +55,10 @@ para fazer à mão (tipo literal, `case`, chave de objeto, JSX com quebra de lin
 **Ficou para depois:** `support-model.ts` (a nota de segurança é uma frase só, com a parte do estorno: vai com os textos de dinheiro), `ai/interpretation.ts` e a primeira linha do arquivo de dados pessoais
 ("… Technology": é o nome completo, que não é o nome curto de `brand`), pasta do Google Drive (`gdrive-auth.ts`, nome criado fora do sistema) e identificação do Melhor Envio (nome completo), avisos por e-mail (passo 2),
 texto das páginas públicas e de produto (passo 4), `config/admin-actions.ts` (fala de pagamento e estorno: dinheiro).
+
+**Acréscimos do PR 5 (r301):** o ajudante `brand` mora em `config/brand-text.ts` (`config/` não importa de `src/lib`; só mudou de lugar, a saída é a mesma); a mensagem da catraca aponta
+linha:coluna de cada menção; a ferramenta de telas falha se o arquivo de comparação não existir, estiver vazio, não for JSON ou não tiver tela, e percebe linha repetida a mais ou a menos e linha fora de
+ordem (`tests/e2e/helpers/comparar-telas.ts`, teste em `config/__tests__/comparar-telas.test.ts`).
 
 ## Ferramenta de comparação de telas (`tests/e2e/telas-texto.spec.ts`)
 Não roda sozinha. `TELAS_SALVAR=antes.json` fotografa as telas (texto + soma do HTML) no código de antes; depois de trocar o código,

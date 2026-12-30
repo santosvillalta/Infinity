@@ -73,7 +73,7 @@ describe("catraca — só desce", () => {
   it("nenhum arquivo passa do número dele e não entra arquivo novo", () => {
     const worse = Object.keys(real).filter((f) => !(f in baseline) || real[f] > baseline[f])
       .map((f) => `${f}: ${real[f]} (baseline ${baseline[f] ?? "arquivo novo"}) — menções em linha:coluna ${formatPlaces(brandPlaces(readFileSync(path.join(ROOT, f), "utf8"), f))}`);
-    expect(worse, "texto novo com o nome da marca: use `brand` de src/lib/brand-text.ts").toEqual([]);
+    expect(worse, "texto novo com o nome da marca: use `brand` de config/brand-text.ts").toEqual([]);
   });
   it("quando o número desce, o baseline desce junto (obriga a anotar o progresso)", () => {
     const better = Object.keys(baseline).filter((f) => (real[f] ?? 0) < baseline[f]).map((f) => `${f}: ${real[f] ?? 0} (baseline ${baseline[f]})`);

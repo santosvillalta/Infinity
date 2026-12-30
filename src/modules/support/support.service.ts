@@ -43,7 +43,7 @@ const auditOverrideCleared = (tx: Prisma.TransactionClient, user: SessionUser, c
   audit({ actorType: "user", actorId: user.id, action: "support.priority.override_removed", entityType: "support_case", entityId: caseId, before: { override: was }, after: { override: null, cause: "resolved" } }, tx);
 import { InvalidAttachmentError, validateSupportFile, type ValidatedFile } from "./attachment-validate";
 import { deletedProductIds } from "@/modules/products/live-product";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 type Tx = Prisma.TransactionClient;
 export type IncomingFile = { bytes: Buffer; name?: string | null; declaredType?: string | null };

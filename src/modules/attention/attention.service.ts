@@ -11,7 +11,7 @@ import { getStoredInterpretations, type StoredInterpretation } from "@/modules/a
 import { ATTENTION as A, EFFORT_BY_TYPE, FAMILY_BY_ID_PREFIX, ATTENTION_STATES, ACTIVE_STATES, TRACKING, type Level, type AttentionState } from "@config/attention";
 import { db } from "@/lib/db";
 import { syncDetections, durationOf } from "./tracking.service";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 export type Priority = "alta" | "media" | "baixa";
 export const PRIORITY_LABEL: Record<Priority, string> = { alta: "Prioridade alta", media: "Prioridade média", baixa: "Prioridade baixa" };

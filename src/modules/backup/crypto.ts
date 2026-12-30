@@ -12,7 +12,7 @@
 import { createCipheriv, createDecipheriv, createHash, createPrivateKey, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync,
   randomBytes, randomInt, scryptSync, type Hash, type KeyObject } from "node:crypto";
 import { open, unlink, type FileHandle } from "node:fs/promises";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 export const BACKUP_MAGIC = Buffer.from("INFBK1\n");
 const PUB_PREFIX = "infbk1pub:";

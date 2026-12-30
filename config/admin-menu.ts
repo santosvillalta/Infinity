@@ -1,5 +1,5 @@
 import type { Permission } from "./roles";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 /**
  * Navegação do painel (docs/03-funcionalidades/PAINEL_MENU.md): 11 entradas; cada GRUPO é uma linha do menu e os ITENS dele são as

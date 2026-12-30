@@ -5,7 +5,7 @@
  * a ajustar ao histórico da loja. Sem scraping: o calendário é calculado aqui + eventos manuais (tabela commercial_events).
  */
 
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 export const promotionLimits = {
   nameMin: 2, nameMax: 120, descriptionMax: 500,

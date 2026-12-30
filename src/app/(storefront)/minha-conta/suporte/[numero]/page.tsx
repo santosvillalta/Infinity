@@ -10,7 +10,7 @@ import { NotAccessible } from "@/components/store/account/not-accessible";
 import { ItemThumb } from "@/components/store/account/item-thumb";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { supportConfig } from "@config/support";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: `Conversa ${brand.with}`, robots: { index: false } };
