@@ -1,0 +1,8 @@
+# Etapa 1 — passo 5 (marca): mensagens montadas no servidor, sem dinheiro. Mesmo texto de antes.
+# Telas do cliente (rótulos de autor do atendimento): comparação com a mesma ferramenta do passo 3 (tests/e2e/telas-texto.spec.ts),
+#   mesma foto "antes" do passo 3, banco do E2E (dados inventados): 16 telas (8 computador + 8 celular), 0 diferenças de texto e 0 de HTML.
+# Texto sem tela (arquivo de dados pessoais, erro de backup, rótulos): conferidos nos testes src/lib/__tests__/brand-texts-servidor.test.ts
+#   (rótulo do canal, do calendário e da descrição do menu) e brand-text.test.ts (as formas); privacy-export e backup têm testes de banco que rodam na CI.
+Catraca da marca (menções em texto): 155 -> 141 (56 -> 50 arquivos).
+Troca automática: scripts/ops/brand-codemod.ts (5 testes em config/__tests__/brand-codemod.test.ts).
+Não coberto aqui: testes de banco de privacidade, análise e atenção pararam no preparo do meu ambiente (administrador do seed não criado; uma trava do banco no de privacidade), antes de chegar ao código; a CI cobre.

@@ -8,7 +8,7 @@ import { analyticsContext } from "@/modules/analytics/session";
 import { recordServerEvent } from "@/modules/analytics/collect";
 import { OrderCard, StatusBadge, dateBR } from "@/components/store/account/order-ui";
 import { formatBRL } from "@/lib/money";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Minha conta", robots: { index: false } };

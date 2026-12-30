@@ -6,7 +6,7 @@ import { ImpactPanel } from "@/components/admin/impact-panel";
 import { EnrollConfirmForm } from "@/components/admin/mfa-forms";
 import { enrollmentView } from "@/modules/auth/admin-mfa.service";
 import { confirmMfaAction } from "../actions";
-import { brand } from "@/lib/brand-text";
+import { brand } from "@config/brand-text";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Ativar a verificação em duas etapas" };

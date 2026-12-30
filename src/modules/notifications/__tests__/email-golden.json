@@ -1,0 +1,494 @@
+{
+ "atendimento/criado": {
+  "subject": "Recebemos seu atendimento #42",
+  "text": "3af3a0e225507a5e7aec5860890ba25f98ad5b041510dca4e26c8225fa8f9166",
+  "html": "ceb2298e44167fec7de31db3cdb2b4c7001df627c99d99dafe3f52cbd161af1a",
+  "key": "order:abc:payment_approved:1e3d5a4cb1390344ff01dc7b"
+ },
+ "atendimento/resolvido": {
+  "subject": "Atendimento #42 resolvido",
+  "text": "5a497ad112591e4d27610ef55a8eb87111c64a219f293871b4268212142c8faf",
+  "html": "ec30ebfc5321d47eef2f78a117a3b7bb40f03e7a3652ba184feceea16f3aeadf",
+  "key": "order:abc:payment_approved:ade35bd31dda86c3756038f0"
+ },
+ "atendimento/resposta": {
+  "subject": "Nova resposta no atendimento #42",
+  "text": "c5dff8ac9641915b17bd41cad9dc46701c6b2bdea09c05e4256126aab786d4ad",
+  "html": "07d9fad273873c1093f8ecaad1d87626faf03f591f5737624f9c237b04924fef",
+  "key": "order:abc:payment_approved:1f86a27d53eaaf2a97c0aa4a"
+ },
+ "atendimento/resposta-resolvida": {
+  "subject": "Nova resposta no atendimento #42",
+  "text": "92d0932cc6834bd264db91ad20294763bd106b48492a0894678c3fe4d85a64f7",
+  "html": "becc1e43d50759b25f4d945dc40e4afe3b1cee2282bea1d1b86b120a5c0c6731",
+  "key": "order:abc:payment_approved:5e966bededbaefaad7632678"
+ },
+ "codigo/google_login": {
+  "subject": "Seu código de acesso à Infinity",
+  "text": "d5ce3e83cf47c476411079f952fa52b64ac9a2944c5e88238e0d095caf6ab86e",
+  "html": "ebb27c664a18e76f473552ef36ed45c5b6be65bce1c9daf9be0c0c6e03ca2870",
+  "key": "order:abc:payment_approved:e15100dba5b852459443df6e"
+ },
+ "codigo/login": {
+  "subject": "Seu código de acesso à Infinity",
+  "text": "c5cc176ca8073990c444c7282bb176e7df9f609d946f6e33852951238d1b7898",
+  "html": "e27184a4d07623d4a4a4b8471647b2970224f9bb89b44f7c6e6c9e1f779f175c",
+  "key": "order:abc:payment_approved:3a823f1ced8c88c3389a2510"
+ },
+ "codigo/order_lookup": {
+  "subject": "Seu código de acesso à Infinity",
+  "text": "b89023c58797598137f7925723fdf8bc0045d5f226243403c8131b77c20f41cf",
+  "html": "2d54de56efec4c57169d8b3168a298b2b9e4e00f49dd4173d60ac350c4104c9c",
+  "key": "order:abc:payment_approved:1b934832b31d68c7f42be763"
+ },
+ "codigo/quote_access": {
+  "subject": "Seu código de acesso à Infinity",
+  "text": "7ea1385e6dda0901e8d22a8a0d5cc05fc9df6b3e0c9daf74a2a6a8839d97c230",
+  "html": "3ce123499775135c1374c45879eac2f15c3239bea0c99402ef3c69021b2a060c",
+  "key": "order:abc:payment_approved:2a95b36ea61eeec6b8ea5629"
+ },
+ "codigo/quote_list": {
+  "subject": "Seu código de acesso à Infinity",
+  "text": "bda35764e59a1004ec869d0785aefb60f8502d7ae2325e9656c61c1d6faa3d4a",
+  "html": "e590cc3dec27a8c4568840b79bc7cb95ac839527cc29441bc742a4ce5449ff8a",
+  "key": "order:abc:payment_approved:54838b4e72c6ac7fa0fbf1e3"
+ },
+ "conta/account_delete": {
+  "subject": "Código para excluir sua conta na Infinity",
+  "text": "0ef8d6794ca992e92d6f5037d2a4b8e60427628ebe340407bff992ba39c33364",
+  "html": "f1153d07b690ab0de1b751f4c9475840fa3b65a3eda91da5fdacbdbd013a2214",
+  "key": "order:abc:payment_approved:0216f5a002697aef88a20203"
+ },
+ "conta/data_export": {
+  "subject": "Código para baixar os seus dados na Infinity",
+  "text": "9af0f36b6ee81d2f54cf04b696a6feecc03a0d29fc4e24ff4e327ecf15432c34",
+  "html": "1378f8a23c4ceada3c48808829c049ef0d2b3dfd2bd703e2f21e1ca8e2f5cadc",
+  "key": "order:abc:payment_approved:3fea65360f49693818530d03"
+ },
+ "conta/data_exported": {
+  "subject": "Você baixou os seus dados na Infinity",
+  "text": "58e05fe4937ade503ba3401f0e2c23b60b44946ffb429f9d8139379c4153f2c7",
+  "html": "47ead12676f6405ab76050d87b915de74c291d1c4a404678ad74e741c2de9af8",
+  "key": "order:abc:payment_approved:9121f54723e490f9756192d8"
+ },
+ "conta/deletion_blocked": {
+  "subject": "Não conseguimos concluir a exclusão da sua conta",
+  "text": "963db95b50d73222c9d4785c9f16052ae1bc9560ed44983a30fa7e8e110e0864",
+  "html": "12c68091b901ee6afe29a30d8fdd37972d70b6c8243386db359cd4a9157e119f",
+  "key": "order:abc:payment_approved:c1f3d4836d061b64990408d2"
+ },
+ "conta/deletion_cancelled": {
+  "subject": "Exclusão da conta cancelada",
+  "text": "39c21eb9d0bf5677ded3119f640e6bb76c6f3d2665e0f7148a4fe0ef046958db",
+  "html": "c5f27b791660f91251b755f5b6196e404ba77baea0a5316df7bd183fbe0e37e0",
+  "key": "order:abc:payment_approved:cb697b005ec1b9316a08152b"
+ },
+ "conta/deletion_done": {
+  "subject": "Exclusão concluída: sua conta na Infinity foi excluída",
+  "text": "b992a4b567504f41cbb2e6fcdf96a4c8a73d3a034db5d6e235200bbc0e29de99",
+  "html": "12ea583c71ce9a99948c77f58b45aecdeb8bb24a8583f44923b39c3958d421d6",
+  "key": "order:abc:payment_approved:933d0c9d2f271a717e5f7285"
+ },
+ "conta/deletion_requested": {
+  "subject": "Recebemos seu pedido de exclusão da conta",
+  "text": "8b2a4b98b7781e2b63e8a1e4c15150f1931f0af0501a98f8afb06477da2c2a69",
+  "html": "956e73ae4bc46b7d9369863bf1e41fac6127ee7b0f8db7c4d4de7f52600e85db",
+  "key": "order:abc:payment_approved:f872caf3c4c53f0779a63fe7"
+ },
+ "conta/email_change_current": {
+  "subject": "Pedido para trocar o e-mail da sua conta Infinity",
+  "text": "39029c34753a92c14373dbf6a61acc229699452ede96868b41971a8846fc9378",
+  "html": "a79631d938017433bfeeea3ceb311d1fee03f665b8fe195a647bded7a322e1fc",
+  "key": "order:abc:payment_approved:7cf1f09a0e35c43427c753a9"
+ },
+ "conta/email_change_new": {
+  "subject": "Confirme seu novo e-mail na Infinity",
+  "text": "912cb7872dc8833682b8f59e504048605dad1c853175b1876b4649b4d76a964e",
+  "html": "9e58cbf878bb4de0d192a7be624aa1fc25528c3912eb128e4d01ea756e32f2d7",
+  "key": "order:abc:payment_approved:b8acde5806cee6939f73a6e1"
+ },
+ "conta/email_change_reverted": {
+  "subject": "Desfizemos a troca de e-mail da sua conta Infinity",
+  "text": "52c432f15adeb410f7d2fb1f9886724adfd0afe0d41c23ed0a46f7fbf106d45d",
+  "html": "bb3ec8a2bb20b83862f607c598b9ede77a2ff2d485a695991711f1cdd477cd89",
+  "key": "order:abc:payment_approved:c5ccd624740759e306f4eee2"
+ },
+ "conta/email_change_reverted_new": {
+  "subject": "A troca de e-mail para este endereço foi desfeita",
+  "text": "3ba88a8b98106d6a1edcbd4933ae013fd5988d263e9c096cf7b0e0d8c5f5c27d",
+  "html": "af13448ece0c24ff81ef99b055379d741cf27cf42286a1470ce191e355d07f2c",
+  "key": "order:abc:payment_approved:970b54efae1eaa1578e13a82"
+ },
+ "conta/email_change_taken": {
+  "subject": "Tentativa de usar este e-mail na Infinity",
+  "text": "56d304afaa903fef8162fcdfa5177a96c7a8f495acaada88d21bf60b3c5c5262",
+  "html": "1cdfd07449353fbdeb7ef9cf313b489244d90138cef333664a4809399e2ace01",
+  "key": "order:abc:payment_approved:758c49adeb5d2a95e2a6bed2"
+ },
+ "conta/email_changed_new": {
+  "subject": "E-mail trocado na sua conta Infinity",
+  "text": "e87b7e5be7db9e0844edc6f371062db2f94e90984d191f8e819f59e0af49d27a",
+  "html": "74285c79c4d826c77b7a03b693a7855c0b9ea4f062a21119a9ac5080a08c8d42",
+  "key": "order:abc:payment_approved:8c69dc532ff8a3c89752158f"
+ },
+ "conta/email_changed_old": {
+  "subject": "O e-mail da sua conta Infinity foi trocado",
+  "text": "d8e24e25126de7d12d099bd7842c15b627eb639d783bf37f3a9a5726ef58062c",
+  "html": "5dcfb1b9b990425170fdd281b34b2f9432fdd1dfbd8d6e208279bcf0751dc514",
+  "key": "order:abc:payment_approved:c3f5e1cb4277d9300cd52a15"
+ },
+ "conta/google_linked": {
+  "subject": "Sua conta da Infinity foi acessada com o Google",
+  "text": "002f3e93b0635b12c3d3e3abe198505fbad54ab622049603bcdafd60af6c7d5a",
+  "html": "b1a5aa1f787737ef34e0ad634e86839d5fb4d72532345d022de0df6e6fa5a0dc",
+  "key": "order:abc:payment_approved:e0ae8b38d60248d421a76266"
+ },
+ "conta/password_changed": {
+  "subject": "Sua senha da Infinity foi alterada",
+  "text": "691dd072d052a888898636a03008ce8305500752e5a9009edfa7973207f8ea37",
+  "html": "5c94d554767bc9adb0afea33ad0fc795c6423ea167f8837e2c96787403ef4765",
+  "key": "order:abc:payment_approved:5a1c84d6748fc70a4dae3ced"
+ },
+ "conta/password_reset": {
+  "subject": "Redefinição de senha na Infinity",
+  "text": "b0fa0d5b034c9444e560b2e44a535cc835fc7a709419a0b1d1ad440506bc8452",
+  "html": "d307644d3b4c9464217861ab2ccb19e48c4dcd9e1d235bc72020492fb5619c12",
+  "key": "order:abc:payment_approved:608fc220883309546330e6ed"
+ },
+ "conta/signup_existing": {
+  "subject": "Você já tem conta na Infinity",
+  "text": "d1dcd41730de01616dbf8387c75796f467349193a464dabbd1a2c2c0bc7087f7",
+  "html": "10a59fb2e95b8a35b0f994514969d12b53d2a40d33e11f0e98af61ec92574fc7",
+  "key": "order:abc:payment_approved:77ba8efee65ae8ea28347d43"
+ },
+ "conta/verify_email": {
+  "subject": "Confirme seu e-mail na Infinity",
+  "text": "7c52993469c7e1dc93f178be36745cbd5faa0960bc276f2bca695733c34fe928",
+  "html": "10e4157f04766c002788bb7c6a65a60e9b1c2de52b504dc7a3a12915783e6a0d",
+  "key": "order:abc:payment_approved:b78c28e760583a8cb7c13d19"
+ },
+ "devolucao/authorized": {
+  "subject": "Pedido 1042: devolução autorizada",
+  "text": "71faca3632c6bf72c67013999588ed16d33e05ba871dc7912b9b631d2ef43392",
+  "html": "603ddddd6d11c26e2b82836a7167eb65f2df6084ef10a76f60f1eaf3ad75c6d1",
+  "key": "order:abc:payment_approved:70a0efa9c94bf319e8edd72b"
+ },
+ "devolucao/label_ready": {
+  "subject": "Pedido 1042: etiqueta de devolução disponível",
+  "text": "851b120d758161bafdb070cc596e71bda4928e9a3f5fe06add804e7cd62a2322",
+  "html": "bea71bcf02f5aae4b6c878db2d1d51a1c696b6e23e63b0b24bf9d5f96cb0dbfb",
+  "key": "order:abc:payment_approved:7c8dbfa5a295842471436ec5"
+ },
+ "devolucao/received": {
+  "subject": "Pedido 1042: devolução recebida",
+  "text": "f2bf6c49134ce7491b27f264f1bcdf5d08a8e71c461bc67fba911eeab298dd9b",
+  "html": "48f4ac1fb92e4095460f843d8a49632b8fe31cd1a14b5cbc2c9b9ac3645b9fed",
+  "key": "order:abc:payment_approved:fe7aafc082370e14742d618b"
+ },
+ "devolucao/resolved": {
+  "subject": "Pedido 1042: análise da devolução concluída",
+  "text": "71881bc555e25ffd3fd58e2261498ef1b8217c1816f76b12166e987934604b38",
+  "html": "d0ecc9daf6fa5c11b04bfad924b722367ef6193bca262ba92e657007d4755d4c",
+  "key": "order:abc:payment_approved:8b448d1a00f67fc2c5ade325"
+ },
+ "dono/duvida-produto": {
+  "subject": "Nova dúvida sobre um produto — atendimento nº 9",
+  "text": "41fccfb776db346ece7c8174c3888282d377c183cf26c0a131c646949dec07ee",
+  "html": "b4544cc49142760cf0045cf4c89bcbfc22aff06dec668682c458463f2afc82a6",
+  "key": "order:abc:payment_approved:cd4e0086aee46cf00ddf483e"
+ },
+ "dono/ml-cancelada": {
+  "subject": "Venda cancelada no Mercado Livre — venda nº 2000001",
+  "text": "baad72e8ce4ddeaa7f9460b955ad297aa12b04d49a9eab04bd9c6759ad1e5559",
+  "html": "0369a09a961cd0a6cd28798f40dc3204a168adbbcacea8b5becd5df72236dadb",
+  "key": "order:abc:payment_approved:f5e55a5e3e5ed8a06d55f16f"
+ },
+ "dono/ml-cancelada-carrinho": {
+  "subject": "Pedido cancelado no Mercado Livre — o pedido nº 2000001 do carrinho nº P1",
+  "text": "8d26ca560737359fd979114069963f6243f303be2fc157add5a20f7f0844ff62",
+  "html": "43ceade84648d821b8387165316bccec27dfe22b3fc368f5128f47d73bbac8d0",
+  "key": "order:abc:payment_approved:69ef1eb9ab8e68978ed548db"
+ },
+ "dono/ml-venda": {
+  "subject": "Nova venda no Mercado Livre — Placa P39 (R$ 15,00)",
+  "text": "806db0781b63e755e90b9b306afd1a4a632399048cf91adbcefd728a158e125c",
+  "html": "1c15d97540d9141d6033625e47205fb48324f2be6620160344154a41ad0bfc22",
+  "key": "order:abc:payment_approved:450edfaec83f8b2cdea64fb6"
+ },
+ "dono/ml-venda-incompleta": {
+  "subject": "Nova venda no Mercado Livre — Placa P39 (total desconhecido)",
+  "text": "5813814215353f33c386576670d8321f4d02c2384294314a95843854124359af",
+  "html": "a73c5afb71f2aa950db00e7be3ecc6887a672a95ac75a77ca1b22d347caa253c",
+  "key": "order:abc:payment_approved:f10e9199819571446ad282f1"
+ },
+ "dono/orcamento-manutencao": {
+  "subject": "Novo pedido de manutenção nº 78",
+  "text": "29a4a6985aec24fd195328f3379149f7231c6ceb523c4b1b31c8fe7fec8bcb82",
+  "html": "b32b39581bd5f84641c49a938b2138a4464df150ce03ef459e7d8a73cbe265b2",
+  "key": "order:abc:payment_approved:d931844748e31506354c8447"
+ },
+ "dono/orcamento-produtos": {
+  "subject": "Novo pedido de orçamento nº 77",
+  "text": "a7fb27085894e7e65a244c748c4be34a14a6b90fa68a25f1bb88339e189d8690",
+  "html": "04ec6c15e72e555044bb4976296241baa1d0695147cbf9ad35fa3e7aac1d7658",
+  "key": "order:abc:payment_approved:40b3be42bcf713915b59c659"
+ },
+ "dono/pergunta-produto": {
+  "subject": "Nova pergunta para responder na loja",
+  "text": "7cd84602ae9664d845fe67e8819e1c672c7a12ff86e9ceb0694e1ac77023dbd8",
+  "html": "28ec76b33d07d2271aceb7a4a9405f5d5b3633ead0940f716954074bd95ba431",
+  "key": "order:abc:payment_approved:912f52bb530f15265190bbcb"
+ },
+ "dono/privacidade/deletion_blocked": {
+  "subject": "Exclusão de conta bloqueada (LGPD)",
+  "text": "615ae60a52b60a1d6a8f5d10d4520c1f591f725bdd295dcdda073ecc3d002119",
+  "html": "7dd6d2da324f93e1e729401f8149394f99df1722b62e57d41cf99614f2e07656",
+  "key": "order:abc:payment_approved:e0409f7a39858e0b258a0f89"
+ },
+ "dono/privacidade/deletion_held": {
+  "subject": "Exclusão de conta segura por troca de e-mail (LGPD)",
+  "text": "edff6a3e0ded08cda89607c50d2fce8eb39f434a61c6040e15ba6eb2c42b059a",
+  "html": "6df3e8757031b3ba98917328ccbccfe7228331a0f3d1e5b32441c0c884da2ebd",
+  "key": "order:abc:payment_approved:f0736808c89466f20967907f"
+ },
+ "dono/privacidade/email_change_contested": {
+  "subject": "Troca de e-mail contestada (LGPD)",
+  "text": "6062496605894f4975a69b7507305806b015126de2e54dc632e90aeeffd730d1",
+  "html": "c6ec245372433ce542aa07b3dd79a31638d7c33b64d304c3370678fa5a3c2067",
+  "key": "order:abc:payment_approved:7e250d41654559fc84af1b5f"
+ },
+ "dono/privacidade/email_change_reverted": {
+  "subject": "Troca de e-mail desfeita (\"Não fui eu\")",
+  "text": "e13c797f305b746f877d2022af552ebec80e8cc7e7185dc2fefedd77ca943f1a",
+  "html": "24877be495f45c40158d6edda510ad5d336de78f41cb5155745a77fbdc1bb201",
+  "key": "order:abc:payment_approved:d5dc86e72f2d92fc3f88850f"
+ },
+ "dono/venda": {
+  "subject": "Nova venda nº 1042 — prepare o pacote e despache até 12/11",
+  "text": "5b54b04341e3e6b752284c558a7b6923c7907cf710a67dbf654c30a7f6035f60",
+  "html": "bbb3cca23582a9670013093a9b5966faec4bf6571835083959de3a6472b2d093",
+  "key": "order:abc:payment_approved:42e845a49e730b22ded7139f"
+ },
+ "dono/venda-parceiro": {
+  "subject": "Venda pelo link Loja Parceira: pedido nº 1042",
+  "text": "ce58e797b993d192e81f2606dce8f098f751e395e9ee1f45a63da85aac794396",
+  "html": "d32c5c3b031c7e9397bb0824033c83769ce10f8001efa8165b239c9db5b77c89",
+  "key": "order:abc:payment_approved:cba9823d0628ff8910a21c18"
+ },
+ "dono/venda-retirada-expressa": {
+  "subject": "⚡ Retirada expressa nº 1042 — cliente pode chegar a partir de 14h40",
+  "text": "cfc0c3ad16787a9143254fc3c75993e036bdc6ca2d65e4f03c9a8cf80178f2b8",
+  "html": "1fcbc1d9cab62c1d5b8063921c4c5869cdfa64f59e0871998c58cf16ffa95216",
+  "key": "order:abc:payment_approved:e377fe5f9d038711ce2df649"
+ },
+ "equipe/order/codigo": {
+  "subject": "Mensagem da equipe sobre o seu pedido nº 108",
+  "text": "bb3711786d0fbcd9fceb88bb982e788c9387b77ee7f88e0b1f6ae2f847d10f28",
+  "html": "46c26f75737723b6591b213a3df79f2c984ee695db1cc36f40d3123643301867",
+  "key": "order:abc:payment_approved:24ad3d66f7bf0d451b2a693d"
+ },
+ "equipe/order/conta": {
+  "subject": "Mensagem da equipe sobre o seu pedido nº 108",
+  "text": "e2fd7cc729e622779aba0590ec24c53257ab159847c618dbdd38ce5df31d2d92",
+  "html": "fa54b10dc5a8046c66027dabf99b6d48a2d451333b23cfc37ca643f08787b64b",
+  "key": "order:abc:payment_approved:f469a19da4d880c285a1974e"
+ },
+ "equipe/pos-venda-cancel/codigo": {
+  "subject": "Mensagem da equipe sobre a sua solicitação de cancelamento do pedido nº 108",
+  "text": "68c362a27f6134ab0be37b0d191a00bf900103d4425fadca09ddad230507d61f",
+  "html": "e0a3b78cbeef08387c379ffb4dd3ed532ab3d5009376aae08b04981b8a524594",
+  "key": "order:abc:payment_approved:654220fee2668f48b076857f"
+ },
+ "equipe/pos-venda-cancel/conta": {
+  "subject": "Mensagem da equipe sobre a sua solicitação de cancelamento do pedido nº 108",
+  "text": "152f68b76d92c22b3b55bf1c23d049fbed8cf38c986f329b84a52f683aa98adb",
+  "html": "510d53d2839e62865a586eb0e772c557679dbb7108cec6ba00b7b9ae0375849e",
+  "key": "order:abc:payment_approved:321058598991c44be171747e"
+ },
+ "equipe/pos-venda-return/codigo": {
+  "subject": "Mensagem da equipe sobre a sua solicitação de devolução do pedido nº 108",
+  "text": "90b42f8180a4db50e0e3b8323394eb16bc3e6cea5d4ce96a74e46d8ef4236872",
+  "html": "dfd77b72744cfb6bbc8bfc69a986e61d60b862c87675bbb6d8d7ff0bee98cb44",
+  "key": "order:abc:payment_approved:a9a5af1c4b5826f8c8d9d631"
+ },
+ "equipe/pos-venda-return/conta": {
+  "subject": "Mensagem da equipe sobre a sua solicitação de devolução do pedido nº 108",
+  "text": "78a8363ab26f22ea0f04901598a0d3a150a01b12ff330f418787d50654d23ccb",
+  "html": "50976b5f2a04a30c900109b10bf8b956f005a3245cb72b8090bfe531358a882a",
+  "key": "order:abc:payment_approved:43ba6e7a271e42b1f77701ac"
+ },
+ "equipe/quote/codigo": {
+  "subject": "Mensagem da equipe sobre o seu orçamento nº 108",
+  "text": "276bea1876338109d476d51673c1cea9d20a8cfb614d9dcbdf3ef1a8b1832caf",
+  "html": "192e7a76d89baf3a7be2eeb188e032d15716909c076ad1354604268935f6cafd",
+  "key": "order:abc:payment_approved:c52b69f82197aae0efc79416"
+ },
+ "equipe/quote/conta": {
+  "subject": "Mensagem da equipe sobre o seu orçamento nº 108",
+  "text": "5faa0b81ff24f408d1d47b9a8dc622b93fd535f68c22bda73e59b9ef8a59a1cb",
+  "html": "67d33026e7a89b16a01b5447c3cf996e57358af5fbae580c72104965dc82cd8d",
+  "key": "order:abc:payment_approved:7dbac82c19013bbadf6e309a"
+ },
+ "lembrete-pagamento": {
+  "subject": "Pedido 1042: falta só o pagamento",
+  "text": "d0ada910a09dfba413ff7fb67a3a872b0c507a4dd1d1449bf581f7ed8575bffb",
+  "html": "89ee2ee031f912852c11e3540fdf3308c30e5e985a6028fbd36823e10e71f3ca",
+  "key": "order:abc:payment_approved:5ebe5915128b0bb2facd3ce8"
+ },
+ "orcamento/atualizado": {
+  "subject": "Seu orçamento 1234 foi atualizado",
+  "text": "9240524bfed7031ff5dc9128da858b0a696a9167add248d013b5d1b98d5d4170",
+  "html": "8b6f12a0c4ec1940b1a8a4363ab71f1a9ae78caf1308e66de780988873d3dc4b",
+  "key": "order:abc:payment_approved:5a6a64d8e3a8fe1f7799d81c"
+ },
+ "orcamento/pronto": {
+  "subject": "Seu orçamento 1234 está pronto",
+  "text": "cc4ab4c88baf748fbc46ef93c6e96938ae83cb04df36dd063f4f4132fb2297d5",
+  "html": "8d06e5b4c03534ed0c67d980b39ebac6912798c445bfdf4e1b8507c94899ee33",
+  "key": "order:abc:payment_approved:38a4b6cc5f2aacad845f4be9"
+ },
+ "pedido/order_cancelled": {
+  "subject": "Pedido 1042 cancelado",
+  "text": "ce19f415ed245ac0caca466c5131aeca49144dbc73d86c304334e55856f58a54",
+  "html": "61892f5da3cb64293d575aa6c9c4b99753f421324081499a6ca558e4eedf43fa",
+  "key": "order:abc:payment_approved:077740195ae8f6fa1f6d1c0b"
+ },
+ "pedido/order_cancelled/completo": {
+  "subject": "Pedido 1042 cancelado",
+  "text": "05aa935e67d234797840cbccfa4d920dee0e252ef397fc681c159cbf28059f2f",
+  "html": "34a1edd2bbe501be678b236f0863c692d79246e3f0cef3e31efa207ce9d4d45e",
+  "key": "order:abc:payment_approved:ee8e7f2e8e45f1f3810daebd"
+ },
+ "pedido/order_cancelled/retirada-expressa": {
+  "subject": "Pedido 1042 cancelado",
+  "text": "edf1d3885e61021d2720373016763c9bd21f8c296eddcbac77089637672d3499",
+  "html": "9abd9c95f6ca7f143de5bbb3c41a2354e3ea9589d9c5365ae82d7ba10ab42677",
+  "key": "order:abc:payment_approved:5060b5e286a8ab031f7fde76"
+ },
+ "pedido/order_delivered": {
+  "subject": "Pedido 1042 entregue",
+  "text": "88d280130f79f69b32cdc29f7e8f805c0b53036f065bd047ad1863e085a4b1f5",
+  "html": "d04e3c48b4798e73e729cab646a2bf0d56f5ea4189863f6e60d923b47ef53d1b",
+  "key": "order:abc:payment_approved:cbd030b3821317d282467bca"
+ },
+ "pedido/order_delivered/completo": {
+  "subject": "Pedido 1042 entregue",
+  "text": "15f6a94908c536a42ac3a5588251613a6e5e524910caba914a1b0678b2c333e4",
+  "html": "52d9d393ff88a382b51810134d9f1121e117af8649f4383a39b7de9c044fde67",
+  "key": "order:abc:payment_approved:659154bc6cb164384921419c"
+ },
+ "pedido/order_delivered/retirada-expressa": {
+  "subject": "Pedido 1042 entregue",
+  "text": "db43c4e12fcf08dfdd1c37a760007bd4ad78a09ad3c9d49382b36b7691b5a725",
+  "html": "ab40ed97a858d33fb852c5d6f595d997b769cb4945d58b3ff745edf9a6bdd12f",
+  "key": "order:abc:payment_approved:381ba19c324ae1c67ae61cf5"
+ },
+ "pedido/order_placed": {
+  "subject": "Pedido 1042 recebido",
+  "text": "b8a6e24d82f5e9fe2fb98811c98595d96415bc580fe9721bde17d7ae23791445",
+  "html": "b981b9dac10e9c2bd6cc00cc6b65e46feb562ee6046207e4ab5dc2d696c40cdb",
+  "key": "order:abc:payment_approved:1bc975e990a261ce7d327e6a"
+ },
+ "pedido/order_placed/completo": {
+  "subject": "Pedido 1042 recebido",
+  "text": "738c7ab23955e7b0b0c7beda8c3a445f1b6b5804adb186fcfade79dd0bdc1b19",
+  "html": "f33146bae462bd91203f2b4498178045cb866e8c924e04a983c50592f6ae8a8c",
+  "key": "order:abc:payment_approved:2ceee6979d354930d63509e5"
+ },
+ "pedido/order_placed/retirada-expressa": {
+  "subject": "Pedido 1042 recebido",
+  "text": "7253bc2f50a068767871e2426ab16888e145252eac61e0536b624c05834e7304",
+  "html": "5a98074858a022a464222116ee5f42209eb298d4b8c5a9791604952672ebc43c",
+  "key": "order:abc:payment_approved:b65dd60ee6adb44de9ead54e"
+ },
+ "pedido/order_placed/sem-marca": {
+  "subject": "Pedido 1042 recebido",
+  "text": "802ae1a44a76f38af7dea32828f4948a27265bf4405430a9763bca2824a06fc4",
+  "html": "8ec816a665600758f19828bca69d033caef997f58a0afc5d6ecad292fb9b16eb",
+  "key": "order:abc:payment_approved:d9aef12c8e272405564aaa50"
+ },
+ "pedido/order_refunded": {
+  "subject": "Pedido 1042 estornado",
+  "text": "62f45694660167631bc5ef41f303997aeb272876043fd5e0413d4e96b40e8ec2",
+  "html": "2f32b8fcf1a7f9caa16b769cdd3119b20cd87798311ebc8e4f63e69436070ea8",
+  "key": "order:abc:payment_approved:491b51613a185dbdc39176ff"
+ },
+ "pedido/order_refunded/completo": {
+  "subject": "Pedido 1042 estornado",
+  "text": "9409b57bcdeae4e33baf211eb91c2936dacd589e0307184f9bf34f584b592f76",
+  "html": "54d8ef61f28d093d0e4d612d6a89bf9dd04cfb2198c1134cf1c3df221cf275cf",
+  "key": "order:abc:payment_approved:9f25e596bea510045f77a3ef"
+ },
+ "pedido/order_refunded/retirada-expressa": {
+  "subject": "Pedido 1042 estornado",
+  "text": "de261b1098aa2d7475aac8b2892b1db93e2b63d8f7ac459c82ddc4539f9d204a",
+  "html": "a1cc6c06eed708fc02ca2fd00fe194afc7aafaffbb5511b9189c348948788271",
+  "key": "order:abc:payment_approved:3565c94150fb3b5cf199fdae"
+ },
+ "pedido/order_shipped": {
+  "subject": "Pedido 1042 enviado: está a caminho",
+  "text": "7f40f4b72118d0e818ce7b1a350472349a67883a36d786a4d2f8e6b3188e6bd1",
+  "html": "3cc49cc87fbc3b0c130591150fac8697aab678ae84e38393ec6e2a9fe15d628f",
+  "key": "order:abc:payment_approved:83cc986f154d0f42ffdd28a9"
+ },
+ "pedido/order_shipped/completo": {
+  "subject": "Pedido 1042 enviado: está a caminho",
+  "text": "d02e4ac5925d424d4e57f5aed6f01114809224429409d7573a1f7401efa9a161",
+  "html": "dc87aaa61a3426ed78e050c085384a6790a0d5634e7cbe191041303cab903a85",
+  "key": "order:abc:payment_approved:3b3749e3dd053bcf25dc717d"
+ },
+ "pedido/order_shipped/retirada-expressa": {
+  "subject": "Pedido 1042 enviado: está a caminho",
+  "text": "8cba6f2d9df919149ce6889ee9a66d184b97cbc3048083166768c2d7f2ba1d23",
+  "html": "fe37fd78633c890c103dbf861c0aac06b9b218b2f0ab9786d68de2971cbc14b7",
+  "key": "order:abc:payment_approved:43e8ca0d7c10d392a352f009"
+ },
+ "pedido/payment_approved": {
+  "subject": "Pagamento do pedido 1042 aprovado",
+  "text": "cdecb394b8b1caa51852838c03ee1468dadc9e0f54f7a5860f96c816b7ce03d2",
+  "html": "013b1e76e7402d6cf838e7ec3b4baefa69a558f3e66f8be40f88a084040db00a",
+  "key": "order:abc:payment_approved:906ab47608dff1f86ec2dd0d"
+ },
+ "pedido/payment_approved/completo": {
+  "subject": "Pagamento do pedido 1042 aprovado",
+  "text": "6abe7144d5354326874f4748e36657bee0dfda22222a2aeba56f01f0976298d8",
+  "html": "b6d78ae55f97858ae96c3b03e239c5b49cfc6a495c12aa0454a81470876ecda3",
+  "key": "order:abc:payment_approved:c2fa598f1b1722a75149cd87"
+ },
+ "pedido/payment_approved/retirada-expressa": {
+  "subject": "Pagamento do pedido 1042 aprovado",
+  "text": "18ede5e968a73cfa377c85da3b2423fd1e03be88a4d40fd4d352ce5bed647fa0",
+  "html": "52b45120107964893e8a82ce3e50bba5445a45f4d64cf2d929d582a5010122c3",
+  "key": "order:abc:payment_approved:87d2a1c96ae6e9faf41904f6"
+ },
+ "pergunta/product_question_answered": {
+  "subject": "Sua pergunta foi respondida",
+  "text": "d4afed6e2d98b1997708381257374dfbb3ed6331e055f2a22e3c6c822f1cce98",
+  "html": "adfe45270439b89ab9b54d830b87d015d4289f3d242df98ef95afd9820bcb0fc",
+  "key": "order:abc:payment_approved:3900cd1db1a37a650255dae1"
+ },
+ "pergunta/product_question_rejected": {
+  "subject": "Sua pergunta não foi publicada",
+  "text": "65996a55adda18eb79f390dc01c5297ce4d3316f891195f94ca2bcb220c52d12",
+  "html": "e2aeaed451239ad8c820abf3465409529c73786009663d92f5408d48e284ff6b",
+  "key": "order:abc:payment_approved:879090424b2c59e499766840"
+ },
+ "posvenda/devolucao": {
+  "subject": "Pedido 1042: devolução — recebemos sua solicitação",
+  "text": "13df02fe13b819f40c6d662e36141b7d3226de2bfaad185c6dcddd8fa17ab530",
+  "html": "e38f500b22b8db4b9e28ff281ca221fd7a363cde7b4c3a6c564a5986f537c574",
+  "key": "order:abc:payment_approved:ba4836dba85bd9f0c8ba5d49"
+ },
+ "reembolso/completed": {
+  "subject": "Pedido 1042: reembolso concluído",
+  "text": "77559d78f6aac06b577bd985c2070d86a16dc32b0499835bedf275b09e9b4f4a",
+  "html": "5979830d04b1820a1168a17691d8e3ea6e5b4dc424ce655ff9c350392416e6f8",
+  "key": "order:abc:payment_approved:d2ada6dce8449ed3ea01fcaf"
+ },
+ "reembolso/requested": {
+  "subject": "Pedido 1042: reembolso iniciado",
+  "text": "e12e004d9b3dde5bd7ed187bb0a35af1c3781f1ca29afe47a919b3428807ef5c",
+  "html": "fd7b3acce830de12eb9ea3613d5802520d4778d5fee88391c3e75d02dc4d1666",
+  "key": "order:abc:payment_approved:62ece6106f012d30f2f4fc88"
+ }
+}
