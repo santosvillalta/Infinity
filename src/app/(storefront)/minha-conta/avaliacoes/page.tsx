@@ -4,6 +4,7 @@ import { listMyReviews, productReviewsEnabled, reviewableProducts } from "@/modu
 import { ItemThumb } from "@/components/store/account/item-thumb";
 import { Stars } from "@/components/store/product/stars";
 import { removeReviewAction } from "./actions";
+import { brand } from "@/lib/brand-text";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Avaliações", robots: { index: false } };
@@ -36,7 +37,7 @@ export default async function MyReviewsPage({ searchParams }: { searchParams: Pr
         : <ul className="grid gap-2.5">{mine.map((r) => (<li key={r.number} className="grid gap-2.5 rounded-2xl border border-st-line bg-st-surface p-4">
           <div className="flex items-center gap-3.5"><ItemThumb thumb={r.thumb} />
             <div className="min-w-0"><p className="font-semibold [overflow-wrap:anywhere]">{r.productSlug ? <Link href={`/p/${r.productSlug}#avaliacoes`} className="ui-link">{r.productName}</Link> : r.productName}</p>
-              <p className="flex flex-wrap items-center gap-2 text-sm text-st-muted"><Stars value={r.rating} size="sm" /> Publicada em {dateBR(r.createdAt)}{r.anonymous ? " · como Cliente da Infinity" : ""}{r.reply ? " · com resposta da Infinity" : ""}</p></div></div>
+              <p className="flex flex-wrap items-center gap-2 text-sm text-st-muted"><Stars value={r.rating} size="sm" /> Publicada em {dateBR(r.createdAt)}{r.anonymous ? ` · como Cliente ${brand.of}` : ""}{r.reply ? ` · com resposta ${brand.of}` : ""}</p></div></div>
           {r.body && <p className="whitespace-pre-line text-[0.95rem] [overflow-wrap:anywhere]">{r.body}</p>}
           {r.hiddenReason && <p className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">O texto está oculto na loja. Motivo: {r.hiddenReason}. A nota continua valendo; se quiser, edite o texto — a equipe confere o texto novo antes de mostrar de novo.</p>}
           <div className="flex flex-wrap gap-2">

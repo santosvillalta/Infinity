@@ -7,6 +7,7 @@ import { productForQuestion } from "@/modules/support/support.service";
 import { storeContact } from "@/modules/settings/store-contact";
 import { ItemThumb } from "@/components/store/account/item-thumb";
 import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
+import { brand } from "@/lib/brand-text";
 
 export const dynamic = "force-dynamic";
 const PRODUCT_DOUBT_BACK = "/minha-conta/suporte/novo?produto=";
@@ -23,7 +24,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const [product, contact] = doubt ? await Promise.all([productForQuestion(back.slice(PRODUCT_DOUBT_BACK.length)), storeContact()]) : [null, null];
   const wa = product && contact?.whatsappUrl ? `${contact.whatsappUrl}?text=${encodeURIComponent(`Olá! Tenho uma dúvida sobre ${product.name} (código ${product.sku}).`)}` : null;
   return (<AuthShell title={doubt ? "Entre para tirar sua dúvida" : "Minha conta"}
-    lead={doubt ? "A conversa fica guardada na sua conta, e você recebe um aviso por e-mail quando a Infinity responder. Depois de entrar ou criar a conta, você volta direto para a sua dúvida."
+    lead={doubt ? `A conversa fica guardada na sua conta, e você recebe um aviso por e-mail quando ${brand.the} responder. Depois de entrar ou criar a conta, você volta direto para a sua dúvida.`
       : "Acompanhe seus pedidos e facilite suas próximas compras."}>
     {product && <div className="mb-5 flex items-center gap-3.5 rounded-2xl border border-st-line bg-st-surface p-3" data-testid="produto-da-duvida">
       <ItemThumb thumb={product.thumb} size="md" />

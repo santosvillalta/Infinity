@@ -3,6 +3,7 @@ import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileText, ImageIcon, Loader2, Paperclip, Send, X } from "lucide-react";
 import { compressPhoto } from "@/components/store/maintenance/photo-compress";
+import { brand } from "@/lib/brand-text";
 
 /**
  * Atendimento do cliente (Etapa 26) — formulários. Envio para `/api/suporte` (mesma origem; o servidor revalida tudo).
@@ -175,7 +176,7 @@ export function ReplyToEntity({ endpoint, fields, maxChars }: { endpoint: string
     <div aria-live="polite" className="empty:hidden">{done && <p role="status" className="mb-3 rounded-xl bg-st-soft px-3.5 py-2.5 text-sm">{done}</p>}</div>
     <Composer limits={{ maxFiles: 0, maxBytes: 0, maxChars }} allowFiles={false} endpoint={endpoint} label="Sua resposta" placeholder="Escreva sua resposta…" submitLabel="Enviar resposta"
       build={(fd, key) => { for (const [k, v] of Object.entries(fields)) fd.set(k, v); fd.set("clientKey", key); }}
-      onDone={(b) => { setDone(b.duplicate ? "Esta resposta já tinha sido enviada — nada foi repetido." : "Resposta enviada. A equipe Infinity vai responder aqui."); router.refresh(); }} />
+      onDone={(b) => { setDone(b.duplicate ? "Esta resposta já tinha sido enviada — nada foi repetido." : `Resposta enviada. A equipe ${brand.name} vai responder aqui.`); router.refresh(); }} />
   </div>);
 }
 
@@ -186,6 +187,6 @@ export function ReplyToCase({ caseNumber, resolved, limits }: { caseNumber: stri
     <div aria-live="polite" className="empty:hidden">{done && <p role="status" className="mb-3 rounded-xl bg-st-soft px-3.5 py-2.5 text-sm">{done}</p>}</div>
     <Composer limits={limits} label="Sua mensagem" placeholder="Escreva sua mensagem…" submitLabel={resolved ? "Enviar e reabrir a conversa" : "Enviar mensagem"}
       build={(fd, key) => { fd.set("action", "reply"); fd.set("caseNumber", caseNumber); fd.set("clientKey", key); }}
-      onDone={(b) => { setDone(b.duplicate ? "Esta mensagem já tinha sido enviada — nada foi repetido." : b.reopened ? "Mensagem enviada. A conversa foi reaberta e a equipe Infinity vai responder aqui." : "Mensagem enviada. A equipe Infinity vai responder aqui."); router.refresh(); }} />
+      onDone={(b) => { setDone(b.duplicate ? "Esta mensagem já tinha sido enviada — nada foi repetido." : b.reopened ? `Mensagem enviada. A conversa foi reaberta e a equipe ${brand.name} vai responder aqui.` : `Mensagem enviada. A equipe ${brand.name} vai responder aqui.`); router.refresh(); }} />
   </div>);
 }

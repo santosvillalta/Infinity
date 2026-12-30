@@ -14,6 +14,7 @@ import { cn } from "@/components/admin/ui/cn";
 import { todoView, withoutStripDuplicates, type NavBadge } from "@/components/admin/todo-model";
 import { SeverityBadge, Delta, qs } from "@/components/admin/insights-ui";
 import { TrendChart, BarChart, RankBars, SplitBar, FunnelChart } from "@/components/admin/charts";
+import { brand } from "@/lib/brand-text";
 
 export const dynamic = "force-dynamic";
 
@@ -143,7 +144,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
         </Section>
         <div className="grid content-start gap-5">
           <Section landmark title="Por canal" description="Faturamento do período" className="mt-0">
-            <SplitBar format={(v) => money(v)} parts={[{ key: "site", label: "Site Infinity", value: c.channels.site, color: "var(--ad-c-site)", href: `/admin/canais/site${qs(f)}` },
+            <SplitBar format={(v) => money(v)} parts={[{ key: "site", label: `Site ${brand.name}`, value: c.channels.site, color: "var(--ad-c-site)", href: `/admin/canais/site${qs(f)}` },
               { key: "ml", label: "Mercado Livre", value: c.channels.ml, color: "var(--ad-c-ml)", href: `/admin/canais/mercado_livre${qs(f)}` }]} />
             <p className="mt-2 text-xs text-ad-muted">Shopee: sem canal de venda configurado.</p>
           </Section>

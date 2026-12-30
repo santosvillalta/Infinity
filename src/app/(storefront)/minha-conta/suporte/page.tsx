@@ -4,6 +4,7 @@ import { requireCustomer } from "@/lib/customer-session";
 import { listCustomerCases, markCustomerInboxSeen } from "@/modules/support/support.service";
 import { StatusBadge, dateBR } from "@/components/store/account/order-ui";
 import { AutoRefresh } from "@/components/auto-refresh";
+import { brand } from "@/lib/brand-text";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Atendimento", robots: { index: false } };
@@ -21,15 +22,15 @@ export default async function SupportList({ searchParams }: { searchParams: Prom
   return (<div className="grid grid-cols-[minmax(0,1fr)] gap-6">
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0 max-w-2xl"><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Atendimento</h1>
-        <p className="mt-1 text-lg font-medium">Converse com a Infinity</p>
-        <p className="mt-1 text-st-muted">Este é um canal de conversa com a equipe Infinity. Abra uma conversa para tirar uma dúvida, informar um problema ou fazer uma reclamação — você pode responder quantas vezes precisar até o atendimento ser resolvido.</p></div>
+        <p className="mt-1 text-lg font-medium">Converse {brand.with}</p>
+        <p className="mt-1 text-st-muted">Este é um canal de conversa com a equipe {brand.name}. Abra uma conversa para tirar uma dúvida, informar um problema ou fazer uma reclamação — você pode responder quantas vezes precisar até o atendimento ser resolvido.</p></div>
       {r.total > 0 && cta}
     </header>
-    <AutoRefresh marker={String(r.items.filter((x) => x.unread).length)} message="Chegou resposta nova da equipe Infinity" intervalMs={60_000} />
+    <AutoRefresh marker={String(r.items.filter((x) => x.unread).length)} message={`Chegou resposta nova da equipe ${brand.name}`} intervalMs={60_000} />
 
     {r.total === 0 ? <section className="rounded-2xl border border-dashed border-st-line-strong bg-st-surface p-6 text-center sm:p-10">
       <span aria-hidden className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-st-soft"><MessagesSquare className="h-6 w-6" /></span>
-      <h2 className="mt-4 text-lg font-semibold">Você ainda não tem conversas com a Infinity.</h2>
+      <h2 className="mt-4 text-lg font-semibold">Você ainda não tem conversas {brand.with}.</h2>
       <p className="mt-1 text-sm text-st-muted">Quando precisar, comece uma conversa: a equipe responde aqui e avisa você por e-mail.</p>
       <div className="mt-5">{cta}</div>
     </section>

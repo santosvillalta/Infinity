@@ -4,6 +4,8 @@
  * Sem SLA, sem "atrasado", sem prioridade inferida do texto: só fatos (quem está esperando, desde quando).
  */
 
+import { brand } from "@/lib/brand-text";
+
 /**
  * Assuntos. Fonte ÚNICA: o suporte contextual do pedido (24B.3, `afterSalesConfig.supportTopics`) e o analytics
  * (`support_topic_selected`) derivam daqui. `orderContext` = aparece na ajuda do pedido; `needsOrder` = pede o pedido.
@@ -44,7 +46,7 @@ export const canSupportTransition = (from: SupportStatus, to: SupportStatus) => 
  * 26A.2: linguagem de CONVERSA assíncrona (nada de "tempo real", nada de prazo prometido).
  */
 export const SUPPORT_STATUS_PUBLIC: Record<SupportStatus, { label: string; hint: string; tone: "neutral" | "info" | "success" }> = {
-  waiting_staff: { label: "Aguardando resposta da Infinity", hint: "Recebemos sua mensagem. A equipe Infinity vai responder nesta conversa e avisar você por e-mail.", tone: "neutral" },
+  waiting_staff: { label: `Aguardando resposta ${brand.of}`, hint: `Recebemos sua mensagem. A equipe ${brand.name} vai responder nesta conversa e avisar você por e-mail.`, tone: "neutral" },
   waiting_customer: { label: "Aguardando sua resposta", hint: "A equipe respondeu. Se ainda precisar de algo, responda nesta conversa.", tone: "info" },
   resolved: { label: "Resolvido", hint: "Este atendimento foi marcado como resolvido. Ainda precisa de ajuda? Responda para reabrir a conversa.", tone: "success" },
 };
