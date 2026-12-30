@@ -14,7 +14,7 @@ export const metadata = { title: "Clientes" };
 /**
  * CLIENTES, PR A (docs/05-seguranca/R-223_TELA_CLIENTES.md): números, gráficos e lista com busca, filtros, ordenação e páginas feitos
  * no banco; o nome abre a ficha (`[id]/page.tsx`, PR B). Só a Administração (`customers.overview`). Formulário GET sem JavaScript (funciona igual no celular; nada depende de hover).
- * Abrir fica registrado no histórico do painel (sem o texto buscado). Textos sem o nome da loja (recurso vendável a outras lojas).
+ * Abrir fica registrado no histórico do painel (sem o texto buscado). Textos sem o nome da loja.
  */
 const SELECTS: [keyof CustomerListQuery, string, [string, string][]][] = [
   ["tipo", "Tipo", [["", "Todos"], ["conta", "Com conta"], ["sem", "Comprou sem conta"]]],

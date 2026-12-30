@@ -1,5 +1,5 @@
 /**
- * O carrinho por link serve outras lojas: nome e arquivos da marca vêm de `config/store.ts`, nunca escritos no meio do código.
+ * Carrinho por link: nome e arquivos da marca vêm de `config/store.ts`, nunca escritos no meio do código.
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";

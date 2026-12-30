@@ -96,16 +96,27 @@ export async function createProduct(user: Actor, raw: unknown) {
     const dono = await db.product.findUnique({ where: { slug }, select: { deletedAt: true } });
     throw new ConflictError(dono?.deletedAt ? `O endereço ${slug} é de um produto excluído; mude o nome.` : `Slug ${slug} já existe`, "slug");
   }
-  // R-227: o código de barras também fica preso no excluído (sem isto, a pessoa veria um erro sem explicação)
-  if (input.gtin && (await db.product.findFirst({ where: { gtin: input.gtin, deletedAt: { not: null } }, select: { id: true } })))
-    throw new ConflictError(deletedGtinMessage(input.gtin), "gtin");
-  return db.$transaction((tx) => createProductTx(tx, user, input, slug));
+  await assertGtinFree(input.gtin);
+  return db.$transaction((tx) => createProductTx(tx, user, input, slug)).catch((e) => explainGtin(e, input.gtin));
 }
 
 type Tx = Parameters<Parameters<typeof db.$transaction>[0]>[0];
 
 /** R-227: a mesma frase na criação, na edição e na planilha. */
 export const deletedGtinMessage = (gtin: string) => `O código de barras ${gtin} é de um produto excluído.`;
+
+/** O código de barras não se repete (vale também para o do produto excluído): diz de quem é, em vez de um erro do banco. */
+async function assertGtinFree(gtin: string | null | undefined, exceptId?: string) {
+  if (!gtin) return;
+  const owner = await db.product.findFirst({ where: { gtin, ...(exceptId ? { id: { not: exceptId } } : {}) }, select: { sku: true, deletedAt: true } });
+  if (owner) throw new ConflictError(owner.deletedAt ? deletedGtinMessage(gtin) : `Este código de barras já é do produto ${owner.sku}.`, "gtin");
+}
+
+/** Dois gravando o mesmo código ao mesmo tempo: quem perde a corrida recebe a mesma frase. */
+async function explainGtin(e: unknown, gtin: string | null | undefined, exceptId?: string): Promise<never> {
+  if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002" && String(e.meta?.target).includes("gtin")) await assertGtinFree(gtin, exceptId);
+  throw e;
+}
 
 /**
  * Miolo de `createProduct` dentro da transação de quem chama (o painel e a planilha de produtos — uma regra só): produto SEMPRE
@@ -128,8 +139,7 @@ export async function updateProduct(user: Actor, id: string, raw: unknown) {
   const before = await findAdminProductById(id);
   if (!before) throw new NotFoundError("Produto");
   if (patch.slug && (await slugExists(patch.slug, id))) throw new ConflictError(`Slug ${patch.slug} já existe`, "slug");
-  if (patch.gtin && (await db.product.findFirst({ where: { gtin: patch.gtin, id: { not: id }, deletedAt: { not: null } }, select: { id: true } })))
-    throw new ConflictError(deletedGtinMessage(patch.gtin), "gtin");
+  await assertGtinFree(patch.gtin, id);
   // produto NA LOJA não recebe texto provisório novo (só os campos alterados: dado antigo não trava outras edições)
   if (before.status === ProductStatus.active) {
     const brandName = patch.brandId ? (await db.brand.findUnique({ where: { id: patch.brandId }, select: { name: true } }))?.name : undefined;
@@ -137,7 +147,7 @@ export async function updateProduct(user: Actor, id: string, raw: unknown) {
       seoTitle: patch.seoTitle, seoDescription: patch.seoDescription, brandName });
     if (found.length) throw onStoreError(found, "status");
   }
-  return db.$transaction((tx) => updateProductTx(tx, user, id, patch, before as unknown as Record<string, unknown>));
+  return db.$transaction((tx) => updateProductTx(tx, user, id, patch, before as unknown as Record<string, unknown>)).catch((e) => explainGtin(e, patch.gtin, id));
 }
 
 /**
