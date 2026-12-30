@@ -69,8 +69,16 @@ describe("o painel dá a pessoa certa e limpa ao sair", () => {
   });
   it("r286 B2: salvar ou responder no guia não fecha a faixa (a oferta continua até a pessoa decidir)", () => {
     const g = read(GUARD);
-    expect(g.slice(g.indexOf("const succeeded = useCallback"), g.indexOf("const lastResult"))).toMatch(/setRecover\(ctrl\.current\?\.offer\(\) \?\? null\)/);
+    expect(g.slice(g.indexOf("const succeeded = useCallback"), g.indexOf("const lastResult"))).toMatch(/setRecover\(c\.offer\(\)\)/);
     expect(read("src/components/admin/guides/guide-editor.tsx")).toMatch(/guard\.succeeded\(\{ payload: sent\.current \}\)/);
+  });
+  it("r287 B2/M1: o 2º clique em Restaurar troca mesmo; qualquer envio e qualquer tela sem resposta apagam a marca", () => {
+    const g = read(GUARD);
+    expect(g).toMatch(/keptRef\.current/);
+    expect(g.slice(g.indexOf("const restore = useCallback"), g.indexOf("const discard = useCallback"))).toMatch(/!keptRef\.current && !c\.canOverwrite/);
+    expect(g).toMatch(/const onSubmit = \(e: Event\) => \{ clearPending\(sessionStore\(\)\);/);
+    expect(g).toMatch(/\[q, pathname, userId\]/);
+    expect(g).toMatch(/c\.succeeded\(fields \?\? c\.sent \?\? screen, screen\)/);
   });
   it("r286 M1/M3/B3: o envio leva a própria identidade e o dono é quem tem a sessão agora (sem estado de módulo, sem eventos entre abas)", () => {
     const g = read(GUARD); const st = read("src/lib/draft-store.ts");

@@ -158,7 +158,7 @@ describe("ao voltar: oferece, nunca restaura sozinho", () => {
     const w = createDraftController({ storage: s, userId: "u-1", scope: "/s", now: () => T0 }); w.start({ a: "versão antiga do servidor" }, ""); w.save({ a: LONGO });
     const c = createDraftController({ storage: s, userId: "u-1", scope: "/s", now: () => T0 + HORA });
     const { recover } = c.start({ a: "versão antiga do servidor" }, "");
-    expect(recover).toEqual({ savedAt: T0, failedAt: null, stale: false, fields: { a: LONGO } });
+    expect(recover).toEqual({ id: expect.any(String), savedAt: T0, failedAt: null, stale: false, fields: { a: LONGO } });
     expect(s.length).toBe(1);                      // continua guardado até a pessoa decidir
   });
   it("se o servidor já tem o mesmo texto, não há o que recuperar e a entrada some", () => {
@@ -457,5 +457,118 @@ describe("r284 M1 — sessão vencida não apaga o texto da pessoa; quem entra a
     const st = memory(); st.setItem("outra-coisa", "fica"); announceSignOut(st); claimOwner(st, "u3"); com(st, "u3", "/x#f");
     clearDraftsOfOthers(st, "u9");
     expect(Object.keys(st.dump()).sort()).toEqual([OWNER_KEY, "outra-coisa"].sort());
+  });
+});
+
+/**
+ * r287 (reconferência do #278): a causa comum de M1, B1 e B3 era agir sobre "o texto da tela" ou a posição na lista. Agora tudo age sobre a IDENTIDADE do texto.
+ * Cada caso é do revisor (T1, T2, T3, T5, T5b, T6) e falha no código de antes.
+ */
+describe("r287 — identidade do texto", () => {
+  const mk = (st: DraftStorage, aba: DraftStorage | null, escopo = "/x#f", now = T0, u = "u1") => createDraftController({ storage: st, userId: u, scope: escopo, now: () => now, session: aba });
+  const K = `${DRAFT_PREFIX}u1:/x#f`;
+  const campos = (st: DraftStorage, now = T0 + 5000) => { const e = readDraft(st, K, now); return e ? [e.fields.d, ...(e.older ?? []).map((o) => o.fields.d)] : []; };
+
+  it("T1: enviou sem resposta, abriu a página do zero (sem ?msg), e depois outra coisa deu certo → o texto continua guardado", () => {
+    const st = memory(); const aba = memory();
+    const produto = mk(st, aba, "/admin/produtos/p1#produto-editar"); produto.start({ d: "banco" }, ""); produto.submit({ d: LONGO });
+    expect(resolveSubmitted(st, aba, "u1", "", T0 + 30_000)).toBeNull();              // recarregou: a resposta se perdeu, a marca sai
+    expect(resolveSubmitted(st, aba, "u1", "?ok=1", T0 + 40_000)).toBeNull();         // o parceiro criado depois não encontra marca
+    expect(readDraft(st, `${DRAFT_PREFIX}u1:/admin/produtos/p1#produto-editar`, T0 + 50_000)?.fields.d).toBe(LONGO);
+  });
+  it("T1b: qualquer outro envio de formulário (mesmo sem texto longo) apaga a marca anterior", () => {
+    const st = memory(); const aba = memory();
+    const produto = mk(st, aba, "/admin/produtos/p1#produto-editar"); produto.start({ d: "banco" }, ""); produto.submit({ d: LONGO });
+    clearPending(aba);                                                                 // o que a tela faz em QUALQUER submit, antes de o formulário marcar o seu
+    expect(resolveSubmitted(st, aba, "u1", "?msg=Parceiro+criado", T0 + 61_000)).toBeNull();
+    expect(readDraft(st, `${DRAFT_PREFIX}u1:/admin/produtos/p1#produto-editar`, T0 + 62_000)?.fields.d).toBe(LONGO);
+  });
+  it("T1c: recarregar a tela do produto (start sem resposta na URL) também apaga a marca", () => {
+    const st = memory(); const aba = memory();
+    const a = mk(st, aba); a.start({ d: "banco" }, ""); a.submit({ d: LONGO });
+    const depois = mk(st, aba, "/x#f", T0 + 20_000); depois.start({ d: "banco" }, "");
+    expect(resolveSubmitted(st, aba, "u1", "?msg=outra+coisa", T0 + 30_000)).toBeNull();
+    expect(campos(st)).toEqual([LONGO]);
+  });
+  it("T2: duas abas no mesmo formulário: digitar na aba 1 não apaga o texto da aba 2", () => {
+    const st = memory();
+    const a1 = mk(st, memory()); a1.start({ d: "banco" }, ""); a1.save({ d: "texto da ABA 1" });
+    const a2 = mk(st, memory(), "/x#f", T0 + 1000); a2.start({ d: "banco" }, ""); a2.save({ d: "texto da ABA 2" });
+    expect(campos(st).sort()).toEqual(["texto da ABA 1", "texto da ABA 2"]);
+    mk(st, memory(), "/x#f", T0 + 2000);                                               // (outra instância não mexe em nada)
+    a1.save({ d: "texto da ABA 1!" });                                                 // mais uma letra na aba 1
+    expect(campos(st).sort()).toEqual(["texto da ABA 1!", "texto da ABA 2"]);          // o da aba 2 continua
+    a2.save({ d: "texto da ABA 2!" });
+    expect(campos(st).sort()).toEqual(["texto da ABA 1!", "texto da ABA 2!"]);
+  });
+  it("T3: Descartar apaga só o texto que a faixa mostrava, nunca o que outra aba digitou depois", () => {
+    const st = memory();
+    mk(st, null).save({ d: "ANTIGO" });
+    const a1 = mk(st, null, "/x#f", T0 + HORA); const a2 = mk(st, null, "/x#f", T0 + HORA);
+    expect(a1.start({ d: "banco" }, "").recover?.fields.d).toBe("ANTIGO"); expect(a2.start({ d: "banco" }, "").recover?.fields.d).toBe("ANTIGO");
+    a1.save({ d: "NOVO da aba 1" });                                                   // a aba 1 digitou: o NOVO fica no topo
+    a2.discard();                                                                      // a faixa da aba 2 mostrava o ANTIGO
+    expect(campos(st, T0 + HORA + 5000)).toEqual(["NOVO da aba 1"]);
+    a2.discard();                                                                      // de novo, sem texto mostrado: nada some
+    expect(campos(st, T0 + HORA + 5000)).toEqual(["NOVO da aba 1"]);
+  });
+  it("T3b: se o texto que a faixa mostrava já foi apagado por outra aba, Descartar não apaga nenhum outro", () => {
+    const st = memory();
+    mk(st, null).save({ d: "ANTIGO" });
+    const a1 = mk(st, null, "/x#f", T0 + HORA); const a2 = mk(st, null, "/x#f", T0 + HORA);
+    a1.start({ d: "banco" }, ""); a2.start({ d: "banco" }, "");
+    a1.discard();                                                                      // a aba 1 já descartou o ANTIGO
+    a2.save({ d: "NOVO da aba 2" });
+    a2.discard();                                                                      // a faixa da aba 2 ainda falava do ANTIGO (que já não existe)
+    expect(campos(st, T0 + HORA + 5000)).toEqual(["NOVO da aba 2"]);
+  });
+  it("T5: campo VAZIO troca direto, sem a frase; o que foi digitado e NÃO ficou guardado ainda pede o aviso", () => {
+    const st = memory();
+    mk(st, null).save({ d: "ANTIGO " + LONGO });
+    const c = mk(st, null, "/x#f", T0 + HORA); const { recover } = c.start({ d: "banco" }, "");
+    expect(c.canOverwrite({ d: "" }, recover!.fields)).toBe(true);                     // quem apagou tudo e clicou em Restaurar
+    expect(c.canOverwrite({ d: "banco" }, recover!.fields)).toBe(true);                // igual ao que o servidor mostra
+    expect(c.canOverwrite({ d: "Fale com ana@exemplo.com" }, recover!.fields)).toBe(false);   // não ficou guardado (nunca foi gravado)
+  });
+  it("T5b: Restaurar de novo (segundo clique) troca mesmo — a tela decide pelo aviso já mostrado (ver rascunho-local.test.ts)", () => {
+    const st = memory();
+    mk(st, null).save({ d: "ANTIGO " + LONGO });
+    const c = mk(st, null, "/x#f", T0 + HORA); c.start({ d: "banco" }, "");
+    expect(c.accept()).toBe(true);                                                     // trocou: o oferecido passou a ser o da tela
+    expect(c.offer()).toBeNull();
+    expect(campos(st, T0 + HORA + 5000)).toEqual(["ANTIGO " + LONGO]);
+  });
+  it("T6: o que se digita enquanto o salvamento anda continua guardado quando a resposta chega", () => {
+    const st = memory();
+    const c = mk(st, null); c.start({ p: "banco" }, "");
+    c.save({ p: "primeira" });                                                         // enviado: "primeira"
+    c.save({ p: "primeira + segunda, digitada durante o salvamento" });
+    c.succeeded({ p: "primeira" }, { p: "primeira + segunda, digitada durante o salvamento" });   // a resposta chegou
+    expect(readDraft(st, `${DRAFT_PREFIX}u1:/x#f`, T0 + 5000)?.fields.p).toBe("primeira + segunda, digitada durante o salvamento");
+    expect(c.offer()).toBeNull();
+    c.succeeded({ p: "primeira + segunda, digitada durante o salvamento" }, { p: "primeira + segunda, digitada durante o salvamento" });   // salvou também a segunda
+    expect(readDraft(st, `${DRAFT_PREFIX}u1:/x#f`, T0 + 6000)).toBeNull();
+  });
+  it("T6b: sem a tela (desmontada), só some o texto que é exatamente o que foi enviado", () => {
+    const st = memory();
+    const c = mk(st, null); c.start({ p: "banco" }, ""); c.save({ p: "enviado" });
+    c.succeeded({ p: "enviado" });
+    expect(readDraft(st, K.replace("#f", "#f"), T0 + 5000)).toBeNull();
+    const d = mk(st, null); d.start({ p: "banco" }, ""); d.save({ p: "enviado" }); d.save({ p: "enviado e mais" });
+    d.succeeded({ p: "enviado" });
+    expect(readDraft(st, K, T0 + 6000)?.fields.p).toBe("enviado e mais");
+  });
+  it("T6c: navegação — o que se digitou depois do envio e antes de a página trocar não some quando a resposta chega", () => {
+    const st = memory(); const aba = memory();
+    const c = mk(st, aba); c.start({ d: "banco" }, ""); c.submit({ d: "enviado" });
+    c.save({ d: "enviado + digitado depois" });                                        // o último flush antes de a página trocar
+    expect(resolveSubmitted(st, aba, "u1", "?msg=salvo", T0 + 2000)).toBe("ok");
+    expect(campos(st)).toEqual(["enviado + digitado depois"]);
+  });
+  it("T6d: o envio sem mudança depois dele some normalmente (caso comum não muda)", () => {
+    const st = memory(); const aba = memory();
+    const c = mk(st, aba); c.start({ d: "banco" }, ""); c.submit({ d: "enviado" });
+    expect(resolveSubmitted(st, aba, "u1", "?msg=salvo", T0 + 2000)).toBe("ok");
+    expect(campos(st)).toEqual([]);
   });
 });

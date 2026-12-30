@@ -1,0 +1,12 @@
+# R-234 B — r287: navegador (build de produção do código novo, banco só de teste com dados inventados), computador e celular.
+tests/e2e/rascunho-local-r287.spec.ts — 16 casos (8 por tamanho de tela), 16 de 16 passam:
+  T1  enviou sem resposta, recarregou (ou abriu a tela pelo endereço), OUTRA tela deu certo: o texto do produto continua e é oferecido
+  T1b qualquer envio de formulário apaga a marca anterior, mesmo sem texto longo
+  T2  duas abas no mesmo formulário: digitar numa não apaga o texto da outra
+  T3  duas abas com a faixa aberta: Descartar numa nunca apaga o que a outra digitou depois
+  T5  campo vazio troca direto, sem frase; o que não ficou guardado pede o aviso e o 2º clique troca mesmo
+  T5b produto: apagou o campo todo e clicou em Restaurar: troca direto, sem a frase
+  T6  guia: o que se digita enquanto o salvamento anda continua guardado quando a resposta chega
+Regressão no mesmo build: rascunho-local-r286 (agora com Control+End), r284, rascunho-local, pagina-de-erro, guias-painel: 74 de 74 passam (os 16 acima foram rodados à parte).
+Nota: o menu só navega depois da ação em andamento (o Next enfileira); no caso "pelo menu" a pessoa acaba abrindo a tela pelo endereço depois de 3 s.
+O "antes" no navegador é o do revisor (analises/r287-rascunho, SHA 53a96d5f); o "antes" dos testes novos de unidade está em antes-r287-unitarios.txt.

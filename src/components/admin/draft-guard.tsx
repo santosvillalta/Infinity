@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, us
 import { usePathname, useSearchParams } from "next/navigation";
 import { Button, Feedback } from "./ui";
 import {
-  announceSignOut, claimOwner, clearDraftsOfOthers, createDraftController, draftTimeLabel, isDraftableField, purgeExpired, resolveSubmitted, type DraftController, type DraftFields, type DraftStorage, type Recover,
+  announceSignOut, claimOwner, clearDraftsOfOthers, clearPending, createDraftController, draftTimeLabel, isDraftableField, purgeExpired, resolveSubmitted, type DraftController, type DraftFields, type DraftStorage, type Recover,
 } from "@/lib/draft-store";
 
 /**
@@ -34,14 +34,18 @@ const sessionStore = (): DraftStorage | null => { try { return typeof window ===
 export function DraftLifecycle() {
   const userId = useContext(Scope);
   const search = useSearchParams();
+  const pathname = usePathname();
   useEffect(() => {
     purgeExpired(storage(), Date.now());
-    const onSubmit = (e: Event) => { if ((e.target as Element | null)?.closest?.("form[data-sign-out]")) announceSignOut(storage()); };
+    // r287 M1: qualquer envio de formulário do painel apaga a marca do envio anterior (o documento ouve primeiro; o formulário que guarda texto
+    // longo deixa a marca nova logo depois). Assim a resposta de um envio nunca é tomada como resposta de outro.
+    const onSubmit = (e: Event) => { clearPending(sessionStore()); if ((e.target as Element | null)?.closest?.("form[data-sign-out]")) announceSignOut(storage()); };
     document.addEventListener("submit", onSubmit, true);
     return () => document.removeEventListener("submit", onSubmit, true);
   }, []);
   const q = search.toString();
-  useEffect(() => { resolveSubmitted(storage(), sessionStore(), userId, q, Date.now()); }, [q, userId]);
+  // r287 M1: com resposta na URL acerta o texto enviado; sem resposta (recarregou, abriu pelo endereço, foi para outra tela) a marca se perdeu: apaga
+  useEffect(() => { resolveSubmitted(storage(), sessionStore(), userId, q, Date.now()); }, [q, pathname, userId]);
   return null;
 }
 
@@ -73,8 +77,10 @@ export function useDraftGuard({ name, read, apply, result, baseId }: Options) {
   const [enabled, setEnabled] = useState(false);
   /** Só vale "guardado" quando a última gravação deu certo (r284 B3). */
   const [stored, setStored] = useState(false);
-  /** "Restaurar" não trocou o campo porque o que a pessoa digitou ali não ficou guardado (r286 M2). */
+  /** "Restaurar" não trocou o campo porque o que a pessoa digitou ali não ficou guardado (r286 M2). O segundo clique troca mesmo (r287 B2). */
   const [kept, setKept] = useState(false);
+  const keptRef = useRef(false);
+  const showKept = (v: boolean) => { keptRef.current = v; setKept(v); };
   /** Texto da loja que ficou sem guardar por ter dado de pessoa (r284 B2). */
   const [skipped, setSkipped] = useState<string[]>([]);
   const online = useOnline();
@@ -110,10 +116,15 @@ export function useDraftGuard({ name, read, apply, result, baseId }: Options) {
     const cur = latest.current.read();
     if (ctrl.current && Object.keys(cur).length) ctrl.current.submit(cur);
   }, []);
-  /** Salvou: some só o texto que acabou de ser salvo; um texto que a faixa ainda oferece continua (r286 B2). */
+  /**
+   * Salvou: some só o texto que foi ENVIADO (o do envio desta aba, ou o que o chamador diz); o que se digitou enquanto o salvamento andava continua
+   * guardado (r287 B3) e um texto que a faixa ainda oferece também (r286 B2).
+   */
   const succeeded = useCallback((fields?: DraftFields) => {
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
-    ctrl.current?.succeeded(fields ?? latest.current.read()); setRecover(ctrl.current?.offer() ?? null); setKept(false);
+    const c = ctrl.current; if (!c) return;
+    const screen = latest.current.read();
+    c.succeeded(fields ?? c.sent ?? screen, screen); setRecover(c.offer()); showKept(false);
   }, []);
 
   const lastResult = useRef(result);
@@ -128,12 +139,13 @@ export function useDraftGuard({ name, read, apply, result, baseId }: Options) {
   const restore = useCallback(() => {
     const c = ctrl.current; if (!c) return;
     flush();                                                     // o que está na tela entra no armazenamento ANTES da troca
-    const r = c.offer(); if (!r) return;
-    if (!c.canOverwrite(latest.current.read(), r.fields)) { setKept(true); return; }
-    setKept(false);
+    const r = c.offer(); if (!r) { setRecover(null); return; }
+    // r287 B2: campo vazio troca direto; se o que foi digitado não ficou guardado, a frase avisa e o SEGUNDO clique troca mesmo
+    if (!keptRef.current && !c.canOverwrite(latest.current.read(), r.fields)) { showKept(true); return; }
+    showKept(false);
     latest.current.apply(r.fields); c.accept(); setRecover(c.offer()); setStored(true);
   }, [flush]);
-  const discard = useCallback(() => { ctrl.current?.discard(); setRecover(ctrl.current?.offer() ?? null); setKept(false); }, []);
+  const discard = useCallback(() => { ctrl.current?.discard(); setRecover(ctrl.current?.offer() ?? null); showKept(false); }, []);
   return { recover, enabled, stored, skipped, kept, online, schedule, submitNow, succeeded, restore, discard };
 }
 
@@ -148,7 +160,7 @@ export const DRAFT_TEXT = {
   restore: "Restaurar meu texto",
   restoreAnyway: "Restaurar mesmo assim",
   skipped: "Este texto não fica guardado neste aparelho, porque parece ter dados de uma pessoa (e-mail, telefone ou CPF). Salve para não perder.",
-  /** PROPOSTA r286 (depende do "sim" do dono): só aparece no caso raro de o que foi digitado não ter ficado guardado. */
+  /** PROPOSTA r286 (depende do "sim" do dono): só aparece quando o que foi digitado NÃO ficou guardado; o segundo clique em Restaurar troca mesmo (r287 B2). */
   kept: "Não trocamos o texto, porque o que você digitou aqui não ficou guardado. Salve ou copie o seu texto e clique de novo.",
 } as const;
 

@@ -74,14 +74,14 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
       await page.reload();
       await expect(faixa(page)).toBeVisible({ timeout: 60_000 });
       const doServidor = await campo.inputValue();
-      await campo.press("End"); await campo.pressSequentially("x");                                        // o toque sem querer
+      await campo.press("Control+End"); await campo.pressSequentially("x");                                        // o toque sem querer
       await page.waitForTimeout(1800);
       await restaurar(page);
       await expect(campo).toHaveValue(antigo);                                                             // o antigo veio
       await expect(faixa(page)).toBeVisible();                                                             // e o que estava digitado é a oferta
       await restaurar(page);
       await expect(campo).toHaveValue(`${doServidor}x`);                                                   // trocar de novo desfaz
-      await campo.press("End"); await campo.pressSequentially("y");                                       // digitar mais uma letra não apaga o outro texto
+      await campo.press("Control+End"); await campo.pressSequentially("y");                                       // digitar mais uma letra não apaga o outro texto
       await page.waitForTimeout(1800);
       const todos = (await textoGuardado(page, "text")).flat();
       expect(todos).toContain(antigo); expect(todos).toContain(`${doServidor}xy`);

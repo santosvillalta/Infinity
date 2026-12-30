@@ -3,8 +3,10 @@
  * digitando (produto, políticas, parceiros, guias), para uma tela de erro, uma queda de internet ou uma aba fechada não levarem o trabalho.
  * Tudo aqui é PURO: o armazenamento e o relógio entram por parâmetro (testável sem navegador); `draft-guard.tsx` só cola isto ao DOM.
  *
- * REGRA ÚNICA (r286, 30/12): o texto guardado só some por (1) salvar com sucesso AQUELE texto, (2) "Descartar" AQUELE texto, (3) Sair,
- * (4) passar de 12 horas, (5) outra pessoa entrar. Nada mais apaga: nem digitar, nem responder no guia, nem o sucesso de outra tela.
+ * REGRA ÚNICA (r286, 30/12; r287: pela IDENTIDADE): o texto guardado só some por (1) salvar com sucesso AQUELE texto, (2) "Descartar" AQUELE
+ * texto, (3) Sair, (4) passar de 12 horas, (5) outra pessoa entrar. Nada mais apaga: nem digitar, nem responder no guia, nem o sucesso de outra tela.
+ * "AQUELE texto" é sempre o texto pela sua IDENTIDADE (`id`), nunca "o da tela" nem "o primeiro da lista": cada aba só mexe no texto que ela mesma
+ * criou (digitar), o envio confirma só o texto que levou (e só se ele não mudou depois), "Descartar" apaga só o que a faixa mostrava.
  * Textos diferentes ficam lado a lado (o mais novo no topo); "Restaurar" TROCA: o texto oferecido vai para o campo e o que estava
  * digitado passa a ser o oferecido. Nunca é restaurado sozinho: a pessoa decide.
  *
@@ -21,12 +23,15 @@ export const MAX_TEXTS = 3;
 
 export type DraftStorage = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key"> & { readonly length: number };
 export type DraftFields = Record<string, string>;
-/** `base`: impressão da versão do registro em que o texto nasceu (r284 M3). `failedAt`: a hora em que o envio não deu certo. */
-export type DraftText = { savedAt: number; fields: DraftFields; base?: string; failedAt?: number };
+/**
+ * `id`: a identidade do texto (r287); não muda quando a pessoa continua digitando (o `savedAt` muda). Texto antigo sem `id` usa o `savedAt`.
+ * `base`: impressão da versão do registro em que o texto nasceu (r284 M3). `failedAt`: a hora em que o envio não deu certo.
+ */
+export type DraftText = { savedAt: number; fields: DraftFields; id?: string; base?: string; failedAt?: number };
 /** O texto mais NOVO no topo; em `older` os que a pessoa ainda não decidiu. */
 export type DraftEntry = { v: 1 } & DraftText & { older?: DraftText[] };
-/** `stale`: o registro mudou depois que o texto nasceu — restaurar passaria por cima do texto mais novo (r284 M3). */
-export type Recover = { savedAt: number; failedAt: number | null; fields: DraftFields; stale: boolean };
+/** `stale`: o registro mudou depois que o texto nasceu — restaurar passaria por cima do texto mais novo (r284 M3). `id`: qual texto a faixa mostra. */
+export type Recover = { id: string; savedAt: number; failedAt: number | null; fields: DraftFields; stale: boolean };
 
 /** Nomes que indicam dado sensível ou de cliente: nunca vão para o navegador, nem se o campo for marcado por engano. */
 const SENSITIVE = /senha|passw|passwd|secret|segredo|token|totp|otp|stepup|codigo|code|chave|apikey|api[-_]?key|cpf|cnpj|document|phone|telefone|celular|whats|e-?mail|endereco|address|cep|zip|cart[aã]o|card|cvv|pix/i;
@@ -98,9 +103,13 @@ const safe = <T,>(fn: () => T, fallback: T): T => { try { return fn(); } catch {
 const isText = (t: unknown): t is DraftText => {
   const d = t as DraftText | null;
   return !!d && typeof d === "object" && typeof d.savedAt === "number" && !!d.fields && typeof d.fields === "object" && Object.values(d.fields).every((x) => typeof x === "string")
-    && (d.base === undefined || typeof d.base === "string") && (d.failedAt === undefined || typeof d.failedAt === "number");
+    && (d.base === undefined || typeof d.base === "string") && (d.failedAt === undefined || typeof d.failedAt === "number") && (d.id === undefined || (typeof d.id === "string" && d.id.length <= 64));
 };
-const textOf = (t: DraftText): DraftText => ({ savedAt: t.savedAt, fields: t.fields, ...(t.base !== undefined ? { base: t.base } : {}), ...(t.failedAt !== undefined ? { failedAt: t.failedAt } : {}) });
+const textOf = (t: DraftText): DraftText => ({ savedAt: t.savedAt, fields: t.fields, ...(t.id !== undefined ? { id: t.id } : {}), ...(t.base !== undefined ? { base: t.base } : {}), ...(t.failedAt !== undefined ? { failedAt: t.failedAt } : {}) });
+/** A identidade do texto (texto da r286, sem `id`, vale pelo `savedAt`). */
+export const idOf = (t: DraftText): string => t.id ?? `t${t.savedAt}`;
+/** Impressão dos CAMPOS de um texto (ordem fixa): serve para saber se o texto mudou depois do envio. Nada legível é gravado. */
+export const fieldsHash = (fields: DraftFields): string => hashText(Object.keys(fields).sort().map((k) => `${k}\u0000${fields[k]}`).join("\u0001"));
 const entryOf = (texts: DraftText[]): DraftEntry | null => (texts.length ? { v: 1, ...textOf(texts[0]), ...(texts.length > 1 ? { older: texts.slice(1).map(textOf) } : {}) } : null);
 const textsOf = (e: DraftEntry): DraftText[] => [textOf(e), ...(e.older ?? []).map(textOf)];
 
@@ -173,13 +182,15 @@ export function announceSignOut(storage: DraftStorage | null): void {
 }
 
 /**
- * ENVIO COM IDENTIDADE (r286 M1): a aba (armazenamento da ABA) lembra QUAL texto de QUAL formulário acabou de enviar. A resposta do servidor
- * (`?msg=`/`?ok=` ou `?erro=`) só mexe nesse texto. Um envio novo troca a marca; a tela de erro e a resposta dentro da tela apagam a marca.
+ * ENVIO COM IDENTIDADE (r286 M1, r287): a aba (armazenamento da ABA) lembra QUAL texto (`id`) de QUAL formulário acabou de enviar, e a impressão do que
+ * foi enviado (`h`). A resposta do servidor (`?msg=`/`?ok=` ou `?erro=`) só mexe nesse texto, e só apaga se ele continua igual ao que foi enviado
+ * (o que se digitou depois do envio fica guardado). A marca é de UM envio só: qualquer outro envio de formulário, ou qualquer página aberta sem
+ * resposta na URL (recarregar, endereço direto, outra tela), apaga a marca, porque a resposta daquele envio se perdeu (r287 M1) — o texto fica guardado.
  */
 export const PENDING_KEY = `${DRAFT_PREFIX}__enviado`;
-type Pending = { key: string; savedAt: number; at: number };
-export function markPending(session: DraftStorage | null, key: string | null, savedAt: number, now: number): void {
-  if (session && key) safe(() => session.setItem(PENDING_KEY, JSON.stringify({ key, savedAt, at: now } satisfies Pending)), undefined);
+type Pending = { key: string; id: string; h: string; at: number };
+export function markPending(session: DraftStorage | null, key: string | null, text: DraftText, now: number): void {
+  if (session && key) safe(() => session.setItem(PENDING_KEY, JSON.stringify({ key, id: idOf(text), h: fieldsHash(text.fields), at: now } satisfies Pending)), undefined);
 }
 export function clearPending(session: DraftStorage | null, key?: string | null): void {
   if (!session) return;
@@ -189,11 +200,12 @@ export function clearPending(session: DraftStorage | null, key?: string | null):
 function readPending(session: DraftStorage | null): Pending | null {
   if (!session) return null;
   const raw = safe(() => session.getItem(PENDING_KEY), null); if (raw === null) return null;
-  try { const p = JSON.parse(raw) as Pending; return typeof p.key === "string" && typeof p.savedAt === "number" && typeof p.at === "number" ? p : null; } catch { return null; }
+  try { const p = JSON.parse(raw) as Pending; return typeof p.key === "string" && typeof p.id === "string" && typeof p.h === "string" && typeof p.at === "number" ? p : null; } catch { return null; }
 }
 /**
- * O servidor respondeu ao envio que saiu desta aba: `ok` → o texto enviado já está salvo lá e SÓ ele some; `fail` → ele fica, marcado "não deu certo".
- * Mexe apenas no texto da marca desta pessoa, enviado há pouco (5 min); qualquer outro fica como está. Sem resposta na URL, a marca espera.
+ * O servidor respondeu ao envio que saiu desta aba: `ok` → o texto enviado já está salvo lá e SÓ ele some (se não mudou depois do envio); `fail` → ele
+ * fica, marcado "não deu certo". Mexe apenas no texto da marca desta pessoa, enviado há pouco (5 min); qualquer outro fica como está. Página aberta
+ * SEM resposta na URL apaga a marca (a resposta se perdeu): nada some e nada fica marcado.
  */
 export function resolveSubmitted(storage: DraftStorage | null, session: DraftStorage | null, userId: string | null | undefined, search: string, nowMs: number, windowMs = 5 * 60_000): "ok" | "fail" | null {
   const p = readPending(session);
@@ -201,13 +213,14 @@ export function resolveSubmitted(storage: DraftStorage | null, session: DraftSto
   if (nowMs - p.at > windowMs || p.at > nowMs + 60_000) { clearPending(session); return null; }
   const q = new URLSearchParams(search);
   const outcome = q.has("erro") ? "fail" : q.has("msg") || q.has("ok") ? "ok" : null;
+  clearPending(session);                                   // com resposta: acabou; sem resposta na URL: ela se perdeu (r287 M1)
   if (!outcome) return null;
-  clearPending(session);
   if (!storage || !userId || !p.key.startsWith(`${DRAFT_PREFIX}${userId}:`)) return null;
   const texts = readTexts(storage, p.key, nowMs);
-  const alvo = texts.findIndex((t) => t.savedAt === p.savedAt);
+  const alvo = texts.findIndex((t) => idOf(t) === p.id);
   if (alvo < 0) return outcome;
-  if (outcome === "ok") texts.splice(alvo, 1); else texts[alvo] = { ...texts[alvo], failedAt: nowMs };
+  if (outcome === "ok") { if (fieldsHash(texts[alvo].fields) === p.h) texts.splice(alvo, 1); else return outcome; }   // mudou depois do envio: é trabalho novo, fica
+  else texts[alvo] = { ...texts[alvo], failedAt: nowMs };
   writeTexts(storage, p.key, texts);
   return outcome;
 }
@@ -218,19 +231,29 @@ export type DraftControllerOptions = { storage: DraftStorage | null; userId: str
   /** Armazenamento da ABA (sessionStorage): onde fica a marca "este texto acabou de ser enviado". Sem ele o envio não deixa marca. */
   session?: DraftStorage | null;
   /** Versão do registro que a tela mostra (guia: o número da versão). Sem ela, a versão é a impressão dos textos que a tela mostrava. */
-  baseId?: () => string | undefined };
+  baseId?: () => string | undefined;
+  /** Gera a identidade de um texto novo (testes passam uma fixa). */
+  newId?: () => string };
+
+const randomId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
 
 /**
- * Uma instância por formulário aberto. `start` olha o que sobrou de antes e DEVOLVE a oferta (não aplica nada); `save` grava só o que mudou em relação
- * ao que a tela mostrava, numa versão PRÓPRIA (nunca por cima de um texto oferecido); `submit` grava na hora e marca o envio; `succeeded` apaga só o texto
- * que acabou de ser salvo; `accept` TROCA (o oferecido passa a ser o da tela e o da tela passa a ser o oferecido); `discard` apaga só o oferecido.
+ * Uma instância por formulário aberto. Tudo age sobre a IDENTIDADE (`id`) do texto (r287): `mine` é o texto que ESTA aba criou ao digitar, e é o único que
+ * ela reescreve ou apaga; `shown` é o texto que a faixa mostra, e é o único que "Descartar" apaga e "Restaurar" traz. `start` olha o que sobrou de antes
+ * e DEVOLVE a oferta (não aplica nada); `save` grava só o que mudou em relação ao que a tela mostrava, numa versão PRÓPRIA (nunca por cima de um texto
+ * oferecido nem do texto de outra aba); `submit` grava na hora e marca o envio; `succeeded` confirma só o que foi enviado; `accept` TROCA (o oferecido passa
+ * a ser o da tela e o da tela passa a ser o oferecido); `discard` apaga só o que a faixa mostrava.
  */
-export function createDraftController({ storage, userId, scope, now, session = null, baseId }: DraftControllerOptions) {
+export function createDraftController({ storage, userId, scope, now, session = null, baseId, newId = randomId }: DraftControllerOptions) {
   const key = draftKey(userId, scope);
   let baseline: DraftFields = {};
-  /** `true` quando o texto do topo é o que a tela está mostrando (gravado por esta aba depois de abrir ou de restaurar). */
-  let live = false;
+  /** A identidade do texto que esta aba criou (o da tela). `null` até a pessoa digitar algo que difira do servidor. */
+  let mine: string | null = null;
+  /** A identidade do texto que a faixa mostra agora. */
+  let shown: string | null = null;
   let skipped: string[] = [];
+  /** Tudo o que a tela mostrava no instante do envio (não só o que mudou): é o que o servidor vai gravar. */
+  let sentSnap: DraftFields | null = null;
   const baseFor = (names: string[], values: DraftFields) => baseId?.() ?? fingerprint(names, values);
   const changed = (current: DraftFields): DraftFields => {
     const f: DraftFields = {};
@@ -240,77 +263,94 @@ export function createDraftController({ storage, userId, scope, now, session = n
   };
   const ready = () => !!storage && !!key && mayWrite(storage, userId);
   const load = () => readTexts(storage, key, now());
-  /** O texto que a faixa oferece: o primeiro que NÃO é o da tela. */
-  const offeredAt = (): number => (live ? 1 : 0);
-  /** Grava o texto da tela como versão própria (nunca por cima de um texto oferecido). Devolve o texto gravado ou `null`. */
+  const mineAt = (ts: DraftText[]): number => (mine === null ? -1 : ts.findIndex((t) => idOf(t) === mine));
+  /** Grava o texto da tela como versão própria, achada pela IDENTIDADE (nunca por cima do texto oferecido ou de outra aba). Devolve o texto gravado ou `null`. */
   const writeLive = (current: DraftFields): DraftText | null => {
     if (!ready()) return null;
     const f = changed(current);
-    const ts = load();
-    if (Object.keys(f).length === 0) {                      // a tela voltou ao que o servidor mostra: some só a versão da tela, nunca a oferecida
-      if (live && ts.length) { ts.shift(); writeTexts(storage, key, ts); }
-      live = false; return null;
+    const ts = load(); const i = mineAt(ts);
+    if (Object.keys(f).length === 0) {                      // a tela voltou ao que o servidor mostra: some só o texto desta aba, nunca outro
+      if (i >= 0) { ts.splice(i, 1); writeTexts(storage, key, ts); }
+      mine = null; return null;
     }
-    const t: DraftText = { savedAt: now(), fields: f, base: baseFor(Object.keys(f), baseline) };
-    if (live && ts.length) ts[0] = t; else ts.unshift(t);
+    const t: DraftText = { id: i >= 0 ? idOf(ts[i]) : newId(), savedAt: now(), fields: f, base: baseFor(Object.keys(f), baseline) };
+    if (i >= 0) ts.splice(i, 1);
+    ts.unshift(t);
     if (!writeTexts(storage, key, ts)) return null;
-    live = true; return t;
+    mine = idOf(t); return t;
   };
   const self = {
     get enabled() { return !!storage && !!key; },
     /** Campos de texto da loja que ficaram sem guardar por trazerem dado de pessoa (r284 B2). */
     get skipped() { return skipped; },
     start(current: DraftFields, search: string): { recover: Recover | null } {
-      baseline = { ...current }; live = false;
+      baseline = { ...current }; mine = null; shown = null;
       if (!storage || !key) return { recover: null };
       purgeExpired(storage, now());
-      resolveSubmitted(storage, session, userId, search, now());   // a resposta do envio desta aba chegou: acerta SÓ aquele texto antes de oferecer
+      resolveSubmitted(storage, session, userId, search, now());   // a resposta do envio desta aba chegou (ou se perdeu): acerta SÓ aquele texto antes de oferecer
       const ts = load();
       const uteis = ts.filter((t) => Object.entries(t.fields).some(([k, v]) => k in current && current[k] !== v));   // o servidor já mostra o mesmo texto: nada a recuperar
       if (uteis.length !== ts.length) writeTexts(storage, key, uteis);
       return { recover: self.offer() };
     },
-    /** A oferta de agora: o texto mais novo que não é o da tela (e o que vem depois dela, quando a pessoa decidir). `null` se não há. */
+    /** A oferta de agora: o texto mais novo que NÃO é o desta aba. `null` se não há. A faixa passa a mostrar esse texto (é ele que "Descartar" apaga). */
     offer(): Recover | null {
-      const t = load()[offeredAt()]; if (!t) return null;
+      const t = load().find((x) => idOf(x) !== mine); if (!t) { shown = null; return null; }
+      shown = idOf(t);
       const stale = t.base !== undefined && t.base !== baseFor(Object.keys(t.fields), baseline);
-      return { savedAt: t.savedAt, failedAt: t.failedAt ?? null, stale, fields: Object.fromEntries(Object.entries(t.fields).filter(([k]) => k in baseline)) };
+      return { id: idOf(t), savedAt: t.savedAt, failedAt: t.failedAt ?? null, stale, fields: Object.fromEntries(Object.entries(t.fields).filter(([k]) => k in baseline)) };
     },
     /** Devolve `true` quando o texto ficou mesmo guardado (a tela só promete "guardado" nesse caso). */
     save(current: DraftFields): boolean { return writeLive(current) !== null; },
     /** Grava na hora, antes de enviar, e deixa a marca na ABA: só a resposta a ESTE envio mexe neste texto. */
-    submit(current: DraftFields) { const t = writeLive(current); if (t) markPending(session, key, t.savedAt, now()); },
-    /** Dá para a tela receber o texto oferecido sem perder o que a pessoa digitou? Não dá quando ela digitou algo que não ficou guardado. */
+    submit(current: DraftFields) { sentSnap = { ...current }; const t = writeLive(current); if (t) markPending(session, key, t, now()); },
+    /** O que a tela mostrava no último envio desta aba (o que o servidor gravou, se deu certo). `null` se esta aba não enviou. */
+    get sent(): DraftFields | null { return sentSnap; },
+    /**
+     * Dá para a tela receber o texto oferecido sem perder o que a pessoa digitou? Campo vazio, igual ao que o servidor mostra, ou igual ao que está
+     * guardado (o texto desta aba): pode. Só não dá quando ela digitou algo que NÃO ficou guardado.
+     */
     canOverwrite(current: DraftFields, incoming: DraftFields): boolean {
-      const guardado = live ? load()[0]?.fields ?? {} : {};
-      return Object.keys(incoming).every((k) => !(k in current) || current[k] === (baseline[k] ?? "") || current[k] === guardado[k]);
+      const ts = load(); const i = mineAt(ts);
+      const guardado = i >= 0 ? ts[i].fields : {};
+      return Object.keys(incoming).every((k) => !(k in current) || current[k] === "" || current[k] === (baseline[k] ?? "") || current[k] === guardado[k]);
     },
-    /** A pessoa aceitou: o oferecido passa a ser o texto da tela e o da tela (se havia) fica como o próximo a oferecer. */
-    accept() {
-      if (!ready()) return;
-      const ts = load(); const i = offeredAt(); const t = ts[i]; if (!t) return;
-      ts.splice(i, 1); ts.unshift(t);
-      writeTexts(storage, key, ts); live = true;
+    /** A pessoa aceitou: o texto que a faixa mostrava passa a ser o texto da tela e o da tela (se havia) fica como o próximo a oferecer. */
+    accept(): boolean {
+      if (!ready() || shown === null) return false;
+      const ts = load(); const i = ts.findIndex((t) => idOf(t) === shown); if (i < 0) return false;
+      const [t] = ts.splice(i, 1); ts.unshift(t);
+      if (!writeTexts(storage, key, ts)) return false;
+      mine = idOf(t); return true;
     },
-    /** O servidor gravou o que a tela mostrava: some só a versão da tela (não a oferecida), e o que está salvo vira a referência. */
-    succeeded(current: DraftFields) {
-      clearPending(session, key);
-      if (storage && key) { const ts = load(); if (live && ts.length) ts.shift(); writeTexts(storage, key, ts); }
-      baseline = { ...current }; live = false;
+    /**
+     * O servidor gravou o que foi ENVIADO (`sent`): ele vira a referência da tela. Some só o texto desta aba, e só se era o que foi enviado: o que a pessoa
+     * digitou enquanto o salvamento andava (`screen`, a tela de agora) continua guardado, como texto novo em relação ao que acabou de ser salvo (r287 B3).
+     * Um texto que a faixa oferece nunca é tocado.
+     */
+    succeeded(sent: DraftFields, screen?: DraftFields) {
+      clearPending(session, key); sentSnap = null;
+      baseline = { ...sent };
+      if (!storage || !key) { mine = null; return; }
+      if (screen && Object.keys(screen).length) { writeLive(screen); return; }
+      const ts = load(); const i = mineAt(ts);
+      if (i >= 0 && Object.entries(ts[i].fields).every(([k, v]) => sent[k] === v)) { ts.splice(i, 1); writeTexts(storage, key, ts); mine = null; }
     },
-    /** O envio não deu certo: marca SÓ o texto enviado (o da tela, ou o da marca da aba); um texto que a faixa oferece não é tocado. */
+    /** O envio não deu certo: marca SÓ o texto enviado (o da marca da aba, ou o desta aba); um texto que a faixa oferece não é tocado. */
     failed() {
-      const p = readPending(session); const meu = p && p.key === key ? p.savedAt : null;
-      clearPending(session, key);
-      const ts = load(); if (!ts.length || !ready()) return;
-      const i = live ? 0 : ts.findIndex((t) => t.savedAt === meu);
+      const p = readPending(session); const alvo = p && p.key === key ? p.id : mine;
+      clearPending(session, key); sentSnap = null;
+      const ts = load(); if (alvo === null || !ts.length || !ready()) return;
+      const i = ts.findIndex((t) => idOf(t) === alvo);
       if (i < 0) return;
       ts[i] = { ...ts[i], failedAt: now() }; writeTexts(storage, key, ts);
     },
-    /** Descartar o texto OFERECIDO: os outros continuam (o da tela fica; se houver mais um antigo, ele é o próximo). */
+    /** Descartar o texto que a faixa MOSTRAVA: nenhum outro sai (nem o da tela, nem o de outra aba). Se ele já não existe, nada é apagado. */
     discard() {
-      const ts = load(); if (!ts.length) return;
-      ts.splice(offeredAt(), 1); writeTexts(storage, key, ts);
+      if (shown === null) return;
+      const ts = load(); const i = ts.findIndex((t) => idOf(t) === shown);
+      if (i >= 0) { ts.splice(i, 1); writeTexts(storage, key, ts); }
+      shown = null;
     },
   };
   return self;
