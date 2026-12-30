@@ -36,6 +36,17 @@ export function withinMs<T>(ms: number, p: Promise<T>): Promise<T> {
   return Promise.race([p, new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("tempo esgotado")), ms); })]).finally(() => { if (timer) clearTimeout(timer); });
 }
 
+/**
+ * r298 M2/B1: o erro é "fila travada / sem conexão" (trava que não veio no prazo `55P03`, impasse `40P01`/`P2034`, conexão que não veio `P2024`, transação `P2028`)?
+ * Só nesses casos vale parar a rodada (o resto vai para a rodada seguinte). Qualquer outro erro é daquele pedido: registra, pula e segue.
+ */
+export function isLockOrPoolError(e: unknown): boolean {
+  const x = e as { code?: unknown; meta?: { code?: unknown } } | null;
+  if (x?.code === "P2034" || x?.code === "P2024" || x?.code === "P2028") return true;
+  if (x?.meta?.code === "40P01" || x?.meta?.code === "55P03") return true;
+  return /40P01|55P03|deadlock detected|lock timeout|connection pool|Timed out fetching a new connection/i.test(String((e as Error)?.message ?? ""));
+}
+
 export const orderPaidKeys = (orderId: string) => ({ customer: `order.payment_approved:${orderId}`, owner: `owner.sale:${orderId}`, partner: `owner.partner_sale:${orderId}` });
 
 /**
@@ -108,9 +119,13 @@ export async function sweepMissingOrderNotices(now = new Date()): Promise<number
        ORDER BY ref ASC LIMIT ${supportConfig.orderNoticeRetry.sweepBatch}`; }, { timeout: 10_000, maxWait: 2_000 });
     let done = 0;
     for (const x of found) {
-      const ok = await db.$transaction(async (tx) => { await tx.$executeRawUnsafe(lock); await enqueueOrderPaidNotices(tx, x.id, now, x.ref); }, { timeout: 10_000, maxWait: 2_000 }).then(() => true, () => false);
-      if (!ok) break;                                                       // fila travada: para na primeira (as outras tarefas andam); o que faltou é completado na rodada seguinte
-      done++;
+      try {
+        await db.$transaction(async (tx) => { await tx.$executeRawUnsafe(lock); await enqueueOrderPaidNotices(tx, x.id, now, x.ref); }, { timeout: 10_000, maxWait: 2_000 });
+        done++;
+      } catch (e) {
+        if (isLockOrPoolError(e)) break;                                    // fila travada ou sem conexão: para na primeira (as outras tarefas andam); o que faltou é completado na rodada seguinte
+        console.warn(`[aviso] varredura: um pedido foi pulado (${(e as Error)?.name ?? "erro"})`);   // r298 M2: erro deste pedido — pula e segue, para um pedido defeituoso não deixar os outros sem aviso (sem dado de cliente)
+      }
     }
     return done;
   } catch (e) { console.warn(`[aviso] varredura de avisos de pagamento falhou: ${(e as Error)?.name ?? "erro"}`); return 0; }

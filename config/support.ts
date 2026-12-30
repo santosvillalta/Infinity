@@ -169,7 +169,9 @@ export const supportConfig = {
   },
   emailRetry: { maxAttempts: 4, minDelayMs: 5 * 60_000, batch: 25, sendLockMs: 60 * 60_000, recordRetryMs: [2_000] as readonly number[], workerBudgetMs: 30_000,
     /** r294 (r290 O3): teto de tempo do ENVIO ao provedor de e-mail (menor que `workerBudgetMs`). Estourou = falha de envio; a chave de idempotência do provedor evita a repetição se o e-mail tiver saído. */
-    sendTimeoutMs: 12_000 },
+    sendTimeoutMs: 12_000,
+    /** r298 O1: o envio ao provedor leva no máximo o que RESTA do teto da rodada; restando menos que isto, o aviso fica para a rodada seguinte (não conta como falha). */
+    minSendMs: 3_000 },
   /**
    * "Falar com o cliente" (conversa iniciada pela loja — docs/03-funcionalidades/FALAR_COM_O_CLIENTE.md §3): enquanto o cliente
    * não vê nem responde, no máximo um aviso por e-mail a cada `noticeGapHours` por conversa.

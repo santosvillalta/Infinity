@@ -10,3 +10,11 @@ O3  provedor aceita a conexão e nunca responde (limite de teste 500 ms)   a ent
 Adaptador Resend: chamada abortada no limite (src/integrations/email/__tests__/resend-idempotency.test.ts)
 
 Vizinhos: 57 arquivos / 495 testes passam (avisos B-1 e B-2, r288, r291, alertas de segurança, notificações, e-mail, config). tsc e eslint sem erro.
+
+r298 (correções pedidas pela revisão; ANTES = SHA e8526074, DEPOIS = esta versão)
+caso                                                                          antes                             depois
+M1  "pedido recebido" já falhou; o pagamento aprovado falha depois             1 alerta (esperado 2)             2 alertas (1 de cada aviso); não repete
+M2  4 pedidos sem aviso, o mais antigo falha SEMPRE (erro que não é de trava)   clientes 2-4 sem aviso (0 e-mails) 3 clientes e o dono avisados; o defeituoso segue tentado
+B1  fila travada: reserva da linha em deliver                                  9.780 ms (esperava a trava)       1.014 ms, devolve skipped
+B1  fila travada: encerramento por idade                                       9.512 ms                          2.060 ms; liberada a trava, encerra e registra
+O1  provedor pendurado, 2 avisos vencidos, teto da rodada 4 s                  6.157 ms, 2 tentativas             3.083 ms, 1 tentativa; a outra fica sem reserva nem falha
