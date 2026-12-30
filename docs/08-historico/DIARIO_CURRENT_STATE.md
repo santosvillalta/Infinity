@@ -375,3 +375,4 @@ PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 
 - Depois: o número muda na hora, uma gravação no fim; valores antigos viram "Atualizando…"; o checkout espera; sem resposta em 10 s, avisa e relê o carrinho.
 - Estoque que caiu em várias linhas: um ajuste só no servidor (conta uma alteração no limite).
 - A regra de preço, estoque, limite e pedido não mudou.
+- Acertos da revisão (30/12): voltar/avançar relê o carrinho antes de aceitar cliques; prazo por gravação, com teto; linha travada não recarrega a página nem perde a outra; "Remover" com prazo e aviso; busca do topo grava antes de sair; "Você economiza" espera o servidor.

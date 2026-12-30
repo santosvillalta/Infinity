@@ -1,9 +1,8 @@
 "use client";
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Loader2, Minus, Plus, Trash2 } from "lucide-react";
-import { removeCartLineAction } from "@/app/(storefront)/carrinho/actions";
 import { stockLabel, quantityNoun, snapQuantity, stepQuantity } from "@/components/store/product/purchase-model";
-import { takeKeptError, useCartSync } from "./cart-sync";
+import { takeKeptError, useCartSync, WhileSyncing } from "./cart-sync";
 
 type Props = {
   offerId: string; productName: string; quantity: number; minQty: number; qtyStep: number; packQty: number;
@@ -20,7 +19,7 @@ type Props = {
  * pedido do cliente. Erro fica na própria linha, e o número volta ao confirmado.
  */
 export function CartLineControls({ offerId, productName, quantity, minQty, qtyStep, packQty, baseUnit, suggestedQuantity, maxQuantity, plentyInStock = false }: Props) {
-  const { store, feedback, tell } = useCartSync();
+  const { store, feedback, syncing } = useCartSync();
   const [typed, setTyped] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [announce, setAnnounce] = useState("");
@@ -40,7 +39,7 @@ export function CartLineControls({ offerId, productName, quantity, minQty, qtySt
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const [removing, startRemove] = useTransition();
+  const removing = store.removing(offerId);
   const ids = { qty: useId(), msg: useId(), avail: useId() };
   const pack = packQty > 1;
   const availText = stockLabel({ maxQuantity, plenty: plentyInStock }, packQty, baseUnit);   // "3 pacotes disponíveis" / "Em estoque" (null onde não há compra)
@@ -71,10 +70,8 @@ export function CartLineControls({ offerId, productName, quantity, minQty, qtySt
     if (!store.pending(offerId)) setNotice(msg);
     else if (now) store.flush(offerId);
   };
-  const remove = () => {
-    store.cancel(offerId);   // o que ainda não foi gravado desta linha não vai mais
-    startRemove(async () => { const r = await removeCartLineAction(offerId); if (r.error) tell(offerId, { error: r.error }); else setNotice(null); });
-  };
+  // entra na mesma fila: o que ainda não foi gravado desta linha não vai mais, e sem resposta o botão volta em 10 s, com aviso
+  const remove = () => { setError(null); setNotice(null); store.remove(offerId); };
 
   const atMin = shown <= minQty;
   const atMax = maxQuantity != null && shown >= maxQuantity;
@@ -83,7 +80,7 @@ export function CartLineControls({ offerId, productName, quantity, minQty, qtySt
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
       <div>
         <label htmlFor={ids.qty} className="sr-only">{pack ? `Quantidade de pacotes de ${productName}` : `Quantidade de ${productName}`}</label>
-        <div className="inline-flex items-center rounded-full border border-st-line-strong bg-st-surface" aria-busy={saving || removing || undefined}>
+        <WhileSyncing align="start"><div className="inline-flex items-center rounded-full border border-st-line-strong bg-st-surface" aria-busy={saving || removing || undefined}>
           {/* no limite o botão fica `aria-disabled`, não `disabled`: desligar de vez jogaria o foco do teclado para o topo */}
           <button type="button" aria-label={`Diminuir quantidade de ${productName}`} disabled={removing} aria-disabled={atMin || undefined}
             onClick={() => { if (!atMin) save(stepQuantity(shown, -1, minQty, qtyStep)); }} className={button}><Minus className="h-4 w-4" aria-hidden /></button>
@@ -97,9 +94,9 @@ export function CartLineControls({ offerId, productName, quantity, minQty, qtySt
           </span>
           <button type="button" aria-label={`Aumentar quantidade de ${productName}`} disabled={removing} aria-disabled={atMax || undefined} aria-describedby={availText ? ids.avail : undefined}
             onClick={() => { if (!atMax) save(stepQuantity(shown, 1, minQty, qtyStep, maxQuantity)); }} className={button}><Plus className="h-4 w-4" aria-hidden /></button>
-        </div>
+        </div></WhileSyncing>
       </div>
-      <button type="button" onClick={remove} disabled={removing} className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-sm text-st-muted hover:text-st-ink disabled:opacity-50">
+      <button type="button" onClick={remove} disabled={removing || syncing} className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-sm text-st-muted hover:text-st-ink disabled:opacity-50">
         {removing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Trash2 className="h-4 w-4" aria-hidden />}Remover<span className="sr-only"> {productName}</span></button>
     </div>
     {availText && <p id={ids.avail} className="text-sm font-medium" data-testid="estoque-disponivel">{availText}</p>}
@@ -109,7 +106,7 @@ export function CartLineControls({ offerId, productName, quantity, minQty, qtySt
     <div aria-live="polite">
       {notice && <p role="status" className="mb-1 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">{notice}</p>}
       {error && <p id={ids.msg} role="alert" className="text-sm text-amber-700 dark:text-amber-300">{error}</p>}
-      {suggestedQuantity != null && suggestedQuantity !== shown && !saving && <button type="button" onClick={() => save(suggestedQuantity, true)} className="st-btn st-btn-secondary mt-1 min-h-10 px-3.5 text-sm">
+      {suggestedQuantity != null && suggestedQuantity !== shown && !saving && !syncing && <button type="button" onClick={() => save(suggestedQuantity, true)} className="st-btn st-btn-secondary mt-1 min-h-10 px-3.5 text-sm">
         Ajustar para {suggestedQuantity.toLocaleString("pt-BR")} {quantityNoun(suggestedQuantity, packQty, baseUnit)}</button>}
     </div>
   </div>);

@@ -23,17 +23,22 @@ async function criar(marca: string) {
   const dir = path.join(uploadRoot(), "products", "e2e-link");
   await mkdir(dir, { recursive: true });
   await writeFile(path.join(dir, "foto.png"), await sharp({ create: { width: 600, height: 600, channels: 3, background: "#1d4ed8" } }).png().toBuffer());
-  const um = async (letra: string, label: string, packQty: number, cents: number) => {
+  const um = async (letra: string, label: string, packQty: number, cents: number, kind?: "bundle") => {
     const sku = `LINK-${marca}-${letra}`;
-    const p = await db.product.create({ data: { sku, name: `Peça do link ${letra} ${marca}`, slug: sku.toLowerCase(), status: "active", needsReview: false, weightGrams: 2, heightMm: 5, widthMm: 5, lengthMm: 5 } });
+    const p = await db.product.create({ data: { ...(kind ? { kind } : {}), sku, name: `Peça do link ${letra} ${marca}`, slug: sku.toLowerCase(), status: "active", needsReview: false, weightGrams: 2, heightMm: 5, widthMm: 5, lengthMm: 5 } });
     const o = await db.productOffer.create({ data: { productId: p.id, label, packQty, isDefault: true, sortOrder: 0 } });
     await db.productImage.create({ data: { productId: p.id, url: "/uploads/products/e2e-link/foto.png", isPrimary: true, sortOrder: 0 } });
     await setChannelPrice(admin, { channelCode: "site", offerId: o.id, regularPriceCents: cents });
-    await recordMovement(admin, { productId: p.id, type: "in_", quantity: 100_000 });
+    if (!kind) await recordMovement(admin, { productId: p.id, type: "in_", quantity: 100_000 });   // o estoque do kit vem das peças
     return { sku, name: p.name };
   };
   // `outra` (R-243): segunda peça por unidade, para o ajuste de duas linhas
-  return { unidade: await um("A", "Unidade", 1, 1500), pacote: await um("B", "100 unidades", 100, 4000), outra: await um("C", "Unidade", 1, 2500) };
+  const feitos = { unidade: await um("A", "Unidade", 1, 1500), pacote: await um("B", "100 unidades", 100, 4000), outra: await um("C", "Unidade", 1, 2500) };
+  // r293: kit de duas peças `unidade`, para os cliques seguidos num kit
+  const kit = await um("K", "Kit", 1, 3000, "bundle");
+  const [k, a] = await Promise.all([kit.sku, feitos.unidade.sku].map((sku) => db.product.findUniqueOrThrow({ where: { sku } })));
+  await db.bundleItem.create({ data: { bundleProductId: k.id, componentProductId: a.id, quantity: 2 } });
+  return { ...feitos, kit };
 }
 
 /** R-243: deixa o produto com exatamente `quantidade` unidades livres (estoque que caiu com o item já no carrinho). */

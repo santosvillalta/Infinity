@@ -42,6 +42,7 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
   if (!cart || cart.lines.length === 0) return <EmptyCart />;
   const { whatsappUrl } = await storeContact();   // só o número da loja (configuração do painel) para o aviso de compra em quantidade
 
+  const savingsCents = cart.coupon?.partner ? cart.discountCents : 0;
   const blocked = cart.problems.length > 0;
   const belowMin = cart.belowMinOrder;   // a MESMA conta do pedido (`order-minimum.ts`: o desconto do parceiro não conta)
   // Arq 49 (§17): o desconto que o motor JÁ deu, repartido pelas linhas — a soma delas é sempre o total dos produtos
@@ -49,7 +50,7 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
   // o estoque caiu com itens já no carrinho: um ajuste só, para todas as linhas
   const stockFixes = cart.lines.flatMap((l) => { const target = stockAdjustment(l);
     return target == null ? [] : [{ offerId: l.offerId, productName: l.productName, quantity: l.quantity, target, packQty: l.packQty, baseUnit: l.baseUnit }]; });
-  return (<CartSyncProvider><div className="pb-24 lg:pb-0">
+  return (<CartSyncProvider server={Object.fromEntries(cart.lines.map((l) => [l.offerId, l.quantity]))}><div className="pb-24 lg:pb-0">
     <TrackEvent type="cart_view" />
     <CartStockAdjust fixes={stockFixes} />
     <header className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
@@ -76,8 +77,10 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
           <WhileSaving><CartTotalRows items={itemsLabel(cart.lines.length)} subtotalCents={cart.subtotalCents} discountCents={cart.discountCents} totalCents={cart.totalCents} coupon={cart.coupon} /></WhileSaving>
           <p className="mt-1 flex items-center gap-1.5 text-xs text-st-muted"><Truck className="h-3.5 w-3.5" aria-hidden />Frete e prazo aparecem no checkout, pelo CEP de entrega.</p>
           {cart.partner?.positions.carrinho && <>
-            {cart.coupon?.partner && <SavingsBadge cents={cart.discountCents} className="mt-3" />}
-            <PartnerNote partner={cart.partner} where="carrinho" savingsCents={cart.coupon?.partner ? cart.discountCents : 0} className="mt-3" />
+            {/* B1 da r293: a economia também é conta do servidor — espera junto com o total */}
+            {savingsCents > 0
+              ? <WhileSaving align="start" className="mt-3"><div className="grid gap-3"><div><SavingsBadge cents={savingsCents} /></div><PartnerNote partner={cart.partner} where="carrinho" savingsCents={savingsCents} /></div></WhileSaving>
+              : <PartnerNote partner={cart.partner} where="carrinho" savingsCents={0} className="mt-3" />}
           </>}
 
           <div aria-live="polite">

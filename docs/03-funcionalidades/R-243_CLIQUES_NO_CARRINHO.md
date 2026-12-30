@@ -18,7 +18,7 @@ Análise aceita pela coordenação em 30/12, com cinco acréscimos (abaixo). Sem
 4. Ir para o checkout (ou outra página da loja) com mudança pendente: grava na hora, o botão mostra "Atualizando…" e a página segue quando o
    servidor responder. A pendência é do carrinho inteiro. Recusa: fica no carrinho com a mensagem.
 5. Fechar ou recarregar com pendência: aviso do navegador. "Voltar": o que faltava é enviado.
-6. "Remover" cancela o que estava pendente.
+6. "Remover" cancela o que estava pendente; entra na mesma fila, com o mesmo prazo e o mesmo aviso.
 7. Recusa: a linha volta ao último número confirmado, com a mensagem do servidor.
 8. Sem resposta em 10 s (ou falha de rede): nada é suposto. Sai o "Atualizando…", a mensagem "Não foi possível atualizar o carrinho. Tente
    de novo." aparece e a tela relê o carrinho se o servidor responder. O checkout nunca fica preso.
@@ -34,6 +34,25 @@ Análise aceita pela coordenação em 30/12, com cinco acréscimos (abaixo). Sem
 - **Duas abas:** continua valendo a última gravação, como hoje.
 - **Limite do R-236:** uma rajada de cliques conta 1.
 - **Acesso e dados pessoais:** nada muda; a ação nova usa o cookie do carrinho, como as outras.
+
+## Depois da revisão (30/12)
+
+| Achado | Acerto |
+|---|---|
+| Voltar em seguida aos cliques e avançar mostrava o número velho, e o clique seguinte apagava o aumento | Se algo ainda gravava quando o carrinho fechou, a abertura seguinte relê do servidor antes de aceitar cliques; até lá, tudo mostra "Atualizando…". Vale também para a tela que o navegador guarda inteira (voltar no celular) |
+| "Você economiza" mostrava o valor antigo | Espera junto com o total |
+| O prazo de 10 s contava o tempo de fila | Uma gravação por vez no carrinho inteiro; o prazo conta de quando ela sai. A espera inteira tem teto de 30 s |
+| Uma linha travada recarregava a página e perdia a mudança da outra | A tela relê sem recarregar a página (sem pergunta de saída) e a outra linha é gravada depois |
+| "Remover" sem resposta ficava girando | Aviso e botão de volta em 10 s |
+| A busca do topo perdia a mudança | Grava antes de sair, como os links |
+
+A releitura insiste por até 10 s até o servidor mostrar o número pedido (o Next descarta a resposta de uma gravação quando a pessoa usa
+voltar ou avançar). Releitura que não volta em 15 s deixa de segurar o checkout. Nada disso calcula preço no navegador nem muda o que o
+checkout confere.
+
+**Cuidado para quem mexer aqui (Next 15.5.25):** quando uma navegação interrompe a única ação pendente, o roteador não atualiza o fim da
+fila, e uma ação enviada enquanto a navegação corre nunca é executada. Por isso a próxima gravação só sai quando a releitura termina, e ao
+fechar a tela o que falta é enviado de uma vez (a fila do Next executa em ordem).
 
 ## Testes (antes e depois)
 
