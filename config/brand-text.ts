@@ -15,11 +15,12 @@ export interface BrandForms {
   /** "na Infinity" */ in: string;
   /** "pela Infinity" */ by: string;
   /** "à Infinity" */ to: string;
+  /** concorda com o nome: "sozinha" (marca feminina) / "sozinho" (masculina) — para frases como "A Infinity atualiza sozinha" */ alone: string;
 }
 
 export function brandForms(b: { shortName: string; article: BrandArticle }): BrandForms {
   const { shortName: n, article: a } = b;
-  return { name: n, the: `${a} ${n}`, The: `${a.toUpperCase()} ${n}`, with: `com ${a} ${n}`, of: `d${a} ${n}`, in: `n${a} ${n}`, by: `pel${a} ${n}`, to: `${a === "a" ? "à" : "ao"} ${n}` };
+  return { name: n, the: `${a} ${n}`, The: `${a.toUpperCase()} ${n}`, with: `com ${a} ${n}`, of: `d${a} ${n}`, in: `n${a} ${n}`, by: `pel${a} ${n}`, to: `${a === "a" ? "à" : "ao"} ${n}`, alone: a === "a" ? "sozinha" : "sozinho" };
 }
 
 /** Formas da marca desta loja. */

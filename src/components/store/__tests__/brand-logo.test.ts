@@ -91,5 +91,9 @@ describe("cores de interface (verde da marca só na logo)", () => {
       "src/components/store/product/purchase-panel.tsx", "src/components/store/product-tile.tsx", "src/components/store/quote/quote-request-wizard.tsx", "src/app/(storefront)/carrinho/page.tsx"])
       expect(read(f), f).not.toMatch(/var\(--st-g\)/);
   });
-  it("e-mails na paleta da marca", () => { expect(read("src/modules/notifications/email-layout.ts")).toContain('r: "#ff3355", g: "#1fe07a", b: "#2d6bff"'); });
+  it("e-mails na paleta da marca (as cores vêm de config/brand-visual.ts; o HTML é fixado pela foto dourada dos e-mails)", () => {
+    const src = read("src/modules/notifications/email-layout.ts");
+    expect(src).toContain("r: brandColors.r.toLowerCase(), g: brandColors.g.toLowerCase(), b: brandColors.b.toLowerCase()");
+    expect(src).not.toMatch(/#ff3355|#1fe07a|#2d6bff/i);
+  });
 });

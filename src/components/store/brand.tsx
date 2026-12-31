@@ -1,4 +1,5 @@
 import { storeDefaults } from "@config/store";
+import { brandTones } from "@config/brand-visual";
 import { BRAND_COLORS, BRAND_PARTS, BRAND_VARIANTS, type BrandPath, type BrandVariantName } from "./brand-data";
 
 /**
@@ -10,7 +11,7 @@ import { BRAND_COLORS, BRAND_PARTS, BRAND_VARIANTS, type BrandPath, type BrandVa
  * Variações: `horizontal` (símbolo + nome + technology), `compacta` (símbolo + nome; topo do site), `empilhado`, `nome`
  * (só o nome, sem símbolo) e `simbolo` (só o ∞). Altura/largura vêm do `className`; a proporção é a do desenho.
  */
-const NEUTRAL = { ink: "var(--brand-ink, #0b1220)", tech: "var(--brand-tech, #5b6475)" } as const;
+const NEUTRAL = { ink: `var(--brand-ink, ${brandTones.light.ink.toLowerCase()})`, tech: `var(--brand-tech, ${brandTones.light.tech.toLowerCase()})` } as const;
 
 function Piece({ part }: { part: "symbol" | "word" | "tech" }) {
   return (<>{BRAND_PARTS[part].map((p: BrandPath, i) => {
