@@ -3,12 +3,13 @@ import { useState } from "react";
 import { Button, Textarea } from "@/components/admin/ui";
 import { SHARE_MESSAGE, whatsappHref } from "@/modules/shared-cart/share-message";
 
-export function CopyButton({ link }: { link: string }) {
+/** Copia um texto (link, e-mail). Sem permissão de área de transferência, mostra o texto para copiar à mão. */
+export function CopyButton({ link, label = "Copiar link", done: doneText = "Link copiado", size = "sm" }: { link: string; label?: string; done?: string; size?: "sm" | "md" }) {
   const [done, setDone] = useState(false);
   return (<>
-    <Button type="button" variant="secondary" size="sm" onClick={async () => { try { await navigator.clipboard.writeText(link); setDone(true); setTimeout(() => setDone(false), 2500); } catch { window.prompt("Copie o link:", link); } }}>
-      {done ? "Copiado!" : "Copiar link"}</Button>
-    <span className="sr-only" role="status">{done ? "Link copiado" : ""}</span>
+    <Button type="button" variant="secondary" size={size} onClick={async () => { try { await navigator.clipboard.writeText(link); setDone(true); setTimeout(() => setDone(false), 2500); } catch { window.prompt(`${label}:`, link); } }}>
+      {done ? "Copiado!" : label}</Button>
+    <span className="sr-only" role="status">{done ? doneText : ""}</span>
   </>);
 }
 

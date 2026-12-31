@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { requireCurrentUser } from "@/lib/auth";
 import { hasPermission } from "@/modules/auth/rbac";
-import { openCustomersPanel, FILTER_KEYS, type CustomerListQuery, type CustomerSituation, type CustomerSort } from "@/modules/customers/customers-admin.service";
+import { openCustomersPanel, FILTER_KEYS, type CustomerListQuery, type CustomerSort } from "@/modules/customers/customers-admin.service";
 import { formatBRL } from "@/lib/money";
+import { formatPhone } from "@/lib/phone";
+import { customerSituationLabels as SIT } from "@config/labels";
+import { RememberList } from "@/components/admin/customer-list-return";
 import { Badge, Button, ButtonLink, Card, DataTable, EmptyState, Input, PageHeader, Select, StatCard, TBody, TD, TH, THead, TR } from "@/components/admin/ui";
 
 export const dynamic = "force-dynamic";
@@ -10,13 +13,9 @@ export const metadata = { title: "Clientes" };
 
 /**
  * CLIENTES, PR A (docs/05-seguranca/R-223_TELA_CLIENTES.md): números, gráficos e lista com busca, filtros, ordenação e páginas feitos
- * no banco. Só a Administração (`customers.overview`). Formulário GET sem JavaScript (funciona igual no celular; nada depende de hover).
+ * no banco; o nome abre a ficha (`[id]/page.tsx`, PR B). Só a Administração (`customers.overview`). Formulário GET sem JavaScript (funciona igual no celular; nada depende de hover).
  * Abrir fica registrado no histórico do painel (sem o texto buscado). Textos sem o nome da loja.
  */
-const SIT: Record<CustomerSituation, { label: string; tone: "neutral" | "info" | "success" | "warning" }> = {
-  sem_conta: { label: "Sem conta", tone: "info" }, falta_confirmar: { label: "Falta confirmar", tone: "warning" }, sumido: { label: "Sumido", tone: "warning" },
-  recorrente: { label: "Recorrente", tone: "success" }, comprou: { label: "Comprou", tone: "success" }, nao_comprou: { label: "Ainda não comprou", tone: "neutral" },
-};
 const SELECTS: [keyof CustomerListQuery, string, [string, string][]][] = [
   ["tipo", "Tipo", [["", "Todos"], ["conta", "Com conta"], ["sem", "Comprou sem conta"]]],
   ["conta", "Conta", [["", "Todas"], ["entrou", "Já entrou"], ["nunca", "Nunca entrou"], ["confirmar", "Falta confirmar"]]],
@@ -30,8 +29,6 @@ const COLS: [CustomerSort, string][] = [["name", "Cliente"], ["city", "Cidade"],
   ["paidOrders", "Pedidos pagos"], ["paidCents", "Total pago"], ["lastPaid", "Última compra"]];
 
 const dt = (d: Date | null) => (d ? d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : null);
-/** telefone brasileiro legível: (DD) 9XXXX-XXXX ou (DD) XXXX-XXXX; outro formato fica como foi digitado */
-const fone = (p: string) => { const d = p.replace(/\D/g, ""); return d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : d.length === 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : p; };
 const brl0 = (c: number) => `R$ ${Math.round(c / 100).toLocaleString("pt-BR")}`;
 const MES = (k: string) => new Date(`${k}-15T12:00:00Z`).toLocaleDateString("pt-BR", { month: "short", timeZone: "UTC" }).replace(".", "");
 
@@ -60,6 +57,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   const last = Math.min(list.total, list.page * list.pageSize);
 
   return (<div>
+    <RememberList />
     {header}
     <section aria-label="Números dos clientes" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
       <StatCard label="Criaram conta" value={o.accounts} hint="no total" href={only({ tipo: "conta" })} />
@@ -134,11 +132,12 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                 aria-label={`Ordenar por ${t}${on ? (f.dir === "desc" ? ", agora do maior para o menor" : ", agora do menor para o maior") : ""}`}>
                 {t}{on ? (f.dir === "desc" ? " ↓" : " ↑") : ""}</Link></TH>);
           })}</THead>
-          <TBody>{list.rows.map((c) => (<TR key={c.id}>
-            <TD m="title"><span className="block font-semibold text-ad-ink">{c.companyName || c.name}</span>
+          <TBody>{list.rows.map((c) => (<TR key={c.id} className="max-md:relative">
+            {/* o nome abre a ficha; no celular o toque vale no cartão inteiro (sem depender de hover) */}
+            <TD m="title"><Link href={`/admin/clientes/${c.id}`} prefetch={false} data-ficha className="ui-link block font-semibold after:absolute after:inset-0 md:after:hidden">{c.companyName || c.name}</Link>
               <span className="block break-all text-xs text-ad-muted">{c.email}</span></TD>
-            <TD label="Cidade">{c.city ? `${c.city} / ${c.uf ?? ""}` : "sem endereço"}<span className="block text-xs text-ad-muted">{c.phone ? fone(c.phone) : "sem telefone"}</span></TD>
-            <TD m="badge"><Badge tone={SIT[c.situation].tone}>{SIT[c.situation].label}</Badge></TD>
+            <TD label="Cidade">{c.city ? `${c.city} / ${c.uf ?? ""}` : "sem endereço"}<span className="block text-xs text-ad-muted">{c.phone ? formatPhone(c.phone) : "sem telefone"}</span></TD>
+            <TD m="badge" className="md:whitespace-nowrap"><Badge tone={SIT[c.situation].tone}>{SIT[c.situation].label}</Badge></TD>
             <TD label="Cadastro">{dt(c.createdAt)}</TD>
             <TD label="Último acesso">{!c.hasAccount ? "sem conta" : dt(c.lastSeenAt) ?? "nunca entrou"}</TD>
             <TD label="Pedidos pagos" className="tabular-nums md:text-right">{c.paidOrders}</TD>

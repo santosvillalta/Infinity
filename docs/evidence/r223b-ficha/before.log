@@ -1,0 +1,3 @@
+ANTES do código (base c0ee7f00): tests/db/r223b-clientes-ficha.test.ts
+Error: Cannot find module '@/modules/customers/customer-profile.service' (a ficha não existe)
+Test Files 1 failed (1) | Tests: no tests

@@ -404,3 +404,7 @@ PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 
 ## Frete grátis só na entrega mais barata (Arq 43, 31/12)
 
 - Pedido e desenho aprovados pelo dono em 31/12: no painel (Frete › Frete grátis) nova escolha "Onde a loja ajuda" — "Pela entrega mais barata" (a mesma ajuda, o menor entre o preço da mais barata e o teto, sai de todas as entregas; só a mais barata fica grátis) ou "Em todas as entregas" (o R-190 de sempre). Sem escolha gravada vale "Em todas": instalar não muda nada. Configuração nova `shipping.free_shipping_mode` (sem migration); valor estranho gravado = "mais barata" (a loja paga menos), com log. A conta fica só em `applyFreeShipping`; mesmo código de confirmação e mesmo histórico de "Salvar frete grátis". Documento: `docs/03-funcionalidades/FRETE_GRATIS_MAIS_BARATA.md`. Revisão financeira exigida.
+
+## 30/12/2026: ficha do cliente (R-223, PR B, Arq 56)
+
+Entrou em PR: `/admin/clientes/[id]`, só leitura e só da Administração, aberta pelo nome na lista, com totais, pedidos, produtos, contato, interesse, relacionamento, como chegou, conta e linha do tempo. Sem migration. Achado: o formulário de orçamento liga o pedido à conta só pelo e-mail digitado, então a ficha marca isso.
