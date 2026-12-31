@@ -1,0 +1,116 @@
+{
+ "files": {
+  "symbolOnDark": "brand/infinity-simbolo-escuro.svg",
+  "shareDefault": "brand/og-infinity.png",
+  "sharedCartReserve": "brand/separado-reserva.jpg",
+  "sharedCartDownloadName": "carrinho-infinity.jpg"
+ },
+ "defaultOgImage": {
+  "url": "/brand/og-infinity.png",
+  "alt": "Infinity LED"
+ },
+ "defaultLogoPath": "/brand/icon-512.png",
+ "root": {
+  "openGraph": {
+   "type": "website",
+   "siteName": "Infinity LED",
+   "locale": "pt_BR",
+   "images": [
+    {
+     "url": "/brand/og-infinity.png",
+     "alt": "Infinity LED"
+    }
+   ]
+  },
+  "twitter": {
+   "card": "summary_large_image",
+   "images": [
+    "/brand/og-infinity.png"
+   ]
+  }
+ },
+ "page": {
+  "title": "Início",
+  "alternates": {
+   "canonical": "https://loja.exemplo.test/"
+  },
+  "openGraph": {
+   "type": "website",
+   "url": "https://loja.exemplo.test/",
+   "title": "Início | Loja Exemplo",
+   "siteName": "Loja Exemplo",
+   "locale": "pt_BR",
+   "images": [
+    {
+     "url": "https://loja.exemplo.test/brand/og-infinity.png",
+     "alt": "Infinity LED"
+    }
+   ]
+  },
+  "twitter": {
+   "card": "summary_large_image",
+   "title": "Início | Loja Exemplo",
+   "images": [
+    "https://loja.exemplo.test/brand/og-infinity.png"
+   ]
+  },
+  "robots": {
+   "index": true,
+   "follow": true
+  }
+ },
+ "pageComFoto": {
+  "title": "Produto",
+  "alternates": {
+   "canonical": "https://loja.exemplo.test/p/x"
+  },
+  "openGraph": {
+   "type": "website",
+   "url": "https://loja.exemplo.test/p/x",
+   "title": "Produto | Loja Exemplo",
+   "siteName": "Loja Exemplo",
+   "locale": "pt_BR",
+   "images": [
+    {
+     "url": "https://loja.exemplo.test/fotos/x.jpg",
+     "alt": "x"
+    }
+   ]
+  },
+  "twitter": {
+   "card": "summary_large_image",
+   "title": "Produto | Loja Exemplo",
+   "images": [
+    "https://loja.exemplo.test/fotos/x.jpg"
+   ]
+  },
+  "robots": {
+   "index": true,
+   "follow": true
+  }
+ },
+ "orgPadrao": {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "@id": "https://loja.exemplo.test/#organization",
+  "name": "Loja Exemplo",
+  "url": "https://loja.exemplo.test/",
+  "logo": "https://loja.exemplo.test/brand/icon-512.png"
+ },
+ "orgComLogoDoPainel": {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "@id": "https://loja.exemplo.test/#organization",
+  "name": "Loja Exemplo",
+  "url": "https://loja.exemplo.test/",
+  "logo": "https://loja.exemplo.test/logo-propria.png"
+ },
+ "orgLogoInvalida": {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "@id": "https://loja.exemplo.test/#organization",
+  "name": "Loja Exemplo",
+  "url": "https://loja.exemplo.test/",
+  "logo": "https://loja.exemplo.test/brand/icon-512.png"
+ }
+}

@@ -8,6 +8,7 @@
  * montada e parada e não agenda quadros; com a logo em repouso não redesenha. Telas pequenas/toque: ~30 quadros por segundo.
  * O ambiente do navegador é injetável (`LogoEnv`) para testar sem DOM.
  */
+import { brandColors, brandTones, rgbTriplet } from "@config/brand-visual";
 import { BRAND_COLORS, BRAND_PARTS } from "../brand-data";
 
 export type LogoTheme = "dark" | "light";
@@ -82,9 +83,11 @@ export function projectLayer(i: number, open: number, tilt: LogoTilt, lay: LogoL
   return { points, depth: (FOCAL / (FOCAL + z)) * fit };
 }
 
+/** o azul da marca em "r,g,b" (brilho de fundo) */
+const BLUE = rgbTriplet(brandColors.b);
 const PALETTE = {
   dark: { core: "#eef0f4", coreGlow: "#ffffff", ambient: 0.2 },
-  light: { core: "#0b1220", coreGlow: "#2d6bff", ambient: 0.1 },
+  light: { core: brandTones.light.ink.toLowerCase(), coreGlow: brandColors.b.toLowerCase(), ambient: 0.1 },
 };
 
 /** Desenha um quadro. `px` = pixels do canvas por unidade lógica (a sombra do canvas não acompanha a transformação). */
@@ -94,7 +97,7 @@ export function drawLogoFrame(ctx: CanvasRenderingContext2D, pose: LogoPose, the
   const ar = Math.min(h / 2 - 4, w / 2 / 1.4 - 4), a0 = P.ambient * lay.ambient * (0.6 + 0.4 * (1 - pose.open) + pose.flash);
   ctx.save(); ctx.translate(cx, cy); ctx.scale(1.4, h >= 200 ? 1 : 0.9);
   const g = ctx.createRadialGradient(0, 0, 0, 0, 0, ar);
-  g.addColorStop(0, `rgba(45,107,255,${a0})`); g.addColorStop(0.6, `rgba(110,70,220,${a0 * 0.4})`); g.addColorStop(1, "rgba(45,107,255,0)");
+  g.addColorStop(0, `rgba(${BLUE},${a0})`); g.addColorStop(0.6, `rgba(110,70,220,${a0 * 0.4})`); g.addColorStop(1, `rgba(${BLUE},0)`);
   ctx.fillStyle = g; ctx.fillRect(-ar, -ar, ar * 2, ar * 2); ctx.restore();
 
   const shine = pose.shine < 0 ? null : (() => {

@@ -7,10 +7,13 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { brandVisualFiles } from "../brand-visual";
 
 const ROOT = path.resolve(__dirname, "../..");
 // lido do código-fonte (importar o módulo puxaria o banco para um teste sem banco)
-const EMAIL_LOGO_PATH = /EMAIL_LOGO_PATH = "([^"]+)"/.exec(readFileSync(path.join(ROOT, "src/modules/notifications/email-layout.ts"), "utf8"))?.[1] ?? "";
+// o caminho do selo mora em config/brand-visual.ts (passo 7 da marca); o layout dos e-mails tem de usar exatamente ele
+const EMAIL_LOGO_PATH: string = brandVisualFiles.emailMark;
+const LAYOUT_USES_IT = /EMAIL_LOGO_PATH(?:: string)? = brandVisualFiles\.emailMark;/.test(readFileSync(path.join(ROOT, "src/modules/notifications/email-layout.ts"), "utf8"));
 const DIR = path.join(ROOT, "public", "email");
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 // a mesma regra do 05-proxy.sh (`location ~ ^/email/[A-Za-z0-9._-]+\.png\z`), em JS
@@ -32,6 +35,7 @@ describe("#112 — public/email/ só com PNG (fica fora da senha de porta)", () 
   });
 
   it("o logo dos e-mails existe em public/email/ e casa com a regra do nginx", () => {
+    expect(LAYOUT_USES_IT).toBe(true);
     expect(EMAIL_LOGO_PATH).toMatch(NGINX);
     expect(statSync(path.join(ROOT, "public", EMAIL_LOGO_PATH)).isFile()).toBe(true);
   });

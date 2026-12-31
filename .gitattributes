@@ -5,3 +5,6 @@ patches/*.patch text eol=lf
 *.sh text eol=lf
 .env.demo.example text eol=lf
 docker-compose*.yml text eol=lf
+
+# Vetor gerado da marca: o gerador escreve LF; sem esta regra, um checkout Windows com core.autocrlf=true daria CRLF e o teste do gerador falharia.
+src/components/store/brand-data.ts text eol=lf

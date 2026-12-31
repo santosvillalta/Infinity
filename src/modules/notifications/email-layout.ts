@@ -17,6 +17,7 @@
  */
 import { env } from "@config/env";
 import { storeDefaults } from "@config/store";
+import { brandColors, brandVisualFiles } from "@config/brand-visual";
 import { isProductionRuntime } from "@/lib/runtime-guard";
 
 export type RenderedEmail = { subject: string; text: string; html: string; /** cabeçalhos extras (só o convite para avaliar usa: `List-Unsubscribe`) */ headers?: Record<string, string> };
@@ -46,7 +47,7 @@ export type EmailBrand = {
   email: string | null;
 };
 
-export const EMAIL_LOGO_PATH = "/email/infinity-mark.png";
+export const EMAIL_LOGO_PATH: string = brandVisualFiles.emailMark;
 const WA_RE = /^https:\/\/wa\.me\/\d{8,15}(\?[^\s"'<>]*)?$/;
 /** Endereço SIMPLES: vira `mailto:`, então nada de `?bcc=`, `&`, `%`, vírgula, aspas ou espaço (revisão do #68, M-2d). */
 const EMAIL_RE = /^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
@@ -125,7 +126,7 @@ export type EmailSpec = {
 };
 
 // ---------------------------------------------------------------- cores da loja (as mesmas de `.store` em globals.css)
-const C = { page: "#f6f6f3", card: "#ffffff", soft: "#efefeb", ink: "#16181d", muted: "#5b606a", line: "#e3e3de", btnText: "#f6f6f3", r: "#ff3355", g: "#1fe07a", b: "#2d6bff" } as const;
+const C = { page: "#f6f6f3", card: "#ffffff", soft: "#efefeb", ink: "#16181d", muted: "#5b606a", line: "#e3e3de", btnText: "#f6f6f3", r: brandColors.r.toLowerCase(), g: brandColors.g.toLowerCase(), b: brandColors.b.toLowerCase() } as const;
 const D = { page: "#0f1013", card: "#16171b", soft: "#1d1f24", ink: "#ededea", muted: "#a2a6ae", line: "#26282e", btn: "#ededea", btnText: "#0f1013" } as const;
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
 const MONO = "'SFMono-Regular',Menlo,Consolas,'Liberation Mono',monospace";

@@ -1,0 +1,22 @@
+PR 7 da marca — logo e cores (30/12/2026). Nenhuma tela, imagem ou e-mail muda.
+
+1) Gerador completo (Chromium) rodado em pasta temporária (--out), depois comparado byte a byte com o projeto:
+   21 arquivos gerados (10 SVG, 2 PNG do nome, ícones 192/512/32, imagem de compartilhamento, selo do e-mail, favicon.ico, icon.png, apple-icon.png, brand-data.ts).
+   Diferentes do projeto: nenhum. (Antes do fim de linha fixo em LF, só brand-data.ts diferia, por causa do Windows; agora é idêntico.)
+   O gerador passou a ler as cores de config/brand-visual.ts: o resultado é o mesmo da versão que escrevia as cores à mão.
+
+2) Fotos tiradas na main ANTES da troca e que passam DEPOIS dela:
+   - config/__tests__/brand-visual-golden.test.ts: hash e tamanho dos arquivos da marca + todas as variáveis de cor do CSS (por bloco).
+   - src/components/store/__tests__/hero-logo-golden.test.ts: desenho da animação (4 combinações de tema e tamanho; 197.344 chamadas ao canvas).
+   - src/components/store/__tests__/brand-logo-golden.test.ts: HTML do BrandLogo (5 variações + uma com classe e rótulo). Tirada com o brand.tsx da main.
+   - src/modules/seo/__tests__/brand-head-golden.test.ts: imagem de compartilhamento, logo do Google (Organization), caminhos de arquivos, metadados da raiz e de uma página com e sem foto.
+   - src/modules/notifications/__tests__/email-golden.test.ts: 82 e-mails (assunto, texto, HTML, chave de repetição), a mesma foto de antes.
+   Nota de processo: a foto do HTML da logo (brand-logo-golden) foi tirada com o brand.tsx da main, mas entrou no mesmo commit da troca (as outras quatro entraram num commit anterior, só de fotos).
+
+3) Teste de mutação: trocar um dígito do azul em config/brand-visual.ts (#2D6BFF -> #2D6BFE) faz falhar 7 testes em 4 arquivos:
+   foto dourada dos e-mails, desenho da animação (2), gerador (1) e igualdade com o CSS (3). Desfeito em seguida.
+
+4) Texto: scripts/ops/brand-text-proof.ts em refunds.service.ts e observed-refunds.tsx (troca de "sozinha" por brand.alone), contra a main:
+   2 arquivos, 456 textos, 0 diferenças.
+
+5) Não feito: captura de tela pixel a pixel (main x PR). As mudanças de código que chegam ao navegador são só a tinta reserva do BrandLogo (coberta por brand-logo-golden), o desenho da animação (coberto por hero-logo-golden) e o selo e as cores dos e-mails (cobertos pela foto dourada); o CSS e as imagens não foram editados (hash). A captura fica para a revisão, se pedida.

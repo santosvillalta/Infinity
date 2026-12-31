@@ -6,22 +6,31 @@
  *   - public/email/infinity-mark.png (80×50 = 2× de 40×25: selo escuro com o ∞, legível no e-mail claro e no escuro)
  *   - src/components/store/brand-data.ts (os mesmos números que o componente `BrandLogo` desenha)
  * A marca NÃO é redesenhada: só se recompõem os grupos do oficial e se troca o neutro (tinta/cinza) no fundo escuro.
- * Só precisa rodar de novo se a marca mudar:  node scripts/dev/generate-brand-assets.mjs
- * (usa o Chromium do Playwright, o mesmo do E2E; nenhuma dependência nova)
+ * Só precisa rodar de novo se a marca mudar:  pnpm exec tsx scripts/dev/generate-brand-assets.mjs
+ * (as cores e as tintas vêm de `config/brand-visual.ts`; o `tsx` deixa o gerador importar esse arquivo TypeScript.
+ * Usa o Chromium do Playwright, o mesmo do E2E; nenhuma dependência nova.)
+ * Opções: `--out <pasta>` escreve numa pasta (sem tocar o projeto); `--only=text` gera só o que é texto (SVG e `brand-data.ts`), sem abrir navegador.
+ * `config/__tests__/brand-generator.test.ts` roda `--out <pasta temporária> --only=text` e compara com os arquivos do projeto.
  */
 import { chromium } from "@playwright/test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { brandColors, brandTones } from "../../config/brand-visual.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const OUT = join(ROOT, "public", "brand");
-mkdirSync(OUT, { recursive: true }); mkdirSync(join(ROOT, "public", "email"), { recursive: true });
+const args = process.argv.slice(2);
+const outArg = args.indexOf("--out");
+const DEST = outArg >= 0 ? resolve(args[outArg + 1] ?? "") : ROOT;   // onde escrever (a fonte do SVG oficial é sempre a do projeto)
+const ONLY_TEXT = args.includes("--only=text");
+const OUT = join(DEST, "public", "brand");
+mkdirSync(OUT, { recursive: true }); mkdirSync(join(DEST, "public", "email"), { recursive: true }); mkdirSync(join(DEST, "src/components/store"), { recursive: true }); mkdirSync(join(DEST, "src/app"), { recursive: true });
 const src = readFileSync(join(ROOT, "scripts/dev/brand-source/infinity-horizontal-fundo-claro.svg"), "utf8");
 
-const COLORS = { r: "#FF3355", g: "#1FE07A", b: "#2D6BFF" };
-const TONES = { light: { ink: "#0B1220", tech: "#5B6475" }, dark: { ink: "#FFFFFF", tech: "#A9B2C3" } };
-const TOKEN = { "#FF3355": "r", "#1FE07A": "g", "#2D6BFF": "b", "#0B1220": "ink", "#5B6475": "tech" };
+const COLORS = { ...brandColors };
+const TONES = { light: { ...brandTones.light }, dark: { ...brandTones.dark } };
+// cor do SVG oficial → chave do vetor (o oficial usa as mesmas cores e a tinta do fundo claro)
+const TOKEN = { [COLORS.r]: "r", [COLORS.g]: "g", [COLORS.b]: "b", [TONES.light.ink]: "ink", [TONES.light.tech]: "tech" };
 const round = (d) => d.replace(/-?\d+\.\d+/g, (n) => String(Math.round(parseFloat(n) * 1000) / 1000));
 
 // ---- partes do oficial: grupo 0 = símbolo (3 contornos coloridos + 1 de tinta), 1 = "infinity", 2 = "technology"
@@ -60,7 +69,7 @@ function variantSvg(name, tone, size) {
 }
 
 // ---- rasterização com o Chromium: caixa W×H (fundo/raio opcionais) com o logo centralizado na largura `logoW`
-const browser = await chromium.launch();
+const browser = ONLY_TEXT ? null : await chromium.launch();
 async function raster({ w, h, scale = 1, bg = "transparent", radius = 0, logo, logoW }) {
   const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: scale });
   const inner = logo ? variantSvg(logo.name, logo.tone, `width="${logoW}"`) : "";
@@ -76,7 +85,7 @@ try {
   for (const k of Object.keys(VARIANTS)) for (const [tone, suf] of [["light", "claro"], ["dark", "escuro"]]) put(join(OUT, `infinity-${k}-${suf}.svg`), variantSvg(k, tone));
 
   // 2) dados do componente
-  put(join(ROOT, "src/components/store/brand-data.ts"), `/** GERADO por scripts/dev/generate-brand-assets.mjs a partir do SVG oficial da marca (scripts/dev/brand-source). Não editar à mão: rode o gerador. */
+  put(join(DEST, "src/components/store/brand-data.ts"), `/** GERADO por scripts/dev/generate-brand-assets.mjs a partir do SVG oficial da marca (scripts/dev/brand-source). Não editar à mão: rode o gerador. */
 export type BrandTone = "r" | "g" | "b" | "ink" | "tech";
 export type BrandPath = { d: string; c: BrandTone; t?: string; w?: number };
 export const BRAND_COLORS = ${JSON.stringify(COLORS)} as const;
@@ -85,27 +94,28 @@ export type BrandVariantName = ${Object.keys(VARIANTS).map((k) => `"${k}"`).join
 export const BRAND_VARIANTS: Record<BrandVariantName, { viewBox: string; placed: [part: "symbol" | "word" | "tech", x: number, y: number, scale?: number][] }> = ${JSON.stringify(VARIANTS)};
 `);
 
+  if (ONLY_TEXT) { console.log("marca (só texto) gerada em " + DEST); process.exit(0); }
   // 3) ícones: fundo escuro + símbolo na versão escura
   const sym = { name: "simbolo", tone: "dark" };
-  const icon = (size, { radius = 0.22, fill = 0.8 } = {}) => raster({ w: size, h: size, bg: "#0B1220", radius: Math.round(size * radius), logo: sym, logoW: Math.round(size * fill) });
+  const icon = (size, { radius = 0.22, fill = 0.8 } = {}) => raster({ w: size, h: size, bg: TONES.light.ink, radius: Math.round(size * radius), logo: sym, logoW: Math.round(size * fill) });
   const imgs = [[16, await icon(16, { fill: 0.9, radius: 0.2 })], [32, await icon(32, { fill: 0.88, radius: 0.2 })], [48, await icon(48, { fill: 0.86 })]];
   const head = Buffer.alloc(6); head.writeUInt16LE(1, 2); head.writeUInt16LE(imgs.length, 4);   // .ico com PNGs embutidos
   let off = 6 + imgs.length * 16; const dirs = [];
   for (const [s, b] of imgs) { const d = Buffer.alloc(16); d[0] = s; d[1] = s; d.writeUInt16LE(1, 4); d.writeUInt16LE(32, 6); d.writeUInt32LE(b.length, 8); d.writeUInt32LE(off, 12); off += b.length; dirs.push(d); }
-  put(join(ROOT, "src/app/favicon.ico"), Buffer.concat([head, ...dirs, ...imgs.map(([, b]) => b)]));
-  put(join(ROOT, "src/app/icon.png"), await icon(192));
-  put(join(ROOT, "src/app/apple-icon.png"), await icon(180, { radius: 0, fill: 0.74 }));        // o iOS arredonda sozinho
+  put(join(DEST, "src/app/favicon.ico"), Buffer.concat([head, ...dirs, ...imgs.map(([, b]) => b)]));
+  put(join(DEST, "src/app/icon.png"), await icon(192));
+  put(join(DEST, "src/app/apple-icon.png"), await icon(180, { radius: 0, fill: 0.74 }));        // o iOS arredonda sozinho
   put(join(OUT, "icon-192.png"), await icon(192, { radius: 0, fill: 0.62 }));                    // zona segura de ícone "maskable"
   put(join(OUT, "icon-512.png"), await icon(512, { radius: 0, fill: 0.62 }));
   put(join(OUT, "favicon-32.png"), imgs[1][1]);
 
   // 4) selo do e-mail (40×25 a 2×)
-  put(join(ROOT, "public/email/infinity-mark.png"), await raster({ w: 40, h: 25, scale: 2, bg: "#0B1220", radius: 6, logo: sym, logoW: 34 }));
+  put(join(DEST, "public/email/infinity-mark.png"), await raster({ w: 40, h: 25, scale: 2, bg: TONES.light.ink, radius: 6, logo: sym, logoW: 34 }));
 
   // 5) imagem de compartilhamento
-  put(join(OUT, "og-infinity.png"), await raster({ w: 1200, h: 630, bg: "#0B1220", logo: { name: "horizontal", tone: "dark" }, logoW: 760 }));
+  put(join(OUT, "og-infinity.png"), await raster({ w: 1200, h: 630, bg: TONES.light.ink, logo: { name: "horizontal", tone: "dark" }, logoW: 760 }));
 
   // 6) "só o nome" em PNG (assinatura de e-mail, NF): 632×260
   for (const [tone, suf] of [["light", "claro"], ["dark", "escuro"]]) put(join(OUT, `infinity-nome-${suf}.png`), await raster({ w: 158, h: 65, scale: 4, logo: { name: "nome", tone }, logoW: 158 }));
   console.log("marca gerada em public/brand, public/email, src/app e src/components/store/brand-data.ts");
-} finally { await browser.close(); }
+} finally { await browser?.close(); }

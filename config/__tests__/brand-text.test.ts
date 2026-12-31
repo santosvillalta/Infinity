@@ -11,6 +11,7 @@ describe("brand-text — formas da marca (Infinity = os textos que já existiam)
     expect(brand.in).toBe("na Infinity");
     expect(brand.by).toBe("pela Infinity");
     expect(brand.to).toBe("à Infinity");
+    expect(brand.alone).toBe("sozinha");
     expect(brandSlug).toBe("infinity");
   });
   it("frases do painel montadas com a marca saem idênticas às antigas", () => {
@@ -27,5 +28,6 @@ describe("brand-text — formas da marca (Infinity = os textos que já existiam)
   it("marca masculina ganha o artigo certo", () => {
     const f = brandForms({ shortName: "Luminar", article: "o" });
     expect([f.the, f.The, f.with, f.of, f.in, f.by, f.to]).toEqual(["o Luminar", "O Luminar", "com o Luminar", "do Luminar", "no Luminar", "pelo Luminar", "ao Luminar"]);
+    expect(f.alone).toBe("sozinho");   // r309 O1: "O Luminar atualiza sozinho"
   });
 });
