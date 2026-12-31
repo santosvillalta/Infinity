@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { cssColorVars } from "./helpers/css-color-vars";
 
 const ROOT = path.resolve(__dirname, "../..");
 const FILE = path.join(__dirname, "brand-visual-golden.json");
@@ -24,28 +25,6 @@ const hashOf = (rel: string) => {
   if (TEXT.test(rel)) buf = Buffer.from(buf.toString("utf8").replace(/\r\n/g, "\n"));
   return `${buf.length}:${createHash("sha256").update(buf).digest("hex")}`;
 };
-
-/** Variáveis de cor do CSS por bloco: `{ "<seletor> | <@media>": { "--nome": "valor" } }`. Lê só o que importa (sem interpretar o resto do CSS). */
-export function cssColorVars(css: string): Record<string, Record<string, string>> {
-  const out: Record<string, Record<string, string>> = {};
-  const stack: string[] = [];
-  let buf = "";
-  for (let i = 0; i < css.length; i++) {
-    const ch = css[i]!;
-    if (ch === "/" && css[i + 1] === "*") { const end = css.indexOf("*/", i + 2); i = end < 0 ? css.length : end + 1; continue; }
-    if (ch === "{") { stack.push(buf.trim().replace(/\s+/g, " ")); buf = ""; continue; }
-    if (ch === "}") { takeDecls(); stack.pop(); buf = ""; continue; }
-    if (ch === ";") { takeDecls(); buf = ""; continue; }
-    buf += ch;
-  }
-  function takeDecls() {
-    const m = /^\s*(--(?:st|ad|brand)[a-z0-9-]*)\s*:\s*([\s\S]+?)\s*$/.exec(buf);
-    if (!m) return;
-    const key = stack.length ? stack.join(" | ") : "(raiz)";
-    (out[key] ??= {})[m[1]!] = m[2]!.replace(/\s+/g, " ");
-  }
-  return out;
-}
 
 function now() {
   const files = Object.fromEntries(brandFiles().map((f) => [f, hashOf(f)]));

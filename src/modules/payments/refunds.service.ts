@@ -32,7 +32,7 @@ import { brand } from "@config/brand-text";
 type Tx = Prisma.TransactionClient;
 
 // ============================================================================ A-10 — Checkout Pro: estorno só no painel
-export const CHECKOUT_PRO_REFUND_MESSAGE = `Pagamento do Checkout Pro: o estorno é feito só no painel do Mercado Pago. ${brand.The} atualiza sozinha — nada foi estornado aqui.`;
+export const CHECKOUT_PRO_REFUND_MESSAGE = `Pagamento do Checkout Pro: o estorno é feito só no painel do Mercado Pago. ${brand.The} atualiza ${brand.alone} — nada foi estornado aqui.`;
 type RefundChannel = "provider_panel" | "infinity";
 let refundChannelOverride: RefundChannel | null = null;
 /** Testes: simula a reversão deliberada (`checkoutProConfig.refundChannel = "infinity"`) sem mudar a configuração. Nunca em produção. */
