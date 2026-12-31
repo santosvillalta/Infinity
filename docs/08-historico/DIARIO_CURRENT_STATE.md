@@ -400,3 +400,7 @@ PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 
 
 - Carrinho com a rede falhando (r296): a gravação perdida na saída avisa; avançar sem internet não troca o carrinho pela página de erro; o número antigo fica coberto desde a conferência. A ordem trocada na saída (rara) ficou só registrada no R-243. Depois da r306: o aviso também continua quando a releitura passa de 15 s e a página recarrega.
 - Código de barras repetido no painel: criação e edição dizem de qual produto é.
+
+## 30/12/2026: ficha do cliente (R-223, PR B, Arq 56)
+
+Entrou em PR: `/admin/clientes/[id]`, só leitura e só da Administração, aberta pelo nome na lista, com totais, pedidos, produtos, contato, interesse, relacionamento, como chegou, conta e linha do tempo. Sem migration. Achado: o formulário de orçamento liga o pedido à conta só pelo e-mail digitado, então a ficha marca isso.

@@ -4,6 +4,7 @@
  * confirmar o e-mail, empresa, visitante que comprou sem conta, recorrente, sumido, estornado, excluído. Pedidos nascem pelo checkout real
  * (placeOrder); o pagamento e as datas são ajustados direto no banco (dado de teste, como prepare-accounts.ts).
  */
+import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import { assertNotProduction } from "@/lib/runtime-guard";
 import * as Cart from "@/modules/cart/cart.service";
@@ -33,11 +34,29 @@ const PERFIS: Perfil[] = [
 ];
 const email = (p: Perfil) => `${p.nome.normalize("NFD").replace(/[^a-zA-Z ]/g, "").toLowerCase().trim().replace(/ +/g, ".")}@exemplo.test`;
 
+/** Ficha do cliente (R-223, PR B): orçamento, carrinho, atendimento, pergunta, avaliação e troca de UM cliente de exemplo. Roda uma vez só. */
+async function ficha() {
+  const c = await db.customer.findUniqueOrThrow({ where: { email: email(PERFIS.find((p) => p.nome === "Painéis Modelo")!) } });
+  if (await db.supportCase.count({ where: { customerId: c.id } })) return;
+  const order = await db.order.findFirstOrThrow({ where: { customerId: c.id }, orderBy: { placedAt: "desc" }, include: { items: true } });
+  const productId = order.items[0]!.productId;
+  const offer = await db.productOffer.findUniqueOrThrow({ where: { productId_packQty: { productId, packQty: 100 } } });
+  const who = { name: c.name, phone: c.phone ?? "", email: c.email };
+  await db.quote.create({ data: { ...who, customerId: c.id, createdAt: ago(15), maintenance: { create: { brand: "Marca Exemplo", panelModel: "Modelo P3" } } } });
+  await db.supportCase.create({ data: { customerId: c.id, category: "delivery", subject: "Assunto de exemplo", createdAt: ago(6), waitingSince: ago(6) } });
+  await db.productQuestion.create({ data: { productId, customerId: c.id, body: "Pergunta de exemplo?", createKey: randomUUID(), createdAt: ago(20), updatedAt: ago(20) } });
+  await db.productReview.create({ data: { productId, customerId: c.id, rating: 5, displayName: "Cliente", deliveredAt: ago(12), createKey: randomUUID(), createdAt: ago(5), updatedAt: ago(5) } });
+  await db.afterSalesRequest.create({ data: { orderId: order.id, customerId: c.id, type: "return", reason: "other", createdAt: ago(4) } });
+  const cart = await db.cart.create({ data: { customerId: c.id, sessionToken: Cart.newCartToken(), expiresAt: ago(-7) } });
+  await db.cartItem.create({ data: { cartId: cart.id, productId, offerId: offer.id, quantity: 2 } });
+  console.log("dados da ficha de exemplo criados");
+}
+
 async function main() {
   assertNotProduction("scripts/e2e/prepare-customers.ts");
   const dbName = new URL((process.env.DATABASE_URL ?? "").replace(/^postgres(ql)?:/, "http:")).pathname.slice(1);
   if (!dbName.endsWith("_test")) throw new Error(`Recusado: "${dbName}" não é um banco _test.`);
-  if (await db.customer.findUnique({ where: { email: email(PERFIS[0]!) } })) { console.log("clientes de exemplo já existem"); return db.$disconnect(); }
+  if (await db.customer.findUnique({ where: { email: email(PERFIS[0]!) } })) { console.log("clientes de exemplo já existem"); await ficha(); return db.$disconnect(); }
   const pix = await db.product.findUniqueOrThrow({ where: { sku: "PIX-P39-OUT" } });
   const off = await db.productOffer.findUniqueOrThrow({ where: { productId_packQty: { productId: pix.id, packQty: 100 } } });
   for (const [i, p] of PERFIS.entries()) {
@@ -62,6 +81,7 @@ async function main() {
     if (p.excluido) await db.customer.update({ where: { id: c.id }, data: { deletedAt: new Date(), email: `excluido-${i}@exemplo.test`, name: "Excluído", phone: null } });
   }
   console.log(`${PERFIS.length} clientes de exemplo criados`);
+  await ficha();
   await db.$disconnect();
 }
 main().catch((e) => { console.error(e); process.exit(1); });

@@ -1,0 +1,2 @@
+tests/e2e/clientes-ficha.spec.ts + tests/e2e/clientes-lista.spec.ts, build de produção local, banco _test com dados de exemplo
+14 passed (inclui fotos computador e celular, claro e escuro; guardadas fora do repositório)

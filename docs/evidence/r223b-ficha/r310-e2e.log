@@ -1,0 +1,2 @@
+tests/e2e/clientes-ficha.spec.ts + tests/e2e/clientes-lista.spec.ts depois dos acertos da r310, build de produção local, dados de exemplo
+14 passed
