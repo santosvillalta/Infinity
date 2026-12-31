@@ -44,7 +44,15 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
       await quadro.getByRole("button", { name: "Remover caixa 2" }).click();
       await expect(quadro.getByRole("status")).toBeEmpty();
 
-      await quadro.getByRole("button", { name: "Ver preços" }).click();
+      // B2 da r314: consultar pelo teclado não perde o lugar (nem com Enter no campo, nem no botão)
+      const ver = quadro.getByRole("button", { name: "Ver preços" });
+      await ver.press("Enter");
+      await expect(quadro.getByRole("status")).not.toBeEmpty();
+      await expect(ver).toBeFocused();
+      const peso = quadro.getByLabel("Peso (g)");
+      await peso.press("Enter");
+      await expect(ver).toBeVisible();
+      await expect(peso).toBeFocused();
       if (FAKE) {
         await expect(quadro.getByRole("list", { name: "Preços por serviço" }).getByRole("listitem")).toHaveCount(3);
         await expect(quadro.getByText(/O cliente pagou R\$/)).toBeVisible();

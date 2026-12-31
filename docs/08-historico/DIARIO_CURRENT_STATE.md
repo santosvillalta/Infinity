@@ -402,3 +402,9 @@ PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 
 - Código de barras repetido no painel: criação e edição dizem de qual produto é.
 
 - **30/12/2026 — R-237 P3 (Arq 56):** preço real do envio no pedido (`PRECO_DO_ENVIO_NO_PEDIDO.md`). Só consulta, pelo adaptador do Melhor Envio direto (nunca `quoteShipping`); o adaptador passou a dizer o motivo da falha e o checkout recebe o mesmo de antes. Sem migration. Prévia com transportadora falsa (`scripts/e2e/fake-melhorenvio.cjs`).
+
+## 31/12/2026 — R-237 P3: acertos da r314 (Arq 56)
+
+Frete com parte paga pela loja não conta mais o mesmo dinheiro duas vezes ("já ia pagar" no topo; previsto separado do que passa dele
+na linha); caixa acima do limite diz o limite; o foco do teclado fica no botão; preço vazio do Melhor Envio descarta a opção em vez de
+virar R$ 0,00; contador de consultas com prefixo próprio. Provas em `docs/evidence/r237-p3/r314-*.log`.

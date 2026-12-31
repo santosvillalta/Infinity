@@ -73,7 +73,9 @@ export class MelhorEnvioProvider implements ShippingProvider {
       }
       const data = (await res.json()) as ApiService[];
       if (!Array.isArray(data)) return no("no_response");
-      const options = data.filter((s) => !s.error && (s.price ?? s.custom_price) != null).map((s) => {
+      // preço vazio ou que não é número descarta a opção (nunca vira R$ 0,00); "0" de verdade segue aceito
+      const priced = (v: unknown) => (typeof v === "number" || (typeof v === "string" && v.trim() !== "")) && Number.isFinite(Number(v));
+      const options = data.filter((s) => !s.error && priced(s.custom_price ?? s.price)).map((s) => {
         const price = Number(s.custom_price ?? s.price);
         const eta = s.custom_delivery_time ?? s.delivery_time ?? null;
         return {

@@ -13,7 +13,7 @@ import { shippingHold } from "@/modules/orders/orders.service";
 import { openStockExceptionFor } from "@/modules/payments/payment-exceptions.service";
 import { canPrepareShipment } from "@/modules/orders/shipment-prep";
 import { isStorePickupOrder } from "@/modules/orders/shipment-label-data";
-import { comparedToPaid, paidSentence, parseBoxes, splitDeclared, type Chosen, type Compared } from "./label-price";
+import { comparedToPaid, paidSentence, parseBoxes, plannedByStore, splitDeclared, type Chosen, type Compared } from "./label-price";
 import { getOriginZip } from "./shipping.service";
 
 export type LabelPriceOption = { serviceCode: string; name: string; etaDays: number | null; priceCents: number; chosen: boolean; compared: Compared | null };
@@ -30,7 +30,8 @@ const MESSAGES: Record<QuoteFailure, string> = {
 const fail = (message: string): LabelPriceResult => ({ ok: false, message });
 
 const limiter = createRateLimiter({ max: 20, windowMs: 10 * 60_000 });
-export const resetLabelPriceLimit = (userId: string) => limiter.reset(userId);   // testes
+const limitKey = (userId: string) => `preco-envio:${userId}`;
+export const resetLabelPriceLimit = (userId: string) => limiter.reset(limitKey(userId));   // testes
 
 type Provider = Pick<MelhorEnvioProvider, "isConfigured" | "quoteDetailed">;
 
@@ -58,7 +59,7 @@ export async function quoteLabelPrice(user: SessionUser, rawOrderId: unknown, ra
 
   const provider = deps.provider?.() ?? new MelhorEnvioProvider();
   if (!provider.isConfigured()) return fail(NOT_CONNECTED);
-  if (!limiter.hit(user.id).allowed) return fail("Muitas consultas seguidas. Aguarde alguns minutos.");
+  if (!limiter.hit(limitKey(user.id)).allowed) return fail("Muitas consultas seguidas. Aguarde alguns minutos.");
 
   const declaredCents = order.items.reduce((s, i) => s + i.totalCents, 0);
   const shares = splitDeclared(declaredCents, parsed.boxes.length);
@@ -71,7 +72,7 @@ export async function quoteLabelPrice(user: SessionUser, rawOrderId: unknown, ra
   const comparable = chosen?.priceStatus !== "not_quoted";
   const options = [...result.options].sort((a, b) => a.priceCents - b.priceCents).map((o) => ({
     serviceCode: o.serviceCode, name: o.displayName, etaDays: o.etaDays, priceCents: o.priceCents, chosen: o.serviceCode === chosenCode,
-    compared: comparable ? comparedToPaid(order.shippingCents, o.priceCents) : null,
+    compared: comparable ? comparedToPaid(order.shippingCents, o.priceCents, plannedByStore(chosen)) : null,
   }));
   options.sort((a, b) => Number(b.chosen) - Number(a.chosen));
   return { ok: true, paidSentence: paidSentence(order.shippingCents, chosen), options, declaredCents, at: (deps.now ?? new Date()).toISOString(),

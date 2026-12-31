@@ -97,3 +97,15 @@ describe("consulta do preço do envio", () => {
     expect(calls).toHaveLength(20);
   });
 });
+
+describe("M1 da r314: parte do frete paga pela loja", () => {
+  it("cliente + loja = preço da etiqueta: o previsto aparece separado do que passa dele", async () => {
+    const o = await db.order.findUniqueOrThrow({ where: { id: orderId } });
+    await set({ status: "paid", shippingCents: 930, totalCents: o.totalCents - o.shippingCents + 930,
+      shippingSelected: { provider: "melhorenvio", serviceCode: "1", displayName: "Correios PAC", priceStatus: "quoted", storeSubsidyCents: 1500 } });
+    const r = await quote();
+    if (!r.ok) throw new Error(r.message);
+    expect(r.paidSentence.replace(/\s/g, " ")).toBe("O cliente pagou R$ 9,30 de frete e escolheu Correios PAC. A loja já ia pagar R$ 15,00 desse frete.");
+    expect(r.options.map((x) => x.compared?.text.replace(/\s/g, " "))).toEqual(["a loja paga R$ 15,00, como previsto", "R$ 14,60 além do previsto"]);
+  });
+});

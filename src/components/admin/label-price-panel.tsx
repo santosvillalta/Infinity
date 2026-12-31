@@ -1,5 +1,5 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { input } from "@/components/admin/ui";
 import { cn } from "@/components/admin/ui/cn";
 import { formatBRL } from "@/lib/money";
@@ -10,8 +10,8 @@ import type { LabelPriceResult } from "@/modules/shipping/label-price.service";
  * Quadro "Preço do envio no Melhor Envio" (R-237 P3 — docs/03-funcionalidades/PRECO_DO_ENVIO_NO_PEDIDO.md). Só consulta, só no clique:
  * o servidor confere o pedido e a permissão de novo; o que se digita aqui não é gravado.
  */
-const btn = "inline-flex min-h-11 items-center justify-center rounded-md border border-current px-3 text-sm font-semibold disabled:opacity-40";
-const btnMain = "inline-flex min-h-11 items-center justify-center rounded-md bg-slate-900 px-4 text-sm font-semibold text-white disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900";
+const btn = "inline-flex min-h-11 items-center justify-center rounded-md border border-current px-3 text-sm font-semibold aria-disabled:opacity-40";
+const btnMain = "inline-flex min-h-11 items-center justify-center rounded-md bg-slate-900 px-4 text-sm font-semibold text-white aria-disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900";
 const FIELDS = [["weight", "Peso (g)", "numeric"], ["height", "Altura (cm)", "decimal"], ["width", "Largura (cm)", "decimal"], ["length", "Comprimento (cm)", "decimal"]] as const;
 const TONE = { worse: "text-red-800 dark:text-red-300", better: "text-emerald-800 dark:text-emerald-300", even: "" } as const;
 const warn = "rounded-md border border-amber-500 bg-amber-50 p-2 text-sm text-amber-950 dark:bg-amber-950/40 dark:text-amber-100";
@@ -24,10 +24,17 @@ export function LabelPricePanel({ orderId, suggestion, missing, quote }: {
   const [result, setResult] = useState<LabelPriceResult | null>(null);
   const [pending, start] = useTransition();
   const change = (next: BoxFields[]) => { setBoxes(next); setResult(null); };   // preço velho não fica ao lado de caixa nova
-  const ask = () => start(async () => {
-    try { setResult(await quote(orderId, boxes)); }
-    catch { setResult({ ok: false, message: "A consulta não voltou. Nada foi comprado. Tente de novo." }); }
-  });
+  // nada é desligado durante a consulta (o teclado perderia o lugar): quem segura o segundo clique é esta trava
+  const busy = useRef(false);
+  const ask = () => {
+    if (busy.current) return;
+    busy.current = true;
+    start(async () => {
+      try { setResult(await quote(orderId, boxes)); }
+      catch { setResult({ ok: false, message: "A consulta não voltou. Nada foi comprado. Tente de novo." }); }
+      finally { busy.current = false; }
+    });
+  };
 
   return (
     <section aria-labelledby="preco-envio-titulo" className="mb-4 rounded-lg border border-slate-300 p-3 dark:border-slate-700">
@@ -37,22 +44,22 @@ export function LabelPricePanel({ orderId, suggestion, missing, quote }: {
       <p className="text-xs opacity-80">{suggestion.weight ? "Preenchido com a soma dos itens (caixas empilhadas). " : ""}Meça e pese a caixa já fechada e arredonde um pouco para cima.</p>
       {missing.map((name) => <p key={name} className={cn(warn, "mt-2")}>Faltam peso e medidas de “{name}”. Meça a caixa fechada e digite abaixo.</p>)}
 
-      <form onSubmit={(e) => { e.preventDefault(); if (!pending) ask(); }}>
+      <form onSubmit={(e) => { e.preventDefault(); ask(); }}>
         {boxes.map((b, n) => (
           <fieldset key={n} className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-4">
             <legend className={boxes.length > 1 ? "mb-1 text-sm font-semibold" : "sr-only"}>Caixa {n + 1}</legend>
             {FIELDS.map(([key, label, mode]) => (
               <label key={key} className="text-xs">{label}
-                <input inputMode={mode} autoComplete="off" value={b[key]} disabled={pending} className={input}
+                <input inputMode={mode} autoComplete="off" value={b[key]} readOnly={pending} className={input}
                   onChange={(e) => change(boxes.map((x, i) => (i === n ? { ...x, [key]: e.target.value } : x)))} /></label>
             ))}
-            {boxes.length > 1 && <button type="button" className={cn(btn, "col-span-2 justify-self-start md:col-span-4")} disabled={pending}
-              onClick={() => change(boxes.filter((_, i) => i !== n))}>Remover caixa {n + 1}</button>}
+            {boxes.length > 1 && <button type="button" className={cn(btn, "col-span-2 justify-self-start md:col-span-4")} aria-disabled={pending || undefined}
+              onClick={() => { if (!busy.current) change(boxes.filter((_, i) => i !== n)); }}>Remover caixa {n + 1}</button>}
           </fieldset>
         ))}
         <div className="mt-3 grid gap-2 sm:flex">
-          <button type="submit" className={btnMain} disabled={pending}>{pending ? "Consultando…" : "Ver preços"}</button>
-          {boxes.length < MAX_BOXES && <button type="button" className={btn} disabled={pending} onClick={() => change([...boxes, { ...EMPTY_BOX }])}>+ Outra caixa</button>}
+          <button type="submit" className={btnMain} aria-disabled={pending || undefined}>{pending ? "Consultando…" : "Ver preços"}</button>
+          {boxes.length < MAX_BOXES && <button type="button" className={btn} aria-disabled={pending || undefined} onClick={() => { if (!busy.current) change([...boxes, { ...EMPTY_BOX }]); }}>+ Outra caixa</button>}
         </div>
       </form>
 
@@ -62,7 +69,7 @@ export function LabelPricePanel({ orderId, suggestion, missing, quote }: {
           <p className="text-sm font-semibold">{result.paidSentence}</p>
           {result.chosenMissing && <p className={cn(warn, "mt-2")}>O serviço que o cliente escolheu não apareceu para esta caixa.</p>}
           <div aria-hidden="true" className="mt-2 hidden grid-cols-[2fr_1fr_1fr_2fr] gap-3 border-b border-slate-300 px-2 py-1 text-xs font-semibold uppercase opacity-70 md:grid dark:border-slate-700">
-            <span>Serviço</span><span>Prazo da transportadora</span><span className="text-right">Preço</span><span className="text-right">Contra o que o cliente pagou</span>
+            <span>Serviço</span><span>Prazo da transportadora</span><span className="text-right">Preço</span><span className="text-right">Para a loja</span>
           </div>
           <ul aria-label="Preços por serviço" className="mt-2 grid gap-2 md:mt-0 md:gap-0">
             {result.options.map((o) => (

@@ -12,7 +12,13 @@ Remetente e compra da etiqueta ficam para depois (a compra será com nota fiscal
   Peso e medidas vêm de `offerPackage`, a mesma regra do frete. Item sem cadastro: campos vazios e aviso. Até 10 caixas.
 - **Ver preços** chama o adaptador do Melhor Envio **direto** (`quoteDetailed`), nunca `quoteShipping`: este aplica frete grátis, cai na
   tabela própria quando o Melhor Envio falha e guarda o resultado, e aqui cada uma das três daria preço falso.
-- Cada serviço mostra prazo, preço e a diferença para o frete que o cliente pagou; o escolhido no checkout vem marcado.
+- Cada serviço mostra prazo, preço e quanto é para a loja; o escolhido no checkout vem marcado.
+- **Sem parte da loja:** a linha compara com o frete que o cliente pagou ("a loja paga … a mais", "sobra …").
+- **Com parte da loja** (frete grátis com teto, ou cupom de frete): o topo diz "A loja já ia pagar …" e a linha separa o previsto do que
+  passa dele ("como previsto", "… além do previsto", "sobram … do previsto"). Cliente + loja = preço da etiqueta (r314).
+- Caixa acima de 200 kg ou de 300 cm numa medida: a tela diz o limite e pede para dividir em mais caixas.
+- Preço vazio ou que não é número na resposta descarta a opção (vale também para o checkout); preço "0" de verdade continua aceito,
+  como antes.
 
 ## O que sai da loja e o que fica
 Vão ao Melhor Envio só: CEP de origem, CEP de destino, peso, medidas e o valor dos itens como valor declarado. Nenhum nome, documento,
@@ -27,13 +33,14 @@ alerta de operação).
 | Nenhum serviço, ou a caixa/CEP não é aceito | "Nenhum serviço atende esta caixa neste CEP. Confira o peso e as medidas." |
 | Serviço do cliente não veio | frase própria; os outros aparecem |
 | Pedido mudou (cancelamento, retirada, entrega) com a tela aberta | a consulta é recusada no servidor, sem chamar o Melhor Envio |
-| Clique repetido | o botão trava; no máximo 20 consultas a cada 10 minutos por pessoa |
+| Clique repetido | o segundo clique é ignorado (o botão segue com o foco do teclado); no máximo 20 consultas a cada 10 minutos por pessoa |
 | Acesso sem permissão | recusado no servidor |
 
 ## Riscos e volta
 - O preço da compra pode ser diferente do da consulta: a tela diz isso.
 - Caixa medida errada dá preço errado: a tela pede para medir a caixa fechada.
-- Não mexe em dinheiro, pedido, estoque nem no checkout: `quote()` do adaptador devolve o mesmo de antes (com teste).
+- Não mexe em dinheiro, pedido, estoque nem no checkout: `quote()` do adaptador devolve o mesmo de antes (com teste); a única diferença é
+  que opção com preço vazio deixa de aparecer como R$ 0,00.
 - **Volta:** reverter o PR. Não há migration nem dado gravado.
 
 ## Testes
