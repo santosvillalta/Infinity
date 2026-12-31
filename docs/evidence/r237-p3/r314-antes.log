@@ -1,0 +1,27 @@
+r314 — antes da correção (unidade): os testes novos falham; os de preço válido já passam (mesmo resultado de antes).
+   × comparação com o que o cliente pagou > frase do topo: pago, grátis, a combinar e com parte do frete paga pela loja 12ms
+   × M1 da r314: com parte do frete paga pela loja, o mesmo dinheiro não é contado duas vezes > o que a loja já ia pagar: o frete grátis com teto e, com cupom de frete, o resto cotado 1ms
+   × M1 da r314: com parte do frete paga pela loja, o mesmo dinheiro não é contado duas vezes > parte pela loja, mesmo preço 1ms
+   × M1 da r314: com parte do frete paga pela loja, o mesmo dinheiro não é contado duas vezes > parte pela loja, mais cara 1ms
+   × M1 da r314: com parte do frete paga pela loja, o mesmo dinheiro não é contado duas vezes > parte pela loja, mais barata 0ms
+   × M1 da r314: com parte do frete paga pela loja, o mesmo dinheiro não é contado duas vezes > parte pela loja, abaixo do que o cliente pagou 1ms
+   × M1 da r314: com parte do frete paga pela loja, o mesmo dinheiro não é contado duas vezes > frete grátis total, mesmo preço 1ms
+   × M1 da r314: com parte do frete paga pela loja, o mesmo dinheiro não é contado duas vezes > frete grátis total, mais cara 1ms
+   × M1 da r314: com parte do frete paga pela loja, o mesmo dinheiro não é contado duas vezes > cupom de frete grátis, mais barata 2ms
+   × M1 da r314: com parte do frete paga pela loja, o mesmo dinheiro não é contado duas vezes > sem parte da loja, mais cara 1ms
+   × M1 da r314: com parte do frete paga pela loja, o mesmo dinheiro não é contado duas vezes > sem parte da loja, mais barata 0ms
+   × M1 da r314: com parte do frete paga pela loja, o mesmo dinheiro não é contado duas vezes > sem parte da loja, igual 0ms
+   × B1 da r314: caixa acima do limite diz o limite > { weight: '250000' } 5ms
+   × B1 da r314: caixa acima do limite diz o limite > { height: '400' } 1ms
+   × B1 da r314: caixa acima do limite diz o limite > { width: '300,1' } 1ms
+   × B1 da r314: caixa acima do limite diz o limite > { length: '1200' } 1ms
+   × B1 da r314: caixa acima do limite diz o limite > { weight: '1000000' } 1ms
+   × B1 da r314: caixa acima do limite diz o limite > diz qual caixa; o que só está mal escrito continua pedindo para preencher 2ms
+   × O1 da r314: preço vazio ou que não é número nunca vira R$ 0,00 > descartada: { price: '' } 7ms
+   × O1 da r314: preço vazio ou que não é número nunca vira R$ 0,00 > descartada: { custom_price: '' } 1ms
+   × O1 da r314: preço vazio ou que não é número nunca vira R$ 0,00 > descartada: { price: '  ' } 1ms
+   × O1 da r314: preço vazio ou que não é número nunca vira R$ 0,00 > descartada: { custom_price: '', price: '24.30' } 1ms
+   × O1 da r314: preço vazio ou que não é número nunca vira R$ 0,00 > descartada: { price: false } 2ms
+   × O1 da r314: preço vazio ou que não é número nunca vira R$ 0,00 > descartada: { price: [] } 1ms
+ Test Files  1 failed (1)
+      Tests  24 failed | 27 passed (51)

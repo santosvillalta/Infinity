@@ -1,0 +1,9 @@
+r314 — depois.
+[unidade src+config] (a falha é o gerador da marca, já na main: fim de linha no Windows)
+ Test Files  1 failed | 268 passed (269)
+      Tests  1 failed | 3012 passed | 102 skipped (3115)
+[banco r237-p3]
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+[navegador preco-do-envio, computador e celular, transportadora falsa]
+  4 passed (23.6s)

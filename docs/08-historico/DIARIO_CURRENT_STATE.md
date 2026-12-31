@@ -401,6 +401,14 @@ PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 
 - Carrinho com a rede falhando (r296): a gravação perdida na saída avisa; avançar sem internet não troca o carrinho pela página de erro; o número antigo fica coberto desde a conferência. A ordem trocada na saída (rara) ficou só registrada no R-243. Depois da r306: o aviso também continua quando a releitura passa de 15 s e a página recarrega.
 - Código de barras repetido no painel: criação e edição dizem de qual produto é.
 
+- **30/12/2026 — R-237 P3 (Arq 56):** preço real do envio no pedido (`PRECO_DO_ENVIO_NO_PEDIDO.md`). Só consulta, pelo adaptador do Melhor Envio direto (nunca `quoteShipping`); o adaptador passou a dizer o motivo da falha e o checkout recebe o mesmo de antes. Sem migration. Prévia com transportadora falsa (`scripts/e2e/fake-melhorenvio.cjs`).
+
+## 31/12/2026 — R-237 P3: acertos da r314 (Arq 56)
+
+Frete com parte paga pela loja não conta mais o mesmo dinheiro duas vezes ("já ia pagar" no topo; previsto separado do que passa dele
+na linha); caixa acima do limite diz o limite; o foco do teclado fica no botão; preço vazio do Melhor Envio descarta a opção em vez de
+virar R$ 0,00; contador de consultas com prefixo próprio. Provas em `docs/evidence/r237-p3/r314-*.log`.
+
 ## Frete grátis só na entrega mais barata (Arq 43, 31/12)
 
 - Pedido e desenho aprovados pelo dono em 31/12: no painel (Frete › Frete grátis) nova escolha "Onde a loja ajuda" — "Pela entrega mais barata" (a mesma ajuda, o menor entre o preço da mais barata e o teto, sai de todas as entregas; só a mais barata fica grátis) ou "Em todas as entregas" (o R-190 de sempre). Sem escolha gravada vale "Em todas": instalar não muda nada. Configuração nova `shipping.free_shipping_mode` (sem migration); valor estranho gravado = "mais barata" (a loja paga menos), com log. A conta fica só em `applyFreeShipping`; mesmo código de confirmação e mesmo histórico de "Salvar frete grátis". Documento: `docs/03-funcionalidades/FRETE_GRATIS_MAIS_BARATA.md`. Revisão financeira exigida.

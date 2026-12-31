@@ -1,0 +1,7 @@
+Depois de trazer a main 1030159e (#292). Unidade inteira de src/ e config/ (vitest run src config):
+ FAIL  config/__tests__/brand-generator.test.ts > gerador da marca (pasta temporária, só texto) > reproduz os SVG e o brand-data.ts do projeto, byte a byte
+ Test Files  1 failed | 268 passed (269)
+      Tests  1 failed | 2978 passed | 102 skipped (3081)
+A falha é do teste do gerador da marca (#292) só neste PC Windows (quebra de linha CRLF no arquivo gerado); este PR não toca a marca.
+
+Navegador, build local: preco-do-envio com transportadora falsa 4/4; preco-do-envio + copiar-dados-envio sem chave nenhuma 10/10.
