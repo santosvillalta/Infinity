@@ -74,7 +74,8 @@ describe("Frete — um exemplo em cada campo, com texto simples e verdadeiro", (
     for (const ex of ['placeholder="Motoboy SP"', 'placeholder="150,00"', 'placeholder="30,00"', 'placeholder="01000-000"', 'placeholder="05999-999"', 'placeholder="5"', 'placeholder="20,00"', 'placeholder="1"']) expect(page).toContain(ex);
   });
   it("texto verdadeiro: vale a faixa cadastrada primeiro (não 'a mais barata') e o frete grátis é 'a partir de' (>=)", () => {
-    expect(page).not.toMatch(/mais barata/);
+    // só a seção da TABELA: a seção "Frete grátis" tem a escolha "Pela entrega mais barata" (docs/03-funcionalidades/FRETE_GRATIS_MAIS_BARATA.md), que é outra coisa
+    expect(page.slice(pos('<Section title="3. Tabela própria'), pos('<Section title="4. Testar frete"'))).not.toMatch(/mais barata/);
     expect(page).toMatch(/vale a que foi cadastrada primeiro/);
     expect(page).not.toMatch(/Frete grátis acima de/);
     expect(page).toMatch(/Frete grátis a partir de \(R\$\)/);

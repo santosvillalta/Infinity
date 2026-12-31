@@ -56,7 +56,8 @@ export async function saveFreeShippingAction(fd: FormData) {
     const free = String(fd.get("freeAbove") ?? "").trim();
     const cap = String(fd.get("cap") ?? "").trim();
     if (!cap) return { error: "Informe quanto a loja paga do frete (0 = a loja não paga nada)." };
-    await S.setFreeShipping(u, { freeAboveCents: free ? fromDecimal(free) : null, capCents: fromDecimal(cap) });
+    // "onde a loja ajuda": formulário aberto antes da atualização não manda o campo → a escolha gravada fica como está (o serviço recusa valor fora das duas opções)
+    await S.setFreeShipping(u, { freeAboveCents: free ? fromDecimal(free) : null, capCents: fromDecimal(cap), mode: fd.has("mode") ? String(fd.get("mode")) : undefined });
   });
   done(r, "Frete grátis salvo.", "#frete-gratis");
 }
