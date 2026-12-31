@@ -74,6 +74,19 @@ se perdeu só está na memória. Passa a ser: antes de recarregar, o aviso que e
 como **o que foi pedido**, e comparado com o carrinho já recarregado (assim não há aviso de gravação que valeu). E não recarrega se a releitura
 terminou enquanto se perguntava ao servidor. Nada muda em preço, estoque, limite ou pedido. Volta: reverter o PR.
 
+## Aviso guardado (B1 da r308, 31/12) — impacto e volta (escrito antes do código)
+
+O aviso "Não foi possível atualizar o carrinho" atravessa a recarga guardado no navegador. Ele podia voltar quando já não valia:
+peça removida (a remoção valeu) e comprada de novo na mesma aba, ou aviso que a pessoa já tinha tirado da tela.
+
+Passa a ser: na recarga, guarda só o aviso que está **na tela**; ao abrir o carrinho, apaga o que for de peça que não está nele (também
+quando ele abre vazio); e o que fica guardado vale **10 minutos**, como o aviso de estoque. Nada muda em quantidade, preço, estoque,
+pedido ou no servidor. Risco: um aviso que valia deixar de aparecer depois de 10 minutos; o número na tela é sempre o da loja.
+Volta: reverter o commit (sem banco).
+
+**Limite conhecido (O1 da r308).** Se a loja responde à pergunta "você está aí?" e a rede cai logo em seguida, a releitura falha, a
+página recarrega sozinha e o aviso pode não aparecer. O número mostrado depois é o do banco.
+
 ## Testes (antes e depois)
 
 - Regra da fila (unidade): junta cliques, uma por vez, recusa, sem resposta, várias linhas, remover.

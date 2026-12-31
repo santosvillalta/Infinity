@@ -49,9 +49,25 @@ export function SiteHeader({ name, cartCount, whatsappUrl, categories, account }
   const navHint = useSyncExternalStore(subscribeNavSection, getNavSectionHint, () => null);
   const [open, setOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
+  const categoryRow = useRef<HTMLElement>(null);
   const cartLabel = cartCount > 0 ? `Carrinho, ${cartCount} ${cartCount === 1 ? "item" : "itens"}` : "Carrinho, vazio";
 
   useEffect(() => { setOpen(false); }, [pathname]);
+  // A linha de categorias não mostra barra de rolagem: a roda do mouse a anda para o lado; na ponta, a página volta a rolar.
+  useEffect(() => {
+    const row = categoryRow.current;
+    if (!row) return;
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;   // zoom e gesto para o lado: o navegador já faz
+      const max = row.scrollWidth - row.clientWidth;
+      const next = Math.min(max, Math.max(0, row.scrollLeft + e.deltaY * (e.deltaMode === 1 ? 16 : 1)));
+      if (Math.abs(next - row.scrollLeft) < 1) return;
+      e.preventDefault();
+      row.scrollLeft = next;
+    };
+    row.addEventListener("wheel", onWheel, { passive: false });
+    return () => row.removeEventListener("wheel", onWheel);
+  }, [pathname, categories.length]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); menuButton.current?.focus(); } };
@@ -115,7 +131,7 @@ export function SiteHeader({ name, cartCount, whatsappUrl, categories, account }
     {/* Celular e tablet: busca sempre visível, sem precisar abrir nada. */}
     <div className="mx-auto max-w-7xl px-3 pb-3 md:px-6 lg:hidden"><SearchCombobox inputId="busca-celular" /></div>
 
-    {categories.length > 0 && <nav aria-label="Categorias" className="mx-auto hidden max-w-7xl gap-6 overflow-x-auto px-8 pb-2.5 text-sm lg:flex">
+    {categories.length > 0 && <nav ref={categoryRow} aria-label="Categorias" className="mx-auto hidden max-w-7xl gap-6 overflow-x-auto px-8 pb-2.5 text-sm [scrollbar-width:none] lg:flex [&::-webkit-scrollbar]:hidden">
       {categories.map((c) => <Link key={c.slug} href={`/c/${c.slug}`} aria-current={pathname === `/c/${c.slug}` ? "page" : undefined}
         className="st-link whitespace-nowrap py-1 text-st-muted hover:text-st-ink aria-[current=page]:text-st-ink">{c.name}</Link>)}
     </nav>}

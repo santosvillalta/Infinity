@@ -4,7 +4,7 @@
  */
 import { execFileSync } from "node:child_process";
 import path from "node:path";
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 
 const fx = (...a: string[]) => execFileSync(process.execPath, [path.resolve("node_modules/tsx/dist/cli.mjs"), "--tsconfig", "tsconfig.json", "scripts/e2e/shared-cart-fixture.ts", ...a], { encoding: "utf8" });
 
@@ -36,6 +36,11 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
     const mais = (p: Page, n: string) => p.getByRole("button", { name: `Aumentar quantidade de ${n}` });
     const campo = (p: Page, n: string) => p.getByRole("textbox", { name: new RegExp(`^Quantidade (de pacotes )?de ${n}$`) });
     const resumo = (p: Page) => p.locator("#resumo-carrinho");
+    /** 5 cliques disparados dentro da página, um por vez do laço dela: não dependem da velocidade de quem testa */
+    const cincoCliques = (botao: Locator) => botao.evaluate(async (b: HTMLButtonElement) => {
+      b.focus();
+      for (let i = 0; i < 5; i++) { b.click(); await new Promise((ok) => setTimeout(ok, 0)); }
+    });
     const gravacoes = (p: Page) => {
       const n = { total: 0 };
       p.on("request", (r) => { if (r.method() === "POST" && r.headers()["next-action"]) n.total += 1; });
@@ -50,7 +55,7 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
     test("5 cliques seguidos somam 5, com uma gravação; o foco fica no botão", async ({ browser }) => {
       const p = await carrinho(browser, unidade.sku);
       const n = gravacoes(p);
-      for (let i = 0; i < 5; i++) await mais(p, unidade.name).click();
+      await cincoCliques(mais(p, unidade.name));
       await expect(campo(p, unidade.name)).toHaveValue("6");
       await expect(resumo(p).getByText("Atualizando…").first()).toBeVisible();
       await expect(resumo(p).getByText("Atualizando…")).toHaveCount(0, { timeout: 15_000 });
@@ -308,7 +313,7 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
     test("kit: 5 cliques seguidos somam 5, com uma gravação", async ({ browser }) => {
       const p = await carrinho(browser, kit.sku);
       const n = gravacoes(p);
-      for (let i = 0; i < 5; i++) await mais(p, kit.name).click();
+      await cincoCliques(mais(p, kit.name));
       await expect(campo(p, kit.name)).toHaveValue("6");
       await expect(atualizando(p)).toHaveCount(0, { timeout: 15_000 });
       await expect(resumo(p)).toContainText("R$ 180,00");
@@ -362,7 +367,7 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
      * A primeira gravação fica sem resposta (`chega` = o servidor grava mesmo assim). `sai` = "voltar" e "avançar" depois dos cliques.
      * Cada pedido demora `demora` ms; `releitura` é quanto demora a releitura que vem depois de a loja perguntar se o servidor responde.
      */
-    async function redeLenta(browser: Browser, o: { chega?: boolean; sai: boolean; demora: number; releitura?: number }) {
+    async function redeLenta(browser: Browser, o: { chega?: boolean; sai: boolean; demora: number; releitura?: number; acao?: (p: Page) => Promise<void> }) {
       const p = o.sai ? await carrinhoPelaVitrine(browser, unidade.sku) : await carrinho(browser, unidade.sku);
       let uma = true, lento = false, perguntou = false;
       await p.route("**/carrinho**", async (r) => {
@@ -378,7 +383,7 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
       });
       await p.evaluate(() => { (window as unknown as { marca: boolean }).marca = true; });
       if (!o.sai) lento = true;
-      for (let i = 0; i < 4; i++) await mais(p, unidade.name).click();
+      if (o.acao) await o.acao(p); else for (let i = 0; i < 4; i++) await mais(p, unidade.name).click();
       if (o.sai) {
         await p.waitForTimeout(900);
         await p.goBack();
@@ -422,6 +427,56 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
         await p.context().close();
       });
     }
+
+    // ——— B1 da r308: o aviso guardado na recarga só volta se ainda vale ———
+    test("aviso guardado: remover que valeu e comprar de novo não mostra o aviso velho", async ({ browser }) => {
+      test.setTimeout(150_000);
+      const p = await redeLenta(browser, { sai: false, chega: true, demora: 1_500, releitura: 60_000, acao: (pg) => pg.getByRole("button", { name: `Remover ${unidade.name}` }).click() });
+      await expect.poll(() => recarregou(p), { timeout: 60_000 }).toBe(true);
+      await p.waitForLoadState("load");
+      await expect(campo(p, unidade.name)).toHaveCount(0, { timeout: 30_000 });
+      await p.unrouteAll({ behavior: "ignoreErrors" });
+      await p.goto(`/p/${unidade.sku.toLowerCase()}`);
+      await p.waitForLoadState("networkidle");
+      await p.getByRole("button", { name: /Adicionar ao carrinho/ }).first().click();
+      await expect(p.getByText(/Adicionado ao carrinho/)).toBeVisible();
+      await p.goto("/carrinho");
+      await p.waitForLoadState("networkidle");
+      await expect(campo(p, unidade.name)).toHaveValue("1");
+      await expect(semResposta(p)).toHaveCount(0);
+      await p.context().close();
+    });
+
+    test("aviso guardado: o que já saiu da tela não volta depois da recarga de outra linha", async ({ browser }) => {
+      test.setTimeout(180_000);
+      const p = await carrinho(browser, unidade.sku, outra.sku);
+      let perder = true, lento = false, perguntou = false;
+      await p.route("**/carrinho**", async (r) => {
+        const q = r.request();
+        if (q.method() === "POST" && perder) { perder = false; return; }
+        if (lento) {
+          const releitura = perguntou && !!q.headers()["rsc"];
+          if (q.method() === "HEAD") perguntou = true;
+          await new Promise((ok) => setTimeout(ok, releitura ? 60_000 : 1_500));
+        }
+        await r.continue().catch(() => undefined);
+      });
+      await mais(p, unidade.name).click();                          // linha A sem resposta
+      await expect(semResposta(p)).toHaveCount(1, { timeout: 30_000 });
+      await expect(atualizando(p)).toHaveCount(0, { timeout: 30_000 });
+      await campo(p, unidade.name).fill("1");                       // a pessoa mexe: o aviso some
+      await campo(p, unidade.name).blur();
+      await expect(semResposta(p)).toHaveCount(0);
+      await p.evaluate(() => { (window as unknown as { marca: boolean }).marca = true; });
+      perder = true; lento = true;
+      await mais(p, outra.name).click();                            // linha C sem resposta, e a página recarrega
+      await expect.poll(() => recarregou(p), { timeout: 60_000 }).toBe(true);
+      await p.waitForLoadState("load");
+      await expect(atualizando(p)).toHaveCount(0, { timeout: 30_000 });
+      await p.waitForTimeout(2_000);
+      await expect(semResposta(p)).toHaveCount(1);
+      await p.context().close();
+    });
 
     test("releitura que termina enquanto se pergunta ao servidor: não recarrega a página", async ({ browser }) => {
       test.setTimeout(120_000);
