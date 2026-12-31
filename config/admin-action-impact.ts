@@ -31,6 +31,7 @@ export const ACTION_IMPACT: Record<string, ActionImpact> = {
   "pedidos/cancelAction": ["cancellation.execute"],
   "pedidos/refundAction": ["refund.execute"],
   "pedidos/noteAction": INTERNO,
+  "pedidos/labelPriceAction": CONSULTA,   // R-237 P3: preço do envio; nada comprado nem gravado
   // ---------------------------------------------------------------- cupons (docs/03-funcionalidades/CUPONS_PAINEL.md)
   "cupons/createCouponAction": ["coupon.save"],
   "cupons/updateCouponAction": ["coupon.save"],

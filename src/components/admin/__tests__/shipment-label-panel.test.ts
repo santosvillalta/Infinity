@@ -44,12 +44,13 @@ describe("o componente de cópia não manda nem guarda dado pessoal", () => {
 });
 
 describe("a página do pedido mostra o quadro só quando deve", () => {
-  const cond = page.slice(page.indexOf("const labelData"), page.indexOf("const labelData") + 200);
+  const cond = page.slice(page.indexOf("const volumes"), page.indexOf("const labelData") + 60);
   it("usa o painel dentro da Expedição, com as travas do formulário", () => {
     expect(page).toContain("<ShipmentLabelPanel");
     const exp = page.slice(page.indexOf('<Section title="Expedição"'));
     expect(exp.indexOf("{labelData && <ShipmentLabelPanel")).toBeGreaterThan(0);
-    expect(cond).toMatch(/!pickup && !isStorePickupOrder\(o\.shippingSelected\) && canWrite && !hold && !stockBlocked && canSaveShipment/);   // retirada expressa E retirar na loja: sem quadro (r275, BAIXA 1)
+    // R-237 P3: a condição passou para `canPrepareShipment` (a mesma do quadro de preço); os casos dela têm teste próprio (shipment-prep.test.ts)
+    expect(cond).toMatch(/canWrite && canPrepareShipment\(\{ status: o\.status, pickup: !!pickup \|\| isStorePickupOrder\(o\.shippingSelected\), cancelRequested: hold, stockBlocked \}\)[\s\S]*const labelData = volumes \?/);   // retirada expressa E retirar na loja: sem quadro (r275, BAIXA 1)
   });
   it("não é retirada (a Expedição inteira já some na retirada)", () => {
     expect(page).toMatch(/pickup \? null : <Section title="Expedição"/);

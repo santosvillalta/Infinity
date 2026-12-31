@@ -33,7 +33,7 @@ beforeAll(async () => {
   const o = await db.order.findUniqueOrThrow({ where: { id: orderId } });   // o banco confere total = itens − desconto + frete
   await set({ shippingCents: 2290, totalCents: o.totalCents - o.shippingCents + 2290, shippingSelected: { provider: "melhorenvio", serviceCode: "1", displayName: "Correios PAC", priceStatus: "quoted" } });
 }, 180_000);
-beforeEach(() => { calls = []; status = 200; resetLabelPriceLimit(); });
+beforeEach(() => { calls = []; status = 200; resetLabelPriceLimit(H.admin.id); });
 afterAll(async () => { await truncateAll(); await db.$disconnect(); });
 
 describe("consulta do preço do envio", () => {

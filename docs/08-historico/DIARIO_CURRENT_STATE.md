@@ -400,3 +400,5 @@ PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 
 
 - Carrinho com a rede falhando (r296): a gravação perdida na saída avisa; avançar sem internet não troca o carrinho pela página de erro; o número antigo fica coberto desde a conferência. A ordem trocada na saída (rara) ficou só registrada no R-243. Depois da r306: o aviso também continua quando a releitura passa de 15 s e a página recarrega.
 - Código de barras repetido no painel: criação e edição dizem de qual produto é.
+
+- **30/12/2026 — R-237 P3 (Arq 56):** preço real do envio no pedido (`PRECO_DO_ENVIO_NO_PEDIDO.md`). Só consulta, pelo adaptador do Melhor Envio direto (nunca `quoteShipping`); o adaptador passou a dizer o motivo da falha e o checkout recebe o mesmo de antes. Sem migration. Prévia com transportadora falsa (`scripts/e2e/fake-melhorenvio.cjs`).

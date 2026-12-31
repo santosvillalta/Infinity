@@ -41,5 +41,12 @@ alerta de operação).
 (permissão, pedido bloqueado, o que é enviado, nada gravado, limite) e `tests/e2e/preco-do-envio.spec.ts` (tela). Nunca usam a chave real:
 a transportadora é falsa. Para ver a tabela de preços numa prévia local: `scripts/e2e/fake-melhorenvio.cjs`.
 
+Os testes foram escritos antes do código; por ser tela nova, a execução de "antes" só falharia por o módulo não existir e não foi guardada.
+Provas: `docs/evidence/r237-p3/`.
+
+## Para a revisão decidir
+O Atendimento não vê a linha "custo real do envio", mas vê o valor no campo "Custo real (R$)" do formulário (já era assim; este PR não
+mexeu). O dono liberou para o Atendimento o PREÇO e a diferença, não a margem nem o custo do produto.
+
 ## Outra loja
 Sem marca no quadro. Só da Infinity: nada novo (o `User-Agent` do adaptador já tem o nome fixo; fica na fila da marca).

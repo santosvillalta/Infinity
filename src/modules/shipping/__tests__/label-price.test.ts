@@ -50,6 +50,7 @@ describe("comparação com o que o cliente pagou", () => {
     expect(paidSentence(0, { displayName: "Correios PAC" })).toBe("O cliente não pagou frete. Escolheu Correios PAC.");
     expect(paidSentence(0, { priceStatus: "not_quoted", displayName: "A combinar" })).toBe("O frete deste pedido ficou a combinar.");
     expect(paidSentence(500, { displayName: "X", storeSubsidyCents: 1000 })).toMatch(/A loja já pagou R\$\s10,00 desse frete\.$/);
+    expect(paidSentence(4000, { provider: "quote", displayName: "Frete acordado no orçamento" })).toMatch(/^O cliente pagou R\$\s40,00 de frete, combinado no orçamento\.$/);
     expect(paidSentence(3000, null)).toMatch(/^O cliente pagou R\$\s30,00 de frete\.$/);
   });
 });

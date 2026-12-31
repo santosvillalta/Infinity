@@ -30,7 +30,7 @@ const MESSAGES: Record<QuoteFailure, string> = {
 const fail = (message: string): LabelPriceResult => ({ ok: false, message });
 
 const limiter = createRateLimiter({ max: 20, windowMs: 10 * 60_000 });
-export const resetLabelPriceLimit = (userId = "00000000-0000-4000-8000-000000000401") => limiter.reset(userId);   // testes
+export const resetLabelPriceLimit = (userId: string) => limiter.reset(userId);   // testes
 
 type Provider = Pick<MelhorEnvioProvider, "isConfigured" | "quoteDetailed">;
 
@@ -66,7 +66,7 @@ export async function quoteLabelPrice(user: SessionUser, rawOrderId: unknown, ra
     packages: parsed.boxes.map((b, i) => ({ ...b, quantity: 1, unitPriceCents: shares[i]! })) });
   if (!result.ok) return fail(MESSAGES[result.reason]);
 
-  const chosen = order.shippingSelected as (Chosen & { provider?: string; serviceCode?: string }) | null;
+  const chosen = order.shippingSelected as (Chosen & { serviceCode?: string }) | null;
   const chosenCode = chosen?.provider === "melhorenvio" ? chosen.serviceCode : undefined;
   const comparable = chosen?.priceStatus !== "not_quoted";
   const options = [...result.options].sort((a, b) => a.priceCents - b.priceCents).map((o) => ({

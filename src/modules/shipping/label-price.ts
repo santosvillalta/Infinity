@@ -58,9 +58,10 @@ export function comparedToPaid(paidCents: number, priceCents: number): Compared 
   return { tone: "even", text: "igual ao que o cliente pagou" };
 }
 
-export type Chosen = { displayName?: string; priceStatus?: string; storeSubsidyCents?: number } | null;
+export type Chosen = { provider?: string; displayName?: string; priceStatus?: string; storeSubsidyCents?: number } | null;
 export function paidSentence(shippingCents: number, chosen: Chosen): string {
   if (chosen?.priceStatus === "not_quoted") return "O frete deste pedido ficou a combinar.";
+  if (chosen?.provider === "quote" && shippingCents > 0) return `O cliente pagou ${formatBRL(shippingCents)} de frete, combinado no orçamento.`;   // não houve escolha de serviço
   const name = chosen?.displayName;
   const main = shippingCents === 0 ? `O cliente não pagou frete.${name ? ` Escolheu ${name}.` : ""}`
     : `O cliente pagou ${formatBRL(shippingCents)} de frete${name ? ` e escolheu ${name}` : ""}.`;
