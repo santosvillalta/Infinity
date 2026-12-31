@@ -1,0 +1,121 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r223b-clientes-ficha.test.ts
+◇ injected env (5) from .env.test // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+
+stdout | tests/db/r223b-clientes-ficha.test.ts
+[e-mail:dev] para=a_b@exemplo.test assunto=Pedido 1 recebido
+
+stderr | tests/db/r223b-clientes-ficha.test.ts
+[entrega] order_payment_approved falhou: not_configured
+
+stdout | tests/db/r223b-clientes-ficha.test.ts
+[e-mail:dev] para=a_b@exemplo.test assunto=Pedido 2 recebido
+
+stderr | tests/db/r223b-clientes-ficha.test.ts
+[entrega] order_payment_approved falhou: not_configured
+
+stdout | tests/db/r223b-clientes-ficha.test.ts
+[e-mail:dev] para=a_b@exemplo.test assunto=Pedido 2 enviado: está a caminho
+
+stdout | tests/db/r223b-clientes-ficha.test.ts
+[e-mail:dev] para=a_b@exemplo.test assunto=Pedido 2 entregue
+
+stdout | tests/db/r223b-clientes-ficha.test.ts
+[e-mail:dev] para=a_b@exemplo.test assunto=Pedido 3 recebido
+
+stderr | tests/db/r223b-clientes-ficha.test.ts
+[entrega] order_payment_approved falhou: not_configured
+
+stdout | tests/db/r223b-clientes-ficha.test.ts
+[e-mail:dev] para=a_b@exemplo.test assunto=Pedido 3: reembolso iniciado
+
+stdout | tests/db/r223b-clientes-ficha.test.ts
+[e-mail:dev] para=a_b@exemplo.test assunto=Pedido 3: reembolso concluído
+
+stdout | tests/db/r223b-clientes-ficha.test.ts
+[e-mail:dev] para=a_b@exemplo.test assunto=Pedido 3 estornado
+
+stdout | tests/db/r223b-clientes-ficha.test.ts
+[e-mail:dev] para=a_b@exemplo.test assunto=Pedido 4 recebido
+
+stdout | tests/db/r223b-clientes-ficha.test.ts
+[e-mail:dev] para=a_b@exemplo.test assunto=Pedido 4 cancelado
+
+stdout | tests/db/r223b-clientes-ficha.test.ts
+[e-mail:dev] para=visitante1@exemplo.test assunto=Pedido 5 recebido
+
+stderr | tests/db/r223b-clientes-ficha.test.ts
+[entrega] order_payment_approved falhou: not_configured
+
+stdout | tests/db/r223b-clientes-ficha.test.ts
+[e-mail:dev] para=excluido@exemplo.test assunto=Pedido 6 recebido
+
+stderr | tests/db/r223b-clientes-ficha.test.ts
+[entrega] order_payment_approved falhou: not_configured
+
+ ✓ tests/db/r223b-clientes-ficha.test.ts (11 tests) 6863ms
+   ✓ 2. quem não aparece na lista não tem ficha > conta sem compra e visitante com pedido têm ficha 365ms
+stdout | tests/db/r223-clientes-lista.test.ts
+◇ injected env (5) from .env.test // tip: ◈ secrets for agents [www.dotenvx.com]
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+stdout | tests/db/r223-clientes-lista.test.ts
+[e-mail:dev] para=pago@exemplo.test assunto=Pedido 1 recebido
+
+stderr | tests/db/r223-clientes-lista.test.ts
+[entrega] order_payment_approved falhou: not_configured
+
+stdout | tests/db/r223-clientes-lista.test.ts
+[e-mail:dev] para=pago@exemplo.test assunto=Pedido 2 recebido
+
+stderr | tests/db/r223-clientes-lista.test.ts
+[entrega] order_payment_approved falhou: not_configured
+
+stdout | tests/db/r223-clientes-lista.test.ts
+[e-mail:dev] para=pago@exemplo.test assunto=Pedido 2 enviado: está a caminho
+
+stdout | tests/db/r223-clientes-lista.test.ts
+[e-mail:dev] para=pago@exemplo.test assunto=Pedido 2 entregue
+
+stdout | tests/db/r223-clientes-lista.test.ts
+[e-mail:dev] para=estornado@exemplo.test assunto=Pedido 3 recebido
+
+stderr | tests/db/r223-clientes-lista.test.ts
+[entrega] order_payment_approved falhou: not_configured
+
+stdout | tests/db/r223-clientes-lista.test.ts
+[e-mail:dev] para=estornado@exemplo.test assunto=Pedido 3: reembolso iniciado
+
+stdout | tests/db/r223-clientes-lista.test.ts
+[e-mail:dev] para=estornado@exemplo.test assunto=Pedido 3: reembolso concluído
+
+stdout | tests/db/r223-clientes-lista.test.ts
+[e-mail:dev] para=estornado@exemplo.test assunto=Pedido 3 estornado
+
+stdout | tests/db/r223-clientes-lista.test.ts
+[e-mail:dev] para=estornado@exemplo.test assunto=Pedido 4 recebido
+
+stdout | tests/db/r223-clientes-lista.test.ts
+[e-mail:dev] para=estornado@exemplo.test assunto=Pedido 4 cancelado
+
+stdout | tests/db/r223-clientes-lista.test.ts
+[e-mail:dev] para=estornado@exemplo.test assunto=Pedido 5 recebido
+
+stdout | tests/db/r223-clientes-lista.test.ts
+[e-mail:dev] para=excluido@exemplo.test assunto=Pedido 6 recebido
+
+stderr | tests/db/r223-clientes-lista.test.ts
+[entrega] order_payment_approved falhou: not_configured
+
+ ✓ tests/db/r223-clientes-lista.test.ts (11 tests) 11416ms
+   ✓ 4. ordenação estável entre páginas > com o mesmo cadastro, páginas de 3 não repetem nem perdem ninguém, nos dois sentidos 937ms
+
+ Test Files  2 passed (2)
+      Tests  22 passed (22)
+   Start at  17:17:10
+   Duration  29.97s (transform 2.49s, setup 96ms, collect 9.77s, tests 18.28s, environment 1ms, prepare 1.05s)
+

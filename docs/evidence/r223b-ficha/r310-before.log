@@ -1,0 +1,191 @@
+The CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.
+
+ RUN  v2.1.9 <repo>
+
+stdout | tests/db/r223b-ficha-r310.test.ts
+◇ injected env (5) from .env.test // tip: ⌘ override existing { override: true }
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+
+stdout | tests/db/r223b-ficha-r310.test.ts > M1: estorno feito no painel do Mercado Pago > total e parcial contam em 'Pedidos estornados'; o dinheiro segue igual ao da lista e ao do Financeiro
+[e-mail:dev] para=m1@exemplo.test assunto=Pedido 1 recebido
+
+stderr | tests/db/r223b-ficha-r310.test.ts > M1: estorno feito no painel do Mercado Pago > total e parcial contam em 'Pedidos estornados'; o dinheiro segue igual ao da lista e ao do Financeiro
+[entrega] order_payment_approved falhou: not_configured
+
+stdout | tests/db/r223b-ficha-r310.test.ts > M1: estorno feito no painel do Mercado Pago > total e parcial contam em 'Pedidos estornados'; o dinheiro segue igual ao da lista e ao do Financeiro
+[e-mail:dev] para=m1@exemplo.test assunto=Pedido 2 recebido
+
+stderr | tests/db/r223b-ficha-r310.test.ts > M1: estorno feito no painel do Mercado Pago > total e parcial contam em 'Pedidos estornados'; o dinheiro segue igual ao da lista e ao do Financeiro
+[entrega] order_payment_approved falhou: not_configured
+
+stdout | tests/db/r223b-ficha-r310.test.ts > M1: estorno feito no painel do Mercado Pago > total e parcial contam em 'Pedidos estornados'; o dinheiro segue igual ao da lista e ao do Financeiro
+[e-mail:dev] para=m1@exemplo.test assunto=Pedido 3 recebido
+
+stderr | tests/db/r223b-ficha-r310.test.ts > M1: estorno feito no painel do Mercado Pago > total e parcial contam em 'Pedidos estornados'; o dinheiro segue igual ao da lista e ao do Financeiro
+[entrega] order_payment_approved falhou: not_configured
+
+stdout | tests/db/r223b-ficha-r310.test.ts > M2: compra sem conta não vira dado da pessoa > conta com cadastro sem endereço salvo: a compra de outra pessoa com o e-mail dela não aparece no Contato
+[e-mail:dev] para=vitima@exemplo.test assunto=Pedido 4 recebido
+
+stderr | tests/db/r223b-ficha-r310.test.ts > M2: compra sem conta não vira dado da pessoa > conta com cadastro sem endereço salvo: a compra de outra pessoa com o e-mail dela não aparece no Contato
+[entrega] order_payment_approved falhou: not_configured
+
+stdout | tests/db/r223b-ficha-r310.test.ts > M2: compra sem conta não vira dado da pessoa > cliente sem conta: mostra o endereço do pedido, marcado como do e-mail digitado
+[e-mail:dev] para=sem_conta@exemplo.test assunto=Pedido 5 recebido
+
+stderr | tests/db/r223b-ficha-r310.test.ts > M2: compra sem conta não vira dado da pessoa > cliente sem conta: mostra o endereço do pedido, marcado como do e-mail digitado
+[entrega] order_payment_approved falhou: not_configured
+
+stdout | tests/db/r223b-ficha-r310.test.ts > B1: atendimento aberto pela loja > não é atribuído ao cliente; o aberto pelo cliente continua dele
+[e-mail:dev] para=b1@exemplo.test assunto=Pedido 6 recebido
+
+stderr | tests/db/r223b-ficha-r310.test.ts > B1: atendimento aberto pela loja > não é atribuído ao cliente; o aberto pelo cliente continua dele
+[entrega] order_payment_approved falhou: not_configured
+
+ ❯ tests/db/r223b-ficha-r310.test.ts (4 tests | 4 failed) 13160ms
+   × M1: estorno feito no painel do Mercado Pago > total e parcial contam em 'Pedidos estornados'; o dinheiro segue igual ao da lista e ao do Financeiro 4635ms
+     → expected +0 to be 2 // Object.is equality
+   × M2: compra sem conta não vira dado da pessoa > conta com cadastro sem endereço salvo: a compra de outra pessoa com o e-mail dela não aparece no Contato 995ms
+     → expected { street: 'Rua de Outra Pessoa', …(4) } to be null
+   × M2: compra sem conta não vira dado da pessoa > cliente sem conta: mostra o endereço do pedido, marcado como do e-mail digitado 1080ms
+     → expected { street: 'Rua do Visitante', …(4) } to match object { street: 'Rua do Visitante', …(2) }
+(3 matching properties omitted from actual)
+   × B1: atendimento aberto pela loja > não é atribuído ao cliente; o aberto pelo cliente continua dele 992ms
+     → expected [ undefined, undefined ] to deeply equal [ false, true ]
+stdout | src/lib/__tests__/phone.test.ts
+◇ injected env (5) from .env.test // tip: ⌁ auth for agents [www.vestauth.com]
+◇ injected env (0) from .env // tip: ◈ secrets for agents [www.dotenvx.com]
+
+ ❯ src/lib/__tests__/phone.test.ts (2 tests | 2 failed) 32ms
+   × número do WhatsApp (ficha do cliente, r310 B2) > DDD + número ganha o 55, com ou sem o zero de interurbano na frente 24ms
+     → (011) 99999-0000: expected '011999990000' to be '5511999990000' // Object.is equality
+   × número do WhatsApp (ficha do cliente, r310 B2) > o que não dá para entender não gera link 4ms
+     → 11 99999-0000 r. 12: expected '1199999000012' to be null
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/lib/__tests__/phone.test.ts > número do WhatsApp (ficha do cliente, r310 B2) > DDD + número ganha o 55, com ou sem o zero de interurbano na frente
+AssertionError: (011) 99999-0000: expected '011999990000' to be '5511999990000' // Object.is equality
+
+Expected: "5511999990000"
+Received: "011999990000"
+
+ ❯ src/lib/__tests__/phone.test.ts:6:166
+      4| describe("número do WhatsApp (ficha do cliente, r310 B2)", () => {
+      5|   it("DDD + número ganha o 55, com ou sem o zero de interurbano na fre…
+      6|     for (const p of ["11999990000", "(11) 99999-0000", "(011) 99999-00…
+       |                                                                                                                                                                      ^
+      7|     expect(whatsappDigits("11 9999-0000")).toBe("551199990000");
+      8|     expect(whatsappDigits("(55) 99999-0000")).toBe("5555999990000"); /…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  src/lib/__tests__/phone.test.ts > número do WhatsApp (ficha do cliente, r310 B2) > o que não dá para entender não gera link
+AssertionError: 11 99999-0000 r. 12: expected '1199999000012' to be null
+
+- Expected: 
+null
+
++ Received: 
+"1199999000012"
+
+ ❯ src/lib/__tests__/phone.test.ts:11:196
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  tests/db/r223b-ficha-r310.test.ts > M1: estorno feito no painel do Mercado Pago > total e parcial contam em 'Pedidos estornados'; o dinheiro segue igual ao da lista e ao do Financeiro
+AssertionError: expected +0 to be 2 // Object.is equality
+
+- Expected
++ Received
+
+- 2
++ 0
+
+ ❯ tests/db/r223b-ficha-r310.test.ts:69:36
+     67|     await panelRefund(a, a.total, true); await panelRefund(b, 700);
+     68|     const f = await openCustomerProfile(admin, id);
+     69|     expect(f.relationship.refunds).toBe(2);
+       |                                    ^
+     70|     expect(f.totals.paidCents).toBe(b.total + c.total - 700);
+     71|     const linha = (await openCustomersPanel(admin, { q: "m1@exemplo.te…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  tests/db/r223b-ficha-r310.test.ts > M2: compra sem conta não vira dado da pessoa > conta com cadastro sem endereço salvo: a compra de outra pessoa com o e-mail dela não aparece no Contato
+AssertionError: expected { street: 'Rua de Outra Pessoa', …(4) } to be null
+
+- Expected: 
+null
+
++ Received: 
+Object {
+  "city": "São Paulo",
+  "fromOrder": true,
+  "number": "99",
+  "street": "Rua de Outra Pessoa",
+  "uf": "SP",
+}
+
+ ❯ tests/db/r223b-ficha-r310.test.ts:83:23
+     81|     await semConta("vitima@exemplo.test", "Rua de Outra Pessoa");
+     82|     const f = await openCustomerProfile(admin, id);
+     83|     expect(f.address).toBeNull();
+       |                       ^
+     84|     expect(f.phone).toBe("11900001111");
+     85|     expect(f.orders[0]!.withoutAccount).toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  tests/db/r223b-ficha-r310.test.ts > M2: compra sem conta não vira dado da pessoa > cliente sem conta: mostra o endereço do pedido, marcado como do e-mail digitado
+AssertionError: expected { street: 'Rua do Visitante', …(4) } to match object { street: 'Rua do Visitante', …(2) }
+(3 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  Object {
+    "fromOrder": true,
+    "street": "Rua do Visitante",
+-   "unproven": true,
+  }
+
+ ❯ tests/db/r223b-ficha-r310.test.ts:91:60
+     89|     await semConta("sem_conta@exemplo.test", "Rua do Visitante");
+     90|     const { id } = await db.customer.findUniqueOrThrow({ where: { emai…
+     91|     expect((await openCustomerProfile(admin, id)).address).toMatchObje…
+       |                                                            ^
+     92|   });
+     93| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  tests/db/r223b-ficha-r310.test.ts > B1: atendimento aberto pela loja > não é atribuído ao cliente; o aberto pelo cliente continua dele
+AssertionError: expected [ undefined, undefined ] to deeply equal [ false, true ]
+
+- Expected
++ Received
+
+  Array [
+-   false,
+-   true,
++   undefined,
++   undefined,
+  ]
+
+ ❯ tests/db/r223b-ficha-r310.test.ts:102:89
+    100|     await db.supportCase.create({ data: { customerId: id, category: "o…
+    101|     const f = await openCustomerProfile(admin, id);
+    102|     expect(f.timeline.filter((t) => t.kind === "support").map((t) => t…
+       |                                                                                         ^
+    103|   });
+    104| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+ Test Files  2 failed (2)
+      Tests  6 failed (6)
+   Start at  18:01:13
+   Duration  24.02s (transform 3.06s, setup 86ms, collect 9.10s, tests 13.19s, environment 1ms, prepare 641ms)
+

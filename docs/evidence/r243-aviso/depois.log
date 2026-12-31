@@ -12,3 +12,6 @@ B1 da r308 — depois.
 [unidade src+config] (a falha é o gerador da marca, já na main: fim de linha no Windows)
  Test Files  1 failed | 267 passed (268)
       Tests  1 failed | 2963 passed | 102 skipped (3066)
+[r311 O1, ramal] antes: '11 3333-4444 r. 1' gerava '5511333344441' (1 teste falhava); depois, com a main do #293 dentro:
+ Test Files  1 failed | 268 passed (269)
+      Tests  1 failed | 2966 passed | 102 skipped (3069)

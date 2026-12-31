@@ -23,6 +23,16 @@ export const orderStatusLabels: Record<string, LabelDef> = {
   refunded: { label: "Estornado", tone: "danger" },
 };
 
+/** Painel › Clientes: situação (lista e ficha). */
+export const customerSituationLabels: Record<"sem_conta" | "falta_confirmar" | "sumido" | "recorrente" | "comprou" | "nao_comprou", LabelDef> = {
+  sem_conta: { label: "Sem conta", tone: "info" },
+  falta_confirmar: { label: "Falta confirmar", tone: "warning" },
+  sumido: { label: "Sumido", tone: "warning" },
+  recorrente: { label: "Recorrente", tone: "success" },
+  comprou: { label: "Comprou", tone: "success" },
+  nao_comprou: { label: "Ainda não comprou", tone: "neutral" },
+};
+
 export const quoteStatusLabels: Record<string, LabelDef> = {
   new_: { label: "Novo", tone: "warning" },
   in_progress: { label: "Em análise", tone: "info" },
