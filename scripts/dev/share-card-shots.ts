@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import * as React from "react";
 import sharp, { type OverlayOptions } from "sharp";
+import { assertNotProduction } from "@/lib/runtime-guard";
 
 (globalThis as { React?: unknown }).React = React;   // o JSX do cartão, fora do Next
 const out = process.argv[2];
@@ -33,6 +34,7 @@ const CASES: [string, (string | null)[]][] = [
 ];
 
 async function main() {
+  assertNotProduction("scripts/dev/share-card-shots.ts");   // guarda padrão dos scripts de demo (tests/db/ops.test.ts)
   const card = await import("@/modules/shared-cart/share-card");
   mkdirSync(path.join(uploads, "products", "exemplo"), { recursive: true });
   for (const [k, svg] of Object.entries(PHOTOS)) writeFileSync(path.join(uploads, "products", "exemplo", `${k}.png`), await sharp(svg).png().toBuffer());
