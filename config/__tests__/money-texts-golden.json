@@ -1,7 +1,7 @@
 {
  "payments.PAYMENT_EXCEPTION_LABEL (hash)": "3696f86e433b515c412e0c39c8af27f88f124488f308eca518d91bcc74795a09",
  "payments (módulo inteiro, hash)": "63f4728442028c16c17df06374e689ac364952ccbd7b7b4985836e19021e51cb",
- "admin-actions (módulo inteiro, hash)": "bf480fd67ec17f6741cf9d40cc940b9219080113eb0ba64022611f7bf2e2e349",
+ "admin-actions (módulo inteiro, hash)": "7923aa562e98635a69b40f6dfd06187cc720d33a4a235e763afae91a30057ba2",
  "refunds.CHECKOUT_PRO_REFUND_MESSAGE": "Pagamento do Checkout Pro: o estorno é feito só no painel do Mercado Pago. A Infinity atualiza sozinha — nada foi estornado aqui.",
  "support-model.STAFF_CONVERSATION_SAFETY_NOTE": "A Infinity nunca pede senha, código de acesso ou pagamento por aqui. Pagamento, só no checkout do site. O estorno volta pelo mesmo meio de pagamento da compra: a Infinity nunca cobra taxa nem pede Pix, depósito ou dados bancários para estornar ou devolver."
 }
