@@ -400,3 +400,9 @@ PR em rascunho sobre `09d330d7`, sem migration: quem pede conexão desiste em 8 
 
 - Carrinho com a rede falhando (r296): a gravação perdida na saída avisa; avançar sem internet não troca o carrinho pela página de erro; o número antigo fica coberto desde a conferência. A ordem trocada na saída (rara) ficou só registrada no R-243. Depois da r306: o aviso também continua quando a releitura passa de 15 s e a página recarrega.
 - Código de barras repetido no painel: criação e edição dizem de qual produto é.
+
+## 31/12/2026 — R-232: imagem do link no desenho B (Arq 56)
+
+O dono não gostou da prévia no WhatsApp (30/12): o celular corta o quadrado do meio e reduz a cerca de 110 px. Escolhido o desenho B. Só
+fotos no quadrado do meio (1 a 4, ou três e "+N"), borda branca aparada, reservas que cabem no quadrado, imagem fixa regerada e links
+antigos refeitos com endereço novo (versão `v2-`). Sem migration. Testes antes e depois em `docs/evidence/r232-imagem-b/`.
