@@ -97,17 +97,24 @@ export default async function ShippingPage({ searchParams }: { searchParams: Pro
     </Section>
 
     {/* R-190 (decisão do dono, 01/11): frete grátis com teto, para TODAS as opções cotadas — docs/03-funcionalidades/R-190_FRETE_GRATIS_ATE_TETO.md */}
-    <Section title="Frete grátis" description="Nos pedidos a partir de um valor, a loja paga uma parte do frete. Vale para todas as opções do checkout (Melhor Envio e tabela); a retirada já é sem custo.">
+    <Section title="Frete grátis" description="Nos pedidos a partir de um valor, a loja paga uma parte do frete. Vale para todas as opções do checkout (Melhor Envio e tabela); a retirada já é sem custo. Você escolhe se a ajuda vale em todas as entregas ou só na mais barata.">
       <div id="frete-gratis" />
       {s.freeShipping.freeAboveCents == null
         ? <Feedback kind="info">Frete grátis desligado: o cliente paga o frete inteiro em qualquer pedido.</Feedback>
         : s.freeShipping.capCents === 0
           ? <Feedback kind="warning">A loja paga R$ 0,00: nenhum frete fica mais barato. Informe um valor para oferecer frete grátis.</Feedback>
-          : <p className="text-sm">Hoje: pedidos a partir de <b>{formatBRL(s.freeShipping.freeAboveCents)}</b> têm até <b>{formatBRL(s.freeShipping.capCents)}</b> do frete pagos pela loja. Frete até esse valor sai <b>grátis</b>; acima, o cliente paga só a diferença.</p>}
+          : s.freeShippingMode === "cheapest"
+            ? <p className="text-sm">Hoje: pedidos a partir de <b>{formatBRL(s.freeShipping.freeAboveCents)}</b> — a loja paga a <b>mesma ajuda em todas as entregas</b>: o preço da entrega mais barata, até <b>{formatBRL(s.freeShipping.capCents)}</b>. A mais barata sai <b>grátis</b> (se custar até esse valor); nas outras, o cliente paga a diferença.</p>
+            : <p className="text-sm">Hoje: pedidos a partir de <b>{formatBRL(s.freeShipping.freeAboveCents)}</b> têm até <b>{formatBRL(s.freeShipping.capCents)}</b> do frete pagos pela loja, <b>em todas as entregas</b>. Frete até esse valor sai <b>grátis</b>; acima, o cliente paga só a diferença.</p>}
       <form action={saveFreeShippingAction} className="mt-3 grid gap-3 md:grid-cols-2">
         <div className="md:col-span-2"><ImpactPanel action="shipping.free_above" /></div>
         <FieldLabel label="Frete grátis a partir de (R$)" hint="Valor do carrinho, sem o frete. Vazio = sem frete grátis. Exemplo: 150,00 — pedidos de R$ 150,00 ou mais."><Input name="freeAbove" inputMode="decimal" defaultValue={s.freeShipping.freeAboveCents ? reais(s.freeShipping.freeAboveCents) : ""} placeholder="150,00" /></FieldLabel>
-        <FieldLabel label="A loja paga até (R$)" hint="Quanto do frete a loja paga nesses pedidos. Exemplo: 30,00 — frete de R$ 25,00 sai grátis; frete de R$ 40,00 fica R$ 10,00 para o cliente. 0 = a loja não paga nada."><Input name="cap" inputMode="decimal" required defaultValue={reais(s.freeShipping.capCents)} placeholder="30,00" /></FieldLabel>
+        <FieldLabel label="A loja paga até (R$)" hint="Quanto do frete a loja paga, no máximo, nesses pedidos. Exemplo: 30,00. Em “Em todas as entregas”, frete de R$ 25,00 sai grátis e frete de R$ 40,00 fica R$ 10,00 para o cliente. Em “Pela entrega mais barata”, a mesma ajuda sai de todas e só a mais barata fica grátis. 0 = a loja não paga nada."><Input name="cap" inputMode="decimal" required defaultValue={reais(s.freeShipping.capCents)} placeholder="30,00" /></FieldLabel>
+        <fieldset className="grid gap-2 md:col-span-2"><legend className="mb-1 text-sm font-medium">Onde a loja ajuda</legend>
+          {([["cheapest", "Pela entrega mais barata", "A mais barata sai grátis até o limite. Nas outras, o cliente paga a diferença."], ["all", "Em todas as entregas", "Cada entrega perde até o limite."]] as const).map(([value, title, hint]) => (
+            <label key={value} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-ad-line px-3 py-2 text-sm has-[:checked]:border-ad-ink has-[:checked]:bg-ad-subtle">
+              <input type="radio" name="mode" value={value} required defaultChecked={s.freeShippingMode === value} className="mt-1 h-4 w-4 shrink-0" />
+              <span><span className="block font-medium">{title}</span><span className="text-xs text-ad-muted">{hint}</span></span></label>))}</fieldset>
         <div className="md:col-span-2"><StepUpField stepUp={su} id="su-frete-gratis" /></div>
         <div className="md:col-span-2"><Button type="submit">Salvar frete grátis</Button></div>
       </form>

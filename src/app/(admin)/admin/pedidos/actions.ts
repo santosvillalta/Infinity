@@ -11,11 +11,20 @@ import { acknowledgeException, allocateStockForException, verifyExceptionAtGatew
 import { collectPickup, markPickupReady, resetPickupCode } from "@/modules/pickup-express";
 import { pickupExpressConfig } from "@config/pickup-express";
 import { createRateLimiter } from "@/lib/rate-limit";
+import { quoteLabelPrice, type LabelPriceResult } from "@/modules/shipping/label-price.service";
+import type { BoxFields } from "@/modules/shipping/label-price";
 import type { OrderStatus } from "@/generated/prisma/enums";
 import { brand } from "@config/brand-text";
 
 const done = (id: string, r: { error?: string }, warning?: string) => { revalidatePath(`/admin/pedidos/${id}`); revalidatePath("/admin/pedidos");
   redirect(`/admin/pedidos/${id}${r.error ? `?erro=${encodeURIComponent(r.error)}` : warning ? `?aviso=${encodeURIComponent(warning)}` : "?ok=1"}`); };
+
+/** R-237 P3: só consulta (nada muda, por isso não revalida a página). Permissão e pedido são conferidos no serviço. */
+export async function labelPriceAction(orderId: string, boxes: BoxFields[]): Promise<LabelPriceResult> {
+  let result: LabelPriceResult | undefined;
+  const r = await runAdminAction(async (u) => { result = await quoteLabelPrice(u, orderId, boxes); });
+  return result ?? { ok: false, message: r.error ?? "Não foi possível consultar. Tente de novo." };
+}
 
 export async function changeStatusAction(fd: FormData) {
   const id = String(fd.get("orderId"));

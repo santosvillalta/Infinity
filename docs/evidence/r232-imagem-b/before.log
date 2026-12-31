@@ -1,0 +1,26 @@
+   ✓ R-232 — a imagem pronta > nasce com o link; o endereço público entrega os MESMOS bytes, também depois de a foto sumir 1119ms
+   ✓ R-232 — a imagem pronta > sem nenhuma foto boa: cartão com nomes e quantidades 404ms
+   ✓ R-232 — a imagem pronta > montagem que falha: entra a reserva fixa; o painel tenta de novo e a imagem nova tem endereço novo 526ms
+   ✓ R-232 — a imagem pronta > demorou demais: entrega a fixa SEM guardar; a montagem termina e guarda a certa 3096ms
+   ✓ R-232 — a imagem pronta > visitas ao mesmo tempo montam UMA vez só 801ms
+   ✓ R-232 — a imagem pronta > "Montar imagem de novo" é só de quem pode, refaz e muda o endereço 987ms
+   ✓ R-232 — a imagem pronta > desligar apaga a imagem; vencido é apagado pela limpeza; os dois passam a mostrar a imagem da loja 1008ms
+   × R-232 — a imagem pronta > link criado com o desenho antigo: a imagem guardada é refeita e ganha endereço novo, sem mexer no link 419ms
+   ✓ R-232 — a montagem não depende de fora > montagem presa não segura a vaga para sempre: o link seguinte tem a imagem dele 2480ms
+   ✓ R-232 — o botão do cliente e os limites > abrir a imagem não grava carrinho; o botão grava uma vez e leva ao carrinho 512ms
+   ✓ R-232 — o botão do cliente e os limites > nenhum disponível: diz o texto aprovado e não redireciona 445ms
+   ✓ R-232 — o botão do cliente e os limites > o botão conta UMA alteração no limite do carrinho (R-236) 2834ms
+   ✓ R-232 — o botão do cliente e os limites > link com o máximo de linhas da loja entra inteiro e conta UMA alteração só 3586ms
+   ✓ R-232 — o botão do cliente e os limites > o link, a página e a imagem não levam o código do carrinho de ninguém 584ms
+   ✓ R-232 — o botão do cliente e os limites > muitos códigos errados do mesmo IP param de consultar; um link que vale, de outro IP, segue 846ms
+   ✓ R-232 — a página do link > fora do índice, sem repassar o endereço, e a imagem leva a versão guardada 1222ms
+   ✓ R-232 — tetos > imagem acima do teto não é guardada: o banco recusa 517ms
+   ✓ R-232 — tetos > teto de links valendo, também com pedidos ao mesmo tempo; desligar libera lugar 946ms
+   × quantas fotos e quanto falta > até 4 com foto boa: todas; mais que 4: três e '+N'; sem foto boa conta no '+N' 11ms
+   × quantas fotos e quanto falta > de 1 a 4 quadros, sempre dentro do quadrado do meio, sem um por cima do outro e sem buraco 2ms
+   × a imagem pronta > um produto: foto grande, com a borda branca aparada 955ms
+   × a imagem pronta > quatro produtos: quatro quadros; nome, quantidade e preço não aparecem no meio 603ms
+   ✓ a imagem pronta > abaixo de 300 KB com 12 produtos 532ms
+   × a imagem pronta > as duas reservas (só nomes e imagem fixa) cabem no quadrado do meio 257ms
+ Test Files  2 failed (2)
+      Tests  6 failed | 22 passed (28)

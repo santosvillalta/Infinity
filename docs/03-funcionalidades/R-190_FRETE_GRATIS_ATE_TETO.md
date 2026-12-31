@@ -5,6 +5,10 @@
 Escrito **antes** do código (mexe no valor do frete cobrado, portanto em dinheiro). Base: `main` `769a96ff`. Autor: Arquiteto 21. Número
 R-190 reservado pela coordenação (Coordenação 7, 01/11/2026). Capturas para o "sim" do dono: `coordenacao/capturas-arq21/r190/` (fora do repositório).
 
+> **Extensão (31/12/2026):** o dono pode escolher no painel, em "Onde a loja ajuda", entre "Em todas as entregas" (esta regra, como está abaixo, e o que vale
+> enquanto nada for escolhido) e "Pela entrega mais barata" (a mesma ajuda sai de todas as opções e só a mais barata fica grátis) —
+> [`FRETE_GRATIS_MAIS_BARATA.md`](FRETE_GRATIS_MAIS_BARATA.md). A conta continua numa função só, `applyFreeShipping`.
+
 ## 1. O problema e a decisão do dono
 - Hoje o frete grátis **nunca vale com o Melhor Envio**: a regra "frete grátis a partir de" (R$ 150,00 em /admin/frete) só existe dentro da
   tabela própria (`internal-table-provider.ts`), e a tabela só entra quando o Melhor Envio não cota (`shipping.service.ts`, `quoteShipping`).
