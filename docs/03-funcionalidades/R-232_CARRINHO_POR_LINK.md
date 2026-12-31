@@ -38,6 +38,17 @@ Fora desta versão: desconto, editar um link já enviado, envio automático de m
 ## A imagem de prévia
 Requisito do dono: **o que aparece na prévia do painel é o que o WhatsApp recebe, também depois de reiniciar a loja.**
 
+**Desenho "B" (dono, 30/12).** O WhatsApp do celular corta o quadrado do meio (630×630 de 1200×630) e reduz a cerca de 110 px; o desenho
+anterior (três cartões com nome e quantidade) virava borrão e saía cortado. Agora, com fotos: só as fotos, com a borda branca aparada —
+1 grande; 2 lado a lado; 3 = uma larga em cima e duas embaixo; 4 em grade; 5 ou mais (ou alguma sem foto boa): até três fotos e "+N".
+Sem nome, quantidade ou preço. Nas laterais (só aparecem com a imagem inteira), a marca e "Separamos para você". As duas reservas
+passaram a caber no quadrado do meio. Conferência com fotos inventadas: `scripts/dev/share-card-shots.ts <pasta>`.
+
+**Links já criados:** a versão guardada leva a marca do desenho (`v2-`). A guardada no desenho anterior conta como inexistente: é refeita
+na próxima abertura, com endereço novo (senão o WhatsApp continuaria com a antiga); o código do link não muda. Uma prévia já mostrada
+numa conversa do WhatsApp fica como está. Impacto: sem migration, sem mudança de preço, carrinho ou acesso. Rollback: reverter o commit;
+as imagens já refeitas continuam sendo servidas até "Montar imagem de novo".
+
 - A imagem nasce com o link e fica **guardada pronta** (`shared_cart_cards`, JPEG abaixo de 300 KB). O painel e o endereço público leem
   o mesmo registro. O endereço leva a versão da imagem (resumo dos bytes): imagem nova, endereço novo.
 - Só na memória não garantia o requisito: depois de reiniciar, uma foto trocada ou apagada geraria outra imagem.

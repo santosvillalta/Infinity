@@ -6,14 +6,14 @@ import { createHash } from "node:crypto";
 import sharp from "sharp";
 import { sharedCartConfig } from "@config/shared-cart";
 import { db } from "@/lib/db";
-import { renderNamesCard, renderPhotoCard, reserveCard, type CardItem, type CardKind } from "./share-card";
+import { CARD_LAYOUT, renderNamesCard, renderPhotoCard, reserveCard, type CardItem, type CardKind } from "./share-card";
 
 /** `timeoutMs`: quanto quem pediu espera; `deadlineMs`: quanto a montagem pode ocupar uma vaga antes de desistir. */
 export const cardTiming = { timeoutMs: 8_000, deadlineMs: 30_000 };
 const MAX_AT_ONCE = 2;
 
 export type Card = { data: Buffer; version: string; kind: CardKind };
-const versionOf = (data: Buffer) => createHash("sha256").update(data).digest("hex").slice(0, 12);
+const versionOf = (data: Buffer) => CARD_LAYOUT + createHash("sha256").update(data).digest("hex").slice(0, 12);
 
 let running = 0;
 const queue: (() => void)[] = [];
@@ -48,11 +48,13 @@ async function build(items: CardItem[]): Promise<{ data: Buffer; kind: CardKind 
   return { data: await reserveCard(), kind: "loja" };
 }
 
+/** A guardada no desenho atual. A de um desenho anterior conta como inexistente: é refeita na próxima visita, com endereço novo. */
 export async function storedCard(sharedCartId: string): Promise<Card | null> {
-  const c = await db.sharedCartCard.findUnique({ where: { sharedCartId } });
+  const c = await db.sharedCartCard.findFirst({ where: { sharedCartId, version: { startsWith: CARD_LAYOUT } } });
   return c ? { data: Buffer.from(c.data), version: c.version, kind: c.kind as CardKind } : null;
 }
-export const storedCardVersion = async (sharedCartId: string) => (await db.sharedCartCard.findUnique({ where: { sharedCartId }, select: { version: true } }))?.version ?? null;
+export const storedCardVersion = async (sharedCartId: string) =>
+  (await db.sharedCartCard.findFirst({ where: { sharedCartId, version: { startsWith: CARD_LAYOUT } }, select: { version: true } }))?.version ?? null;
 
 const inflight = new Map<string, Promise<Card>>();
 function make(sharedCartId: string, items: CardItem[]): Promise<Card> {

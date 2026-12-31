@@ -140,6 +140,16 @@ describe("R-232 — a imagem pronta", () => {
     expect(await db.sharedCartCard.count({ where: { sharedCartId: { in: [desligado.id, vencido.id] } } })).toBe(0);
   });
 
+  it("link criado com o desenho antigo: a imagem guardada é refeita e ganha endereço novo, sem mexer no link", async () => {
+    await comFoto();
+    const { id, code } = await criar();
+    await db.sharedCartCard.update({ where: { sharedCartId: id }, data: { version: "0123456789ab" } });   // como estava guardada antes
+    expect(await Store.storedCardVersion(id)).toBeNull();
+    expect((await baixar(code)).status).toBe(200);
+    const nova = (await Store.storedCard(id))!;
+    expect(nova.version).toMatch(/^v2-[0-9a-f]{12}$/);
+    expect((await db.sharedCart.findUniqueOrThrow({ where: { id } })).code).toBe(code);
+  });
   it("textos da imagem: \"e mais N produtos\"", () => {
     expect([moreText(1), moreText(2)]).toEqual(["e mais 1 produto", "e mais 2 produtos"]);
   });
