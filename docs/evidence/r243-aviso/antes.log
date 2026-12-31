@@ -1,0 +1,14 @@
+B1 da r308 — navegador, computador e celular, com o código ANTIGO do carrinho: os dois casos falham (aviso velho; dois avisos em vez de um).
+    Expected: 0
+    Received: 1
+    > 446 |       await expect(semResposta(p)).toHaveCount(0);
+    Expected: 1
+    Received: 2
+    > 478 |       await expect(semResposta(p)).toHaveCount(1);
+    Expected: 0
+    Received: 1
+    > 446 |       await expect(semResposta(p)).toHaveCount(0);
+    Expected: 1
+    Received: 2
+    > 478 |       await expect(semResposta(p)).toHaveCount(1);
+  4 failed
