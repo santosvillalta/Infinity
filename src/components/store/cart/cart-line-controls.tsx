@@ -2,7 +2,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Loader2, Minus, Plus, Trash2 } from "lucide-react";
 import { stockLabel, quantityNoun, snapQuantity, stepQuantity } from "@/components/store/product/purchase-model";
-import { takeKeptError, useCartSync, WhileSyncing } from "./cart-sync";
+import { useCartSync, WhileSyncing } from "./cart-sync";
+import { takeKeptError } from "./kept-notices";
 
 type Props = {
   offerId: string; productName: string; quantity: number; minQty: number; qtyStep: number; packQty: number;
@@ -19,7 +20,7 @@ type Props = {
  * pedido do cliente. Erro fica na própria linha, e o número volta ao confirmado.
  */
 export function CartLineControls({ offerId, productName, quantity, minQty, qtyStep, packQty, baseUnit, suggestedQuantity, maxQuantity, plentyInStock = false }: Props) {
-  const { store, feedback, syncing } = useCartSync();
+  const { store, feedback, syncing, showing } = useCartSync();
   const [typed, setTyped] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [announce, setAnnounce] = useState("");
@@ -38,6 +39,8 @@ export function CartLineControls({ offerId, productName, quantity, minQty, qtySt
       if (typeof v.msg === "string" && typeof v.at === "number" && Date.now() - v.at < 10 * 60_000) setNoticeState(v.msg); else sessionStorage.removeItem(storeKey); } catch { /* idem */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => { showing(offerId, error); return () => showing(offerId, null); }, [showing, offerId, error]);
 
   const removing = store.removing(offerId);
   const ids = { qty: useId(), msg: useId(), avail: useId() };

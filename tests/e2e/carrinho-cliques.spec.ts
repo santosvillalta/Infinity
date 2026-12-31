@@ -464,7 +464,8 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
       await mais(p, unidade.name).click();                          // linha A sem resposta
       await expect(semResposta(p)).toHaveCount(1, { timeout: 30_000 });
       await expect(atualizando(p)).toHaveCount(0, { timeout: 30_000 });
-      await campo(p, unidade.name).fill("1");                       // a pessoa mexe: o aviso some
+      await campo(p, unidade.name).fill("12");                      // a pessoa mexe e desfaz: o aviso some, nada é gravado
+      await campo(p, unidade.name).fill("1");
       await campo(p, unidade.name).blur();
       await expect(semResposta(p)).toHaveCount(0);
       await p.evaluate(() => { (window as unknown as { marca: boolean }).marca = true; });

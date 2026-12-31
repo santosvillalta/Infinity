@@ -10,7 +10,7 @@ import { formatBRL } from "@/lib/money";
 import { CouponBox } from "@/components/store/coupon-box";
 import { TrackEvent } from "@/components/store/track-event";
 import { CartLineControls } from "@/components/store/cart/cart-line-controls";
-import { CartStockAdjust, CartSyncProvider, CheckoutLabel, WhileSaving } from "@/components/store/cart/cart-sync";
+import { CartStockAdjust, CartSyncProvider, CheckoutLabel, ForgetCartNotices, WhileSaving } from "@/components/store/cart/cart-sync";
 import { StickyTotalBar } from "@/components/store/cart/sticky-total-bar";
 import { isPack, itemsLabel, physicalText, stockAdjustment, unitPriceText } from "@/components/store/cart/cart-model";
 import { MAINTENANCE_PATH } from "@config/maintenance";
@@ -146,6 +146,7 @@ function CartItem({ line: l, deal }: { line: CartLine; deal: PartnerPrice | null
 
 function EmptyCart() {
   return (<div className="mx-auto max-w-lg py-12 text-center sm:py-16">
+    <ForgetCartNotices />
     <span aria-hidden className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-st-soft"><ShoppingBag className="h-6 w-6" /></span>
     <h1 className="mt-5 text-2xl font-semibold tracking-tight">Seu carrinho está vazio.</h1>
     <p className="mt-2 text-st-muted">Encontre pixels, módulos, receptoras e outros componentes para o seu painel.</p>

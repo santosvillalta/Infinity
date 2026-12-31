@@ -5,23 +5,10 @@ import { Loader2 } from "lucide-react";
 import { adjustCartToStockAction, removeCartLineAction, updateCartQuantityAction } from "@/app/(storefront)/carrinho/actions";
 import { quantityNoun } from "@/components/store/product/purchase-model";
 import { createQuantitySync, type QuantitySync } from "./quantity-sync";
+import { forgetNotInCart, keepError, keepLost, takeKeptLost } from "./kept-notices";
 
 /** A mesma frase que a ação devolve quando não consegue gravar. */
 const NO_ANSWER = "Não foi possível atualizar o carrinho. Tente de novo.";
-const errorKey = (id: string) => `infinity:erro-carrinho:${id}`;
-const keepError = (id: string, message: string) => { try { sessionStorage.setItem(errorKey(id), message); } catch { /* sem armazenamento: a releitura mostra só o número */ } };
-/** gravação sem resposta que a recarga dos 15 s não pode apagar: guarda o que foi PEDIDO, para comparar com o carrinho recarregado */
-const LOST = "infinity:perdido-carrinho:";
-const keepLost = (id: string, want: number | null) => { try { sessionStorage.setItem(LOST + id, JSON.stringify(want)); } catch { /* idem */ } };
-function takeKeptLost(): [string, number | null][] {
-  try {
-    return Object.keys(sessionStorage).filter((k) => k.startsWith(LOST)).map((k) => {
-      const want = JSON.parse(sessionStorage.getItem(k) ?? "null") as number | null;
-      sessionStorage.removeItem(k);
-      return [k.slice(LOST.length), want];
-    });
-  } catch { return []; }
-}
 /** releitura que não volta neste prazo deixa de segurar o checkout */
 const REREAD_LIMIT_MS = 15_000;
 /** quanto tempo se insiste até o servidor mostrar o que foi pedido (a gravação pode estar no caminho) */
@@ -51,13 +38,16 @@ const IDLE = { tries: 0, asked: 0, asking: false, final: false, since: 0 };
 export type Feedback = { n: number; error?: string; notice?: string; saved?: number };
 type Value = { store: QuantitySync; feedback: Record<string, Feedback>; tell: (id: string, f: Omit<Feedback, "n">) => void; leaving: boolean;
   /** relendo o carrinho do servidor: nenhum número na tela vale até terminar */
-  syncing: boolean };
+  syncing: boolean;
+  /** a linha diz o aviso que está mostrando (`null` = nenhum): só ele atravessa uma recarga */
+  showing: (id: string, message: string | null) => void };
 const Ctx = createContext<Value | null>(null);
 export function useCartSync() { const v = useContext(Ctx); if (!v) throw new Error("fora do CartSyncProvider"); return v; }
 
-/** Erro que sobreviveu a sair da tela ou recarregar: mostra uma vez. */
-export function takeKeptError(id: string): string | null {
-  try { const msg = sessionStorage.getItem(errorKey(id)); if (msg) sessionStorage.removeItem(errorKey(id)); return msg; } catch { return null; }
+/** Carrinho vazio: nenhum aviso guardado tem onde aparecer. */
+export function ForgetCartNotices() {
+  useEffect(() => forgetNotInCart([]), []);
+  return null;
 }
 
 /**
@@ -78,6 +68,9 @@ export function CartSyncProvider({ server, children }: { server: Record<string, 
   const read = useRef({ ...IDLE });
   /** quem espera a releitura terminar para mandar a próxima gravação */
   const afterRead = useRef<(() => void)[]>([]);
+  /** avisos que estão na tela, por linha */
+  const onScreen = useRef(new Map<string, string>());
+  const showing = useCallback((id: string, message: string | null) => { if (message) onScreen.current.set(id, message); else onScreen.current.delete(id); }, []);
   const release = useCallback(() => { afterRead.current.splice(0).forEach((free) => free()); }, []);
   const tell = useCallback((id: string, f: Omit<Feedback, "n">) => setFeedback((all) => ({ ...all, [id]: { ...f, n: (all[id]?.n ?? 0) + 1 } })), []);
   // navegar para a própria página relê do servidor e solta a fila do Next quando uma gravação travou — sem recarregar e sem "quer sair?"
@@ -104,8 +97,8 @@ export function CartSyncProvider({ server, children }: { server: Record<string, 
     },
   }));
   useSyncExternalStore(store.subscribe, store.version, () => 0);
-  const latest = useRef({ feedback, syncing });
-  latest.current = { feedback, syncing };
+  const latest = useRef({ syncing });
+  latest.current = { syncing };
   const pending = store.pending();
   const held = syncing && !late;
   const holding = useRef(held);
@@ -147,7 +140,7 @@ export function CartSyncProvider({ server, children }: { server: Record<string, 
     const reload = () => {
       if (!mounted.current || !latest.current.syncing) return;   // a releitura terminou enquanto se perguntava ao servidor
       // a recarga apaga a memória da tela: o aviso que está nela e o que ficou sem resposta na saída vão para o navegador
-      for (const [id, f] of Object.entries(latest.current.feedback)) if (f.error) keepError(id, f.error);
+      for (const [id, message] of onScreen.current) keepError(id, message);
       for (const id of owed?.lost ?? []) keepLost(id, owed?.want.get(id) ?? null);
       window.location.reload();
     };
@@ -157,7 +150,8 @@ export function CartSyncProvider({ server, children }: { server: Record<string, 
 
   // depois da recarga: avisa só se a loja não mostra o que tinha sido pedido (uma gravação que valeu não gera aviso)
   useEffect(() => {
-    for (const [id, want] of takeKeptLost()) if (id in server && server[id] !== want) tell(id, { error: NO_ANSWER });
+    forgetNotInCart(Object.keys(server));
+    for (const [id, want] of takeKeptLost()) if (server[id] !== want) tell(id, { error: NO_ANSWER });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -216,7 +210,7 @@ export function CartSyncProvider({ server, children }: { server: Record<string, 
     setLeaving(null);
   }, [leaving, pending, held, router]);
 
-  return <Ctx.Provider value={{ store, feedback, tell, leaving: leaving !== null, syncing }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ store, feedback, tell, showing, leaving: leaving !== null, syncing }}>{children}</Ctx.Provider>;
 }
 
 const Busy = () => <><Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />Atualizando…</>;
