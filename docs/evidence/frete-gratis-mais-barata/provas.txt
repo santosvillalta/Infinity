@@ -1,0 +1,41 @@
+Frete grátis só na entrega mais barata — provas (Arq 43, 31/12/2026)
+Base: main 1030159e. Banco de teste próprio (Postgres local, só 127.0.0.1). Melhor Envio FALSO (A 16,90 / B 21,40 / C 28,70 / D 44,90).
+Texto gerado a partir dos registros de execução; nenhum caminho local, dado real ou credencial.
+
+1) ANTES do código (teste escrito primeiro) — o teste tem de falhar:
+   - src/modules/shipping/__tests__/free-shipping-cheapest.test.ts: 10 de 21 falharam (os 11 que passaram descrevem o que já era assim: abaixo do valor, uma opção só, etc.).
+   - tests/db/frete-gratis-mais-barata.test.ts: 15 de 23 falharam. Os que falharam:
+       - instalar não muda nada (sem escolha gravada = 'Em todas as entregas') > o painel mostra 'Em todas as entregas' e o formato antigo de salvar (sem a escolha) continua vale
+       - pela entrega mais barata — a conta do desenho > A grátis; B R$ 4,50; C R$ 11,80; D R$ 28,00 — a loja paga R$ 16,90 em todas; ajuda + cliente = cotado
+       - pela entrega mais barata — a conta do desenho > revisão, pedido e Checkout Pro batem na opção B: frete R$ 4,50, total R$ 203,50; o pedido guarda a ajuda e o cotado
+       - pela entrega mais barata — a conta do desenho > a rápida (D): o cliente paga R$ 28,00; a loja R$ 16,90 — nunca mais que os R$ 30,00 de hoje
+       - pela entrega mais barata — a conta do desenho > a mais barata não respondeu: a ajuda é o preço da próxima (R$ 21,40), nunca acima do teto
+       - falhas entre a tela e o pagamento > a mais barata some entre a revisão e o 'Finalizar' → o frete das outras muda → recusa 'frete mudou', nada gravado
+       - falhas entre a tela e o pagamento > o dono troca a escolha ('mais barata' → 'em todas') com o cliente na finalização → recusa, nada gravado
+       - falhas entre a tela e o pagamento > e o contrário ('em todas' → 'mais barata'): B de R$ 0,00 passa a R$ 4,50 → recusa em vez de cobrar diferente
+       - falhas entre a tela e o pagamento > depois da recusa o cliente recalcula e o pedido sai com o valor novo, uma vez só (clique duplo não recobra)
+       - falhas entre a tela e o pagamento > pedido já feito guarda o frete dele: trocar a escolha depois não muda nada
+       - cupom de frete grátis (R-148) continua zerando a entrega escolhida > na mais barata (já grátis) o cupom não é gasto; na B ele zera a diferença (R$ 4,50)
+       - o painel: a escolha, o código, o histórico e as recusas > salvar grava a escolha com auditoria (setting.updated e shipping.free_shipping) e a cotação muda na hora
+       - o painel: a escolha, o código, o histórico e as recusas > valor fora das duas escolhas é recusado e nada é gravado (nem o teto)
+       - o painel: a escolha, o código, o histórico e as recusas > formulário antigo (sem a escolha) não desfaz a escolha já gravada
+       - o painel: a escolha, o código, o histórico e as recusas > valor estranho gravado direto no banco → vale a regra em que a loja paga menos ('mais barata'), com log
+
+2) DEPOIS do código:
+   - free-shipping-cheapest.test.ts (puro, com 400 listas sorteadas por gerador fixo): 21 de 21.
+   - tests/db/frete-gratis-mais-barata.test.ts: 23 de 23.
+   - Testes do R-190 SEM NENHUMA mudança: free-shipping.test.ts (puro) e tests/db/r190-frete-gratis-teto.test.ts (9 de 9).
+   - Mudanças de teste existentes (todas de texto, por palavras novas na tela, e explicadas no PR): frete-page.test.ts (a proibição da expressão "mais barata" passou a valer só para a seção da TABELA) e config/__tests__/money-texts-golden.json (retrato do módulo admin-actions regravado: só o texto do painel de impacto do frete grátis mudou).
+
+3) Mutação (a conta quebrada de propósito; o arquivo foi restaurado em seguida):
+   - M1 a ajuda da "mais barata" ignora a mais barata: 7 testes falharam.
+   - M2 cotação de R$ 0,00 passa a contar como "a mais barata": 2 testes falharam.
+   - M3 valor estranho gravado passa a valer "em todas" (em vez de "mais barata"): 1 teste falhou.
+
+4) Baterias:
+   - Parte sem banco, inteira (vitest, tests/db fora): 280 arquivos, 3.081 testes passaram, 102 pulados (os mesmos pulados de sempre), 0 falhas.
+   - Banco, só o que toca frete, cupom, parceiro, checkout, pedido repetido e peso (29 arquivos, 422 testes): 0 falhas. Lista: shipping, checkout, checkout-ux, r146-cupom-frete, r190-frete-gratis-teto, frete-gratis-mais-barata, arq49-cupom-checkout, arq49-preco-parceria, arq51-link-parceiro, arq51-maior-desconto, arq51-pr2-aparencia, arq51-pr2-pedido-minimo, r250-link-parceiro, admin-ops, pickup-express-checkout, pickup-express-vitrine, peso-do-pacote, r235-peso-um-lugar, r237-p1-label-packages, buy-now, r231-pedido-repetido, r232-ordem-da-compra, r242-compra-sem-conta, r213-cupom-limite-total, arq13f-encomenda-pagamento, r96-reused-guest-order, quote-checkout-pro, cupons-painel, r149-cupom-tentativas.
+   - Os outros arquivos de banco do repositório (49) ficam para a CI do PR (a máquina local não aguenta a bateria de banco inteira: ~200 testes a cada 10 min).
+   - Tipos (tsc) sem erro; lint (eslint) sem erro nos arquivos mexidos.
+
+5) Fotos (computador e celular) fora do repositório, na pasta do portfólio do dono: ANTES (código da main) e DEPOIS ("Pela entrega mais barata" e "Em todas as entregas"). A "Em todas" depois do código sai idêntica à de ANTES.

@@ -99,7 +99,7 @@ diário.
 - **Nota fiscal emitida à mão** no lançamento; NF-e automática depois (sem confirmação do Sebrae — decisão do dono).
 - **Arrependimento (F=2):** o estorno sai quando o produto voltar; quem compra sem conta cancela, troca e devolve pelo site (lei).
 - **Etiqueta de envio à mão** no lançamento; integração de transportadoras fica para depois.
-- **Frete grátis com teto:** a loja paga até R$ 30,00 do frete a partir de R$ 150,00 (R-190).
+- **Frete grátis com teto:** a loja paga até R$ 30,00 do frete a partir de R$ 150,00 (R-190). Onde a loja ajuda é uma escolha do dono no painel (Frete › Frete grátis): "Em todas as entregas" (o jeito de sempre; vale enquanto nada for escolhido) ou "Pela entrega mais barata" (aprovada em 31/12: a mesma ajuda sai de todas as entregas e só a mais barata fica grátis) — [`FRETE_GRATIS_MAIS_BARATA.md`](../03-funcionalidades/FRETE_GRATIS_MAIS_BARATA.md).
 - **Nome da loja: "Infinity LED"** (10/11/2026).
 - **Aprovação visual:** toda mudança de tela precisa do "sim" do dono, por item, registrado no PR; mudança só de texto interno, teste ou
   documento não precisa.
