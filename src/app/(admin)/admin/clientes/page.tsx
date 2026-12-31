@@ -134,7 +134,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
           })}</THead>
           <TBody>{list.rows.map((c) => (<TR key={c.id} className="max-md:relative">
             {/* o nome abre a ficha; no celular o toque vale no cartão inteiro (sem depender de hover) */}
-            <TD m="title"><Link href={`/admin/clientes/${c.id}`} prefetch={false} data-ficha className="ui-link block font-semibold text-ad-ink after:absolute after:inset-0 md:after:hidden">{c.companyName || c.name}</Link>
+            <TD m="title"><Link href={`/admin/clientes/${c.id}`} prefetch={false} data-ficha className="ui-link block font-semibold after:absolute after:inset-0 md:after:hidden">{c.companyName || c.name}</Link>
               <span className="block break-all text-xs text-ad-muted">{c.email}</span></TD>
             <TD label="Cidade">{c.city ? `${c.city} / ${c.uf ?? ""}` : "sem endereço"}<span className="block text-xs text-ad-muted">{c.phone ? formatPhone(c.phone) : "sem telefone"}</span></TD>
             <TD m="badge" className="md:whitespace-nowrap"><Badge tone={SIT[c.situation].tone}>{SIT[c.situation].label}</Badge></TD>

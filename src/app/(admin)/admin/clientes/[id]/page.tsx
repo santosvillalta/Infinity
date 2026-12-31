@@ -84,7 +84,7 @@ export default async function CustomerProfilePage({ params }: { params: Promise<
           {c.orders.length === 0 ? <p className="text-sm text-ad-muted">Nenhum pedido ainda.</p> : (<>
             <ul className="divide-y divide-ad-line">{c.orders.map((o) => (<li key={o.id} className="relative py-3 first:pt-0 last:pb-0">
               <p className="flex items-baseline justify-between gap-3 text-sm">
-                <span><Link href={`/admin/pedidos/${o.id}`} prefetch={false} className="ui-link font-semibold text-ad-ink after:absolute after:inset-0">Pedido {o.number}</Link> <span className="text-ad-muted">{dt(o.placedAt)}</span></span>
+                <span><Link href={`/admin/pedidos/${o.id}`} prefetch={false} className="ui-link font-semibold after:absolute after:inset-0">Pedido {o.number}</Link> <span className="text-ad-muted">{dt(o.placedAt)}</span></span>
                 <span className="font-semibold tabular-nums">{formatBRL(o.totalCents)}</span>
               </p>
               <ul className="mt-1 text-sm text-ad-ink-2">{o.items.map((i, k) => <li key={k}>{i.quantity} × {i.name}{i.offer ? ` (${i.offer})` : ""}</li>)}</ul>
