@@ -416,3 +416,9 @@ virar R$ 0,00; contador de consultas com prefixo próprio. Provas em `docs/evide
 ## 30/12/2026: ficha do cliente (R-223, PR B, Arq 56)
 
 Entrou em PR: `/admin/clientes/[id]`, só leitura e só da Administração, aberta pelo nome na lista, com totais, pedidos, produtos, contato, interesse, relacionamento, como chegou, conta e linha do tempo. Sem migration. Achado: o formulário de orçamento liga o pedido à conta só pelo e-mail digitado, então a ficha marca isso.
+
+## 31/12/2026 — R-232: imagem do link no desenho B (Arq 56)
+
+O dono não gostou da prévia no WhatsApp (30/12): o celular corta o quadrado do meio e reduz a cerca de 110 px. Escolhido o desenho B. Só
+fotos no quadrado do meio (1 a 4, ou três e "+N"), borda branca aparada, reservas que cabem no quadrado, imagem fixa regerada e links
+antigos refeitos com endereço novo (versão `v2-`). Sem migration. Testes antes e depois em `docs/evidence/r232-imagem-b/`.
