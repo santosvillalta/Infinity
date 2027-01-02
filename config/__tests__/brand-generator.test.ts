@@ -5,7 +5,7 @@
  * (`brand-visual-golden.test.ts`) e na prova com o gerador completo (`docs/evidence/etapa-1-marca/pr7-logo-cores.txt`).
  */
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -28,5 +28,19 @@ describe("gerador da marca (pasta temporária, só texto)", () => {
   it("com --only=text não escreve imagem nenhuma", () => {
     const png = readdirSync(path.join(tmp, "public/brand")).filter((n) => /\.(png|jpg|ico)$/.test(n));
     expect(png).toEqual([]);
+  });
+});
+
+describe("`--out` sem a pasta (O1 da r312)", () => {
+  // sem a correção, `--out --only=text` escrevia numa pasta chamada `--only=text` dentro do projeto
+  it.each([["--out", "--only=text"], ["--only=text", "--out"], ["--out"]].map((a) => [a.join(" "), a] as const))("%s: para com aviso, sem escrever nada", (_nome, args) => {
+    const cwd = mkdtempSync(path.join(tmpdir(), "brand-gen-cwd-"));
+    try {
+      const r = spawnSync(process.execPath, [path.join(ROOT, "node_modules/tsx/dist/cli.mjs"), path.join(ROOT, "scripts/dev/generate-brand-assets.mjs"), ...args], { cwd, encoding: "utf8", timeout: 60_000 });
+      expect(r.status, r.stderr).toBe(2);
+      expect(r.stderr).toMatch(/--out precisa de uma pasta/);
+      expect(readdirSync(cwd)).toEqual([]);                      // nenhuma pasta criada onde a pessoa estava
+      expect(existsSync(path.join(ROOT, "--only=text"))).toBe(false);
+    } finally { rmSync(cwd, { recursive: true, force: true }); }
   });
 });

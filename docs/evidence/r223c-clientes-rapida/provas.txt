@@ -1,0 +1,21 @@
+Lista de Clientes rápida (R-223 PR C). Provas de correção; números de carga ficam fora do repositório público.
+
+VERMELHO (testes escritos antes do código, rodados contra a consulta antiga):
+- igualdade com a consulta antiga: passa (controle: a régua é a própria consulta antiga)
+- cidade de quem comprou sem entrar na conta: FALHA (a conta sem endereço salvo recebeu a cidade de outra pessoa)
+- números do topo guardados: FALHA (sem guardador, a venda nova aparece na hora)
+- guardador (teste puro): não existia
+- gerador da marca, --out sem pasta: 3 de 3 FALHAM (escrevia na pasta de quem rodou)
+Durante a construção o teste de igualdade pegou sozinho uma versão em que cidade e última sessão vinham vazias nas ordens por compra.
+
+VERDE (com o código novo):
+- tests/db/r223c-clientes-rapida: 9 de 9. A igualdade compara a tela nova com a cópia congelada da consulta antiga em mais de 250
+  combinações (cada filtro x cada ordem, direção alternada, páginas 1 a 3, página além do fim), com compra sem conta, cancelado,
+  estornado (total e parcial), cliente apagado, "sumido" e empates; lista, total, páginas e números do topo idênticos.
+- guardador (pure): 7 de 7 (fresco, velho com renovação única, falha mantém o anterior, limite, prazo que cresce com o custo).
+- tests/db r223 (lista), r223b (ficha) e r223b-r310: passam.
+- gerador da marca: 5 de 5.
+- parte sem banco inteira (src/, config/, tests fora de tests/db): 285 arquivos, 3.154 testes, 0 falhas. tsc e eslint limpos.
+
+NÃO coberto aqui: em Windows, tests/db/ops.test.ts falha em 2 testes que dependem de fim de linha LF e do tamanho do pacote de exportação
+(ambiente, não deste PR); a CI em Linux confirma. Medição de carga com 5 mil, 20 mil e 150 mil pedidos: pasta da coordenação.
