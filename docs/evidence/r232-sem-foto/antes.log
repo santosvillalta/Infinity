@@ -1,0 +1,12 @@
+Item 7 — antes (código com a lista de nomes): 5 testes novos falham.
+   × R-232 — a imagem pronta > sem nenhuma foto boa: a imagem fixa da marca, sem lista de nomes 560ms
+   × R-232 — a imagem pronta > montagem que falha: entra a reserva fixa; o painel tenta de novo e a imagem nova tem endereço novo 589ms
+   × R-232 — a imagem pronta > link criado com o desenho antigo: a imagem guardada é refeita e ganha endereço novo, sem mexer no link 1755ms
+   × R-232 — a imagem pronta > link guardado com a lista de nomes é refeito com a imagem da marca e ganha endereço novo 514ms
+   × R-232 — a página do link > fora do índice, sem repassar o endereço, e a imagem leva a versão guardada 3368ms
+AssertionError: expected 'nomes' to be 'loja' // Object.is equality
+AssertionError: expected 'nomes' to be 'loja' // Object.is equality
+AssertionError: expected 'v2-ceb5253d993f' to match /^v3-[0-9a-f]{12}$/
+AssertionError: expected 'v2-0123456789ab' to be null
+AssertionError: expected 'http://localhost:3236/separado/CCCCCC…' to match /\/imagem\/v3-loja$/imagem\
+      Tests  5 failed | 15 passed (20)

@@ -1,0 +1,14 @@
+Item 8 — antes, no navegador (computador e celular): com o aviso à vista e sem rede, sobram 3 'Atualizando…'.
+    Expected: 0
+    Received: 3
+    > 517 |       await expect(atualizando(p)).toHaveCount(0, { timeout: 10_000 });
+    Expected: 0
+    Received: 3
+    > 517 |       await expect(atualizando(p)).toHaveCount(0, { timeout: 10_000 });
+    Expected: 0
+    Received: 3
+    > 517 |       await expect(atualizando(p)).toHaveCount(0, { timeout: 10_000 });
+    Expected: 0
+    Received: 3
+    > 517 |       await expect(atualizando(p)).toHaveCount(0, { timeout: 10_000 });
+  4 failed

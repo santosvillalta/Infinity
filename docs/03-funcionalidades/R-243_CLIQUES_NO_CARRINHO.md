@@ -100,3 +100,32 @@ Reverter o PR. Sem banco e sem configuração.
 ## O que é só da Infinity
 
 Nada: não há marca, texto de ramo nem configuração nova.
+
+## Sem internet: só a frase de erro (item 8, visto na instalação de 31/12) — impacto e volta
+**Antes:** depois de uma gravação sem resposta, o carrinho ficava coberto por "Atualizando…" até a loja responder; sem internet ela nunca
+responde, então o aviso aparecia junto com a cobertura e os botões sumiam.
+
+**Agora:** com o aviso à vista **e** o pedido de confirmação falhando por falta de rede, a cobertura sai: ficam o número confirmado, o
+aviso e os botões. A loja continua sendo procurada (a cada 1 s, depois 5 s); quando responde, o carrinho é coberto só durante a
+releitura e passa a mostrar o que ela gravou.
+
+**Continua coberto (de propósito):** loja alcançável mas lenta (pergunta que estoura o prazo não conta como falta de rede; a gravação pode
+estar no caminho) e tela guardada pelo navegador, sem aviso nenhum (número possivelmente velho).
+
+**Falhas consideradas**
+| Cenário | Resultado |
+|---|---|
+| Resposta perdida e a rede cai | mostra o número confirmado com o aviso; ao voltar, mostra o que a loja gravou |
+| Clique repetido sem rede | um aviso só; cada tentativa falha sozinha, sem fila presa |
+| Checkout sem rede | não fica preso: é a navegação comum do navegador sem internet; o checkout sempre lê o carrinho da loja |
+| Loja fora do ar (servidor não aceita a conexão) | igual à falta de rede |
+| Ajuste automático de estoque | continua esperando a releitura de verdade, não a tela descoberta |
+
+**Risco aceito:** sem rede, o número na tela é o último confirmado e a loja pode já ter outro (resposta perdida). O aviso diz que a
+atualização não foi possível e o checkout e a cobrança usam o carrinho da loja, nunca o número da tela.
+
+**Limite conhecido:** sair do carrinho ainda sem rede e voltar pela memória do navegador pode mostrar o número antigo sem releitura (como já
+acontecia antes ao sair depois do prazo de 15 s). É só a tela; o checkout lê o carrinho da loja.
+
+**Impacto:** só a tela do carrinho; nenhuma gravação nova, preço, estoque, pedido, migration ou configuração.
+**Volta:** reverter o commit deste item.

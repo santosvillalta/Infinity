@@ -29,16 +29,19 @@ function leaveBehind(store: QuantitySync) {
   void store.settle().then(() => { left.settled = true; });
 }
 
-const ifServerAnswers = (then: () => void) => fetch(window.location.pathname, { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(5_000) })
-  .then((r) => { if (r.ok) then(); }).catch(() => undefined);
+/** `down` = a pergunta nem chegou (sem internet, ou servidor que não aceita a conexão). Loja lenta estoura o prazo e NÃO conta. */
+const ifServerAnswers = (then: () => void, down?: () => void) => fetch(window.location.pathname, { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(5_000) })
+  .then((r) => { if (r.ok) then(); }, (e) => { if (e instanceof TypeError) down?.(); }).catch(() => undefined);
 
 /** `tries` = releituras feitas; `asked` = vezes que se perguntou se o servidor responde; `final` = não precisa de outra releitura */
 const IDLE = { tries: 0, asked: 0, asking: false, final: false, since: 0 };
 
 export type Feedback = { n: number; error?: string; notice?: string; saved?: number };
 type Value = { store: QuantitySync; feedback: Record<string, Feedback>; tell: (id: string, f: Omit<Feedback, "n">) => void; leaving: boolean;
-  /** relendo o carrinho do servidor: nenhum número na tela vale até terminar */
+  /** relendo o carrinho do servidor: nenhum número na tela vale até terminar, e a tela fica coberta (menos sem internet, com o aviso à vista) */
   syncing: boolean;
+  /** falta reler, mesmo com a tela descoberta por falta de internet */
+  rereading: boolean;
   /** a linha diz o aviso que está mostrando (`null` = nenhum): só ele atravessa uma recarga */
   showing: (id: string, message: string | null) => void };
 const Ctx = createContext<Value | null>(null);
@@ -61,6 +64,9 @@ export function CartSyncProvider({ server, children }: { server: Record<string, 
   const [leaving, setLeaving] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(() => owed !== null);
   const [late, setLate] = useState(false);
+  /** item 8: gravação sem resposta E loja fora de alcance — fica só o aviso, com os botões na tela */
+  const [offline, setOffline] = useState(false);
+  const unanswered = useRef(false);
   const [round, setRound] = useState(0);
   const [reading, startReading] = useTransition();
   const failed = useRef(false);
@@ -91,7 +97,8 @@ export function CartSyncProvider({ server, children }: { server: Record<string, 
       return new Promise<void>((free) => {
         afterRead.current.push(free);
         setTimeout(free, REREAD_LIMIT_MS);
-        Object.assign(read.current, { tries: 0, final: true });
+        unanswered.current = true;
+        Object.assign(read.current, { tries: 0, final: true, asked: 0 });   // pergunta já: sem rede, a resposta vem na hora
         setSyncing(true); setRound((r) => r + 1);
       });
     },
@@ -100,7 +107,8 @@ export function CartSyncProvider({ server, children }: { server: Record<string, 
   const latest = useRef({ syncing });
   latest.current = { syncing };
   const pending = store.pending();
-  const held = syncing && !late;
+  const covered = syncing && !offline;
+  const held = covered && !late;
   const holding = useRef(held);
   holding.current = held;
 
@@ -117,7 +125,7 @@ export function CartSyncProvider({ server, children }: { server: Record<string, 
       // gravação da saída sem resposta E a loja não mostra o que foi pedido: avisa (só a falta de resposta não basta — o
       // navegador descarta a resposta quando há navegação no meio, mesmo de uma gravação que valeu)
       for (const id of missing) if (owed?.lost.has(id)) tell(id, { error: NO_ANSWER });
-      owed = null; read.current = { ...IDLE }; setSyncing(false); return;
+      owed = null; read.current = { ...IDLE }; unanswered.current = false; setSyncing(false); return;
     }
     if (!state.since) state.since = Date.now();
     const wait = setTimeout(() => {
@@ -125,9 +133,15 @@ export function CartSyncProvider({ server, children }: { server: Record<string, 
       // navegar sem o servidor trocaria o carrinho pela página de erro: pergunta antes, e tenta de novo até ele responder
       void ifServerAnswers(() => {
         if (!mounted.current) return;
+        setOffline(false);
         state.tries += 1;
         state.final ||= owed === null || owed.settled || Date.now() - state.since >= SETTLE_LIMIT_MS;
         reread();
+      }, () => {
+        // só com o aviso à vista: a tela guardada pelo navegador, sem aviso, continua coberta (o número pode ser velho)
+        if (!mounted.current || !unanswered.current) return;
+        setOffline(true);
+        release();                                     // nenhuma releitura vai sair: a próxima gravação não espera por ela
       }).finally(() => { state.asking = false; setRound((r) => r + 1); });
     }, state.asked === 0 ? 0 : state.asked > 10 ? 5_000 : 1_000);
     state.asked += 1;
@@ -186,6 +200,7 @@ export function CartSyncProvider({ server, children }: { server: Record<string, 
       if (!e.persisted) return;
       owed ??= { settled: true, want: new Map(), lost: new Set() };
       read.current = { ...IDLE };
+      unanswered.current = false; setOffline(false);
       setSyncing(true); setRound((r) => r + 1);
     };
     window.addEventListener("click", onClick, true);
@@ -210,7 +225,7 @@ export function CartSyncProvider({ server, children }: { server: Record<string, 
     setLeaving(null);
   }, [leaving, pending, held, router]);
 
-  return <Ctx.Provider value={{ store, feedback, tell, showing, leaving: leaving !== null, syncing }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ store, feedback, tell, showing, leaving: leaving !== null, syncing: covered, rereading: syncing }}>{children}</Ctx.Provider>;
 }
 
 const Busy = () => <><Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />Atualizando…</>;
@@ -250,7 +265,7 @@ export type StockFix = { offerId: string; productName: string; quantity: number;
 
 /** BAIXA 2 da r274: o estoque caiu em uma ou várias linhas → UM ajuste no servidor (conta uma alteração no limite), com o aviso em cada linha. */
 export function CartStockAdjust({ fixes }: { fixes: StockFix[] }) {
-  const { tell, syncing } = useCartSync();
+  const { tell, rereading: syncing } = useCartSync();      // o ajuste espera a releitura de verdade, não a tela descoberta
   const tried = useRef("");
   const signature = syncing ? "" : fixes.map((f) => `${f.offerId}:${f.target}`).join(",");
   useEffect(() => {

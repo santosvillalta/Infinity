@@ -507,6 +507,67 @@ for (const [nome, viewport] of [["computador", { width: 1280, height: 900 }], ["
       await p.context().close();
     });
 
+    const foto = async (p: Page, caso: string) => {
+      if (!process.env.E2E_SHOTS_DIR) return;
+      await p.getByRole("button", { name: "Entendi" }).click({ timeout: 1_000 }).catch(() => undefined);   // o aviso de estatística cobre a linha
+      await p.screenshot({ path: path.join(process.env.E2E_SHOTS_DIR, `${caso}-${nome}.png`) });
+    };
+    /** item 8: com o erro à vista e a loja fora de alcance, nada cobre o carrinho */
+    const soOAviso = async (p: Page, quantidade: string) => {
+      await expect(atualizando(p)).toHaveCount(0, { timeout: 10_000 });
+      await expect(semResposta(p)).toHaveCount(1);
+      await expect(campo(p, unidade.name)).toHaveValue(quantidade);
+      for (const botao of [mais(p, unidade.name), p.getByRole("button", { name: /Remover/ }).first()]) {
+        await expect(botao).toBeVisible();
+        await expect(botao).toBeEnabled();
+      }
+      // com 1 unidade o "−" fica no limite (aria-disabled) por regra; o que importa é estar na tela
+      await expect(p.getByRole("button", { name: `Diminuir quantidade de ${unidade.name}` })).toBeVisible();
+    };
+
+    test("sem internet: fica só a frase de erro, com os botões na tela; a rede volta e o carrinho se acerta", async ({ browser }) => {
+      test.setTimeout(120_000);
+      const p = await carrinho(browser, unidade.sku);
+      await p.context().setOffline(true);
+      await mais(p, unidade.name).click();
+      await expect(semResposta(p)).toBeVisible({ timeout: 30_000 });
+      await p.waitForTimeout(3_000);
+      await foto(p, "sem-internet");
+      await soOAviso(p, "1");
+      await cincoCliques(mais(p, unidade.name));                      // tentar de novo ainda sem rede: um aviso, nada preso
+      await p.waitForTimeout(3_000);
+      await soOAviso(p, "1");
+      await p.context().setOffline(false);
+      await p.waitForTimeout(8_000);                                  // a loja volta a responder e o carrinho é relido
+      await expect(atualizando(p)).toHaveCount(0, { timeout: 30_000 });
+      await expect(campo(p, unidade.name)).toHaveValue("1");
+      await mais(p, unidade.name).click();
+      await expect(atualizando(p)).toHaveCount(0, { timeout: 30_000 });
+      await expect(campo(p, unidade.name)).toHaveValue("2");
+      await p.reload();
+      await expect(campo(p, unidade.name)).toHaveValue("2");
+      await p.context().close();
+    });
+
+    test("resposta perdida e a rede cai: o número confirmado com o aviso; ao voltar, mostra o que a loja gravou", async ({ browser }) => {
+      test.setTimeout(120_000);
+      const p = await carrinho(browser, unidade.sku);
+      let fora = false, uma = true;
+      await p.route("**/carrinho", async (r) => {
+        const metodo = r.request().method();
+        if (metodo === "POST" && uma) { uma = false; await r.fetch(); fora = true; return r.abort("internetdisconnected"); }   // a loja gravou
+        if (fora && (metodo === "HEAD" || metodo === "POST")) return r.abort("internetdisconnected");
+        return r.continue();
+      });
+      await mais(p, unidade.name).click();
+      await expect(semResposta(p)).toBeVisible({ timeout: 30_000 });
+      await soOAviso(p, "1");
+      fora = false;
+      await expect(campo(p, unidade.name)).toHaveValue("2", { timeout: 30_000 });
+      await expect(atualizando(p)).toHaveCount(0, { timeout: 30_000 });
+      await p.context().close();
+    });
+
     test("resposta perdida com o servidor lento: o número antigo não fica descoberto", async ({ browser }) => {
       test.setTimeout(90_000);
       const p = await carrinho(browser, unidade.sku);

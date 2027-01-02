@@ -18,7 +18,8 @@ const ENVIADO = () => Number(MAPA.A);
 const ENTREGUE = () => Number(MAPA.D);
 
 async function abrirPedido(page: Page, numero: number) {
-  await page.goto("/admin/pedidos");
+  // busca por número (a lista tem 25 por página e outros testes criam pedidos): não depende da posição
+  await page.goto(`/admin/pedidos?q=${numero}`);
   await page.getByRole("link", { name: `#${numero}`, exact: true }).first().click();
   await page.waitForURL(/\/admin\/pedidos\/[0-9a-f-]{36}/);
 }

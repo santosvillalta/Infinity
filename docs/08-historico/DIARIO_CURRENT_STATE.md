@@ -428,3 +428,10 @@ antigos refeitos com endereço novo (versão `v2-`). Sem migration. Testes antes
 Linha de categorias do topo sem a barra cinza do Windows (a roda do mouse passa a andar a linha; o teclado já andava). Aviso do
 carrinho guardado na recarga: só o que está na tela, 10 minutos, e nada de peça fora do carrinho (B1 da r308; O1 escrito no R-243). Teste
 dos 5 cliques disparados dentro da página. Telefone fixo com ramal deixa de virar link de WhatsApp (O1 da r311). Branch `claude/arq56-acertos-31-12`.
+
+## 31/12/2026 — Acertos pequenos, segunda parte: link sem foto e carrinho sem internet (Arq 56)
+
+Com a main `5ac003c7` dentro. Item 7: link sem nenhuma foto boa usa a imagem fixa da marca; a lista de nomes saiu do código; endereços da
+imagem mudam (`v3-`, inclusive o da imagem de link vencido). Item 8: sem internet, o carrinho mostra só a frase de erro, com os botões na
+tela; com a loja alcançável e lenta, ou na tela guardada pelo navegador sem aviso, continua coberto. `copiar-dados-envio` abre o pedido pela
+busca por número.
