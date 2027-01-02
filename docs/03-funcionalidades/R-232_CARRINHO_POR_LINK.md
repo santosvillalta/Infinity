@@ -41,8 +41,8 @@ Requisito do dono: **o que aparece na prévia do painel é o que o WhatsApp rece
 **Desenho "B" (dono, 30/12).** O WhatsApp do celular corta o quadrado do meio (630×630 de 1200×630) e reduz a cerca de 110 px; o desenho
 anterior (três cartões com nome e quantidade) virava borrão e saía cortado. Agora, com fotos: só as fotos, com a borda branca aparada —
 1 grande; 2 lado a lado; 3 = uma larga em cima e duas embaixo; 4 em grade; 5 ou mais (ou alguma sem foto boa): até três fotos e "+N".
-Sem nome, quantidade ou preço. Nas laterais (só aparecem com a imagem inteira), a marca e "Separamos para você". As duas reservas
-passaram a caber no quadrado do meio. Conferência com fotos inventadas: `scripts/dev/share-card-shots.ts <pasta>`.
+Sem nome, quantidade ou preço. Nas laterais (só aparecem com a imagem inteira), a marca e "Separamos para você". A imagem fixa
+também cabe no quadrado do meio. Conferência com fotos inventadas: `scripts/dev/share-card-shots.ts <pasta>`.
 
 **Links já criados:** a versão guardada leva a marca do desenho (`v2-`). A guardada no desenho anterior conta como inexistente: é refeita
 na próxima abertura, com endereço novo (senão o WhatsApp continuaria com a antiga); o código do link não muda. Uma prévia já mostrada
@@ -53,16 +53,28 @@ as imagens já refeitas continuam sendo servidas até "Montar imagem de novo".
   o mesmo registro. O endereço leva a versão da imagem (resumo dos bytes): imagem nova, endereço novo.
 - Só na memória não garantia o requisito: depois de reiniciar, uma foto trocada ou apagada geraria outra imagem.
 - Reservas, na ordem (aprovadas pelo dono): foto tentada duas vezes e, sem ela, outro produto do link com foto boa; sem nenhuma foto,
-  cartão da marca com nomes e quantidades; por último, a imagem fixa `public/brand/separado-reserva.jpg`.
+  ou sem conseguir montar, a imagem fixa da marca `public/brand/separado-reserva.jpg`.
 - A imagem fixa usada por demora **não é guardada**: a montagem termina sozinha e guarda a certa. Se a montagem falhar de vez, a fixa é
-  guardada e a tela do link tenta de novo ao abrir. Há o botão "Montar imagem de novo". A tela não mostra aviso de erro.
+  guardada e a tela do link tenta de novo ao abrir (o mesmo vale para o link sem foto: se a foto for cadastrada depois, a próxima
+  abertura da tela troca a imagem). Há o botão "Montar imagem de novo". A tela não mostra aviso de erro.
 - Peso: uma montagem por link de cada vez, duas ao mesmo tempo no total. Quem pede espera até 8 segundos; a montagem que passa de 30
   segundos desiste e libera a vaga. Visita comum só lê o registro.
-- A montagem não busca nada fora: o sinal que a fonte embutida não tem é trocado (ex.: "Ω" por "ohm") ou omitido.
+- A montagem não busca nada fora: a imagem não escreve nome de produto, só o nome da loja e a frase fixa.
 - Limpeza: apagada ao desligar o link; a de link vencido sai no job de hora em hora (`shared-cart-cards`), também ao criar e ao listar.
 - Tetos: 300 KB por imagem (acima disso comprime mais; ainda acima, entra a reserva seguinte; o banco recusa) e **100 links valendo ao
   mesmo tempo**. Pior caso: 100 × 300 KB = **30 MB** no banco.
 - Backup: a tabela entra como as outras (o backup não muda). Pior caso, cada cópia guardada cresce 30 MB.
+
+## Link sem nenhuma foto: imagem fixa da marca (item 7, dono, 31/12; resolve B1 e O1 da r316)
+- **O que muda:** a lista de nomes deixa de existir (e a função que a desenhava). Sem foto boa, o link usa a imagem fixa, já aprovada.
+- **Endereços:** a marca do desenho passa a `v3-`, então toda imagem guardada é refeita na próxima abertura (inclusive a com lista de
+  nomes). A imagem da loja para link vencido ou desligado passa de `.../imagem/loja` para `.../imagem/v3-loja`: o WhatsApp guarda a prévia
+  por endereço e continuaria com a antiga.
+- **Falhas:** foto que falha uma vez é tentada de novo; montagem que falha ou demora entrega a fixa, como antes. Prévia já enviada numa
+  conversa não muda.
+- **Impacto:** só a imagem de prévia; sem migration (o tipo `nomes` continua aceito no banco, só não é mais gravado), sem preço, estoque,
+  pedido ou acesso.
+- **Volta:** reverter o commit; a marca `v2-` volta a valer e as imagens são refeitas na abertura seguinte.
 
 ## Impacto
 | Parte | Efeito |

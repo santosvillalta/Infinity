@@ -14,7 +14,6 @@ import { baseUnitLabels } from "@config/labels";
 import { checkoutConfig } from "@config/checkout";
 import { sharedCartConfig } from "@config/shared-cart";
 import { quantityLimits } from "@config/quantity-limits";
-import { physicalUnits } from "@/components/store/product/purchase-model";
 import { ensureCard, purgeSharedCartCards, storedCard } from "./card-store";
 
 export const LINK_GONE = "Este link não está mais disponível";
@@ -81,8 +80,8 @@ async function describeGroups(groups: StoredItem[][]) {
 }
 const describeItems = async (items: StoredItem[]) => (await describeGroups([items]))[0]!;
 
-/** O que a imagem mostra de cada item: nome, quantidade por extenso e foto. Sem preço. */
-export const cardItems = (lines: SharedCartLine[]) => lines.map((l) => ({ name: l.productName, amount: physicalUnits(l.quantity, l.packQty, l.baseUnit), imageUrl: l.imageUrl }));
+/** O que a imagem mostra de cada item: só a foto (sem preço e, desde 31/12, sem nome). */
+export const cardItems = (lines: SharedCartLine[]) => lines.map((l) => ({ imageUrl: l.imageUrl }));
 
 export async function createSharedCart(user: SessionUser, raw: unknown) {
   requirePermission(user, "shared_carts.write");

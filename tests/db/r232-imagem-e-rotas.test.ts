@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { db, truncateAll } from "./setup";
 import { admin, atendimento, ctx, setupStore } from "./helpers/stage25";
 
-const h = vi.hoisted(() => ({ ip: null as string | null, token: "", failPhotos: false, failNames: false, delayMs: 0, builds: 0, redirected: "" }));
+const h = vi.hoisted(() => ({ ip: null as string | null, token: "", failPhotos: false, delayMs: 0, builds: 0, redirected: "" }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 vi.mock("next/navigation", () => ({ redirect: (to: string) => { h.redirected = to; } }));
 vi.mock("@/lib/request-ip", () => ({ trustedRequestIp: async () => h.ip }));
@@ -26,16 +26,12 @@ vi.mock("@/modules/shared-cart/share-card", async (original) => {
       if (h.failPhotos) throw new Error("falha simulada");
       return real.renderPhotoCard(items);
     },
-    renderNamesCard: async (items: Parameters<typeof real.renderNamesCard>[0]) => {
-      if (h.failNames) throw new Error("falha simulada");
-      return real.renderNamesCard(items);
-    },
   };
 });
 
 const S = await import("@/modules/shared-cart/shared-cart.service");
 const Store = await import("@/modules/shared-cart/card-store");
-const { reserveCard, neutralCard, moreText } = await import("@/modules/shared-cart/share-card");
+const { reserveCard, neutralCard } = await import("@/modules/shared-cart/share-card");
 const { addSharedCartAction } = await import("@/app/(storefront)/separado/[codigo]/actions");
 const { GET } = await import("@/app/(storefront)/separado/[codigo]/imagem/[versao]/route");
 const { uploadRoot } = await import("@/integrations/storage/local/local-storage");
@@ -63,7 +59,7 @@ const comFoto = async () => {
 };
 
 beforeAll(async () => { await truncateAll(); await setupStore(); photoDir = path.join(uploadRoot(), "products", ctx.productId); });
-afterEach(async () => { Object.assign(h, { ip: null, failPhotos: false, failNames: false, delayMs: 0, builds: 0 }); Store.cardTiming.timeoutMs = 8_000; await semFoto(); });
+afterEach(async () => { Object.assign(h, { ip: null, failPhotos: false, delayMs: 0, builds: 0 }); Store.cardTiming.timeoutMs = 8_000; await semFoto(); });
 afterAll(async () => { await rm(photoDir, { recursive: true, force: true }); await truncateAll(); await db.$disconnect(); });
 
 describe("R-232 — a imagem pronta", () => {
@@ -81,24 +77,28 @@ describe("R-232 — a imagem pronta", () => {
     expect((await S.getSharedCart(admin, id))!.card).toEqual({ version: guardada.version, kind: "fotos" });
   });
 
-  it("sem nenhuma foto boa: cartão com nomes e quantidades", async () => {
+  it("sem nenhuma foto boa: a imagem fixa da marca, sem lista de nomes", async () => {
     const { id } = await criar();
-    expect((await Store.storedCard(id))!.kind).toBe("nomes");
+    const guardada = (await Store.storedCard(id))!;
+    expect(guardada.kind).toBe("loja");
+    expect(guardada.data.equals(await reserveCard())).toBe(true);
   });
 
   it("montagem que falha: entra a reserva fixa; o painel tenta de novo e a imagem nova tem endereço novo", async () => {
-    h.failPhotos = true; h.failNames = true;
+    await comFoto();
+    h.failPhotos = true;
     const { id } = await criar();
     const reserva = (await Store.storedCard(id))!;
     expect(reserva.kind).toBe("loja");
     expect(reserva.data.equals(await reserveCard())).toBe(true);
-    h.failPhotos = false; h.failNames = false;
+    h.failPhotos = false;
     const c = (await S.getSharedCart(admin, id))!;
-    expect(c.card!.kind).toBe("nomes");
+    expect(c.card!.kind).toBe("fotos");
     expect(c.card!.version).not.toBe(reserva.version);
   });
 
   it("demorou demais: entrega a fixa SEM guardar; a montagem termina e guarda a certa", async () => {
+    await comFoto();
     const { id, code } = await criar();
     await db.sharedCartCard.delete({ where: { sharedCartId: id } });
     Store.cardTiming.timeoutMs = 50; h.delayMs = 700;
@@ -106,7 +106,7 @@ describe("R-232 — a imagem pronta", () => {
     expect(r.data.equals(await reserveCard())).toBe(true);
     expect(await Store.storedCard(id)).toBeNull();
     await new Promise((ok) => setTimeout(ok, 2_500));
-    expect((await Store.storedCard(id))!.kind).toBe("nomes");
+    expect((await Store.storedCard(id))!.kind).toBe("fotos");
   });
 
   it("visitas ao mesmo tempo montam UMA vez só", async () => {
@@ -147,42 +147,31 @@ describe("R-232 — a imagem pronta", () => {
     expect(await Store.storedCardVersion(id)).toBeNull();
     expect((await baixar(code)).status).toBe(200);
     const nova = (await Store.storedCard(id))!;
-    expect(nova.version).toMatch(/^v2-[0-9a-f]{12}$/);
+    expect(nova.version).toMatch(/^v3-[0-9a-f]{12}$/);
     expect((await db.sharedCart.findUniqueOrThrow({ where: { id } })).code).toBe(code);
   });
-  it("textos da imagem: \"e mais N produtos\"", () => {
-    expect([moreText(1), moreText(2)]).toEqual(["e mais 1 produto", "e mais 2 produtos"]);
+  it("link guardado com a lista de nomes é refeito com a imagem da marca e ganha endereço novo", async () => {
+    const { id, code } = await criar();
+    await db.sharedCartCard.update({ where: { sharedCartId: id }, data: { version: "v2-0123456789ab", kind: "nomes" } });
+    expect(await Store.storedCardVersion(id)).toBeNull();
+    expect((await baixar(code)).data.equals(await reserveCard())).toBe(true);
+    expect((await Store.storedCard(id))!).toMatchObject({ kind: "loja", version: expect.stringMatching(/^v3-/) });
   });
+
 });
 
 describe("R-232 — a montagem não depende de fora", () => {
-  it("nome com sinal que a fonte não tem: monta sem buscar nada na internet", async () => {
-    const busca = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("sem internet"));
-    try {
-      const real = await vi.importActual<typeof import("@/modules/shared-cart/share-card")>("@/modules/shared-cart/share-card");
-      const data = await real.renderNamesCard([{ name: "Resistor 10 Ω → P2.5 ✅ 電源 ⌀ Kő", amount: "2 unidades", imageUrl: null }]);
-      expect((await sharp(data).metadata()).format).toBe("jpeg");
-      expect(busca.mock.calls.map((c) => String(c[0]))).toEqual([]);
-    } finally { busca.mockRestore(); }
-  });
-
-  it("o que a fonte não tem é trocado ou omitido", async () => {
-    const { printable } = await import("@/modules/shared-cart/share-card");
-    expect(printable("Resistor 10 Ω → P2.5 ✅ 電源 Kő")).toBe("Resistor 10 ohm -> P2.5 Ko");
-    expect(printable("Cabo 1,5 mm² — 3×0,75 · “novo” ação")).toBe("Cabo 1,5 mm² — 3×0,75 · “novo” ação");
-    expect(printable("電源")).toBe("Produto");
-  });
-
   it("montagem presa não segura a vaga para sempre: o link seguinte tem a imagem dele", async () => {
     const antes = Store.cardTiming.deadlineMs;
     Store.cardTiming.timeoutMs = 300; Store.cardTiming.deadlineMs = 800; h.delayMs = 20_000;
     try {
+      await comFoto();
       await criar(); await criar();                    // as duas vagas ficam presas
       h.delayMs = 0;
       await new Promise((r) => setTimeout(r, 1_200));
       Store.cardTiming.timeoutMs = 8_000;
       const { id } = await criar();
-      expect((await Store.storedCard(id))?.kind).toBe("nomes");
+      expect((await Store.storedCard(id))?.kind).toBe("fotos");
     } finally { Store.cardTiming.deadlineMs = antes; }
   });
 });
@@ -262,7 +251,7 @@ describe("R-232 — a página do link", () => {
     expect(m.referrer).toBe("no-referrer");
     expect(imagemDe(m)).toMatch(new RegExp(`^https?://.+/separado/${code}/imagem/${(await Store.storedCard(id))!.version}$`));
     expect(JSON.stringify(m)).not.toContain("Interno");
-    expect(imagemDe(await meta("C".repeat(22)))).toMatch(/\/imagem\/loja$/);
+    expect(imagemDe(await meta("C".repeat(22)))).toMatch(/\/imagem\/v3-loja$/);   // a imagem da loja mudou: endereço novo
   });
 
   it("o Google não carrega nesta página (lista fechada)", async () => {

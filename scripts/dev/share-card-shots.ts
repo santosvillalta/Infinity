@@ -42,7 +42,6 @@ async function main() {
   const items = (keys: (string | null)[]) => keys.map((k, i) => ({ name: `Produto de exemplo número ${i + 1} com nome comprido`, amount: `${i + 1} unidades`, imageUrl: k ? `/uploads/products/exemplo/${k}.png` : null }));
   const cards: [string, Buffer][] = [];
   for (const [label, keys] of CASES) cards.push([label, (await card.renderPhotoCard(items(keys)))!]);
-  cards.push(["reserva: só nomes", await card.renderNamesCard(items([null, null, null, null, null]))]);
   cards.push(["reserva: imagem fixa", await card.renderReserveArt()]);
 
   const ROW = 345;

@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: { params: Promise<{ codigo: s
   const link = await load(codigo);
   const title = `Seu carrinho na ${storeDefaults.name}`, description = "Confira os itens e coloque no carrinho.";
   // o endereço muda quando a imagem muda (o WhatsApp guarda a prévia por endereço)
-  const version = link.kind === "ok" ? (await storedCardVersion(link.view.id)) ?? `${CARD_LAYOUT}0` : "loja";
+  const version = link.kind === "ok" ? (await storedCardVersion(link.view.id)) ?? `${CARD_LAYOUT}0` : `${CARD_LAYOUT}loja`;
   const image = absoluteUrl(`/separado/${encodeURIComponent(codigo)}/imagem/${version}`);
   return {
     title: { absolute: title }, description,

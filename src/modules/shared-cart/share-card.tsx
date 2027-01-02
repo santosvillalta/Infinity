@@ -16,33 +16,13 @@ export const CARD_WIDTH = 1200;
 export const CARD_HEIGHT = 630;
 export const CARD_TYPE = "image/jpeg";
 /** Desenho atual: imagem guardada com outra marca na versão é refeita (e o endereço muda, senão o WhatsApp continua com a antiga). */
-export const CARD_LAYOUT = "v2-";
-const FEATURED = 3;                                  // linhas do cartão de nomes
+export const CARD_LAYOUT = "v3-";
 const SQUARE_LEFT = (CARD_WIDTH - CARD_HEIGHT) / 2;  // o quadrado do meio
 const EDGE = 8, GAP = 14, HALF = 300, FULL = 2 * HALF + GAP;
 const brandFile = (file: string) => path.join(process.cwd(), "public", file);
 
-export type CardKind = "fotos" | "nomes" | "loja";
-/** `amount` = o total físico já por extenso ("4 unidades", "1 unidade", "5 metros"), como a loja escreve. */
-export type CardItem = { name: string; amount: string; imageUrl: string | null };
-
-// O que a fonte embutida do gerador de imagens tem (latim básico e Latin-1, mais alguns sinais). Fora disto ele iria BUSCAR a fonte na
-// internet, sem prazo: o sinal é trocado por um equivalente ou omitido.
-const IN_FONT = /^[\x20-\x7e\xa0-\xff\u0131\u0152\u0153\u02bb\u02bc\u02c6\u02da\u02dc\u2013\u2014\u2018-\u201a\u201c-\u201e\u2022\u2026\u2032\u2033\u2039\u203a\u2044\u20ac\u2122\u2212]$/;
-const SWAP: Record<string, string> = { "Ω": "ohm", "→": "->", "←": "<-", "↔": "<->", "≤": "<=", "≥": ">=" };
-
-export function printable(text: string): string {
-  const out = Array.from(text.normalize("NFC"), (c) => {
-    if (/\s/.test(c)) return " ";
-    if (IN_FONT.test(c)) return c;
-    const plain = c.normalize("NFKD")[0]!;                    // Ω (ohm) → Ω; ő → o
-    return SWAP[c] ?? SWAP[plain] ?? (IN_FONT.test(plain) ? plain : "");
-  }).join("").replace(/ +/g, " ").trim();
-  return out || "Produto";
-}
-
-export const moreText = (n: number) => (n === 1 ? "e mais 1 produto" : `e mais ${n} produtos`);
-const shortName = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
+export type CardKind = "fotos" | "loja";
+export type CardItem = { imageUrl: string | null };
 
 /** Foto do armazenamento local, com a borda branca aparada (o gerador não lê WebP nem endereço relativo). Falhou nas duas tentativas: null. */
 async function loadPhoto(url: string | null): Promise<Buffer | null> {
@@ -135,30 +115,7 @@ export async function renderPhotoCard(items: CardItem[]): Promise<Buffer | null>
   );
 }
 
-/** 2) sem fotos: cartão da marca com nomes e quantidades, tudo no quadrado do meio. */
-export async function renderNamesCard(items: CardItem[]): Promise<Buffer> {
-  const shown = items.slice(0, FEATURED);
-  const rest = items.length - shown.length;
-  const mark = await symbolData();
-  return toJpeg(
-    <div style={frame}>
-      <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-        {mark && <img src={mark} height={44} alt="" />}
-        <div style={{ display: "flex", fontSize: 36 }}>{storeDefaults.name}</div>
-      </div>
-      <div style={{ ...line, fontSize: 40, marginTop: 14, marginBottom: 8 }}>Separamos para você</div>
-      {shown.map((item, n) => (
-        <div key={n} style={{ display: "flex", flexDirection: "column", alignItems: "center", width: FULL, backgroundColor: "#ffffff", color: "#16161d", borderRadius: 20, padding: "14px 20px", marginTop: 12 }}>
-          <div style={{ ...line, fontSize: 30 }}>{shortName(printable(item.name), 34)}</div>
-          <div style={{ ...line, fontSize: 40 }}>{printable(item.amount)}</div>
-        </div>
-      ))}
-      {rest > 0 && <div style={{ ...line, fontSize: 30, marginTop: 14 }}>{moreText(rest)}</div>}
-    </div>,
-  );
-}
-
-/** 3) desenho da imagem fixa (`storeBrandFiles.sharedCartReserve`, gerada uma vez e guardada no projeto). */
+/** 2) sem nenhuma foto boa (ou sem conseguir montar): a imagem fixa da marca (`storeBrandFiles.sharedCartReserve`, gerada uma vez daqui). */
 export async function renderReserveArt(): Promise<Buffer> {
   const mark = await symbolData(160);
   return toJpeg(

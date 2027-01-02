@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import sharp from "sharp";
 import { sharedCartConfig } from "@config/shared-cart";
 import { db } from "@/lib/db";
-import { CARD_LAYOUT, renderNamesCard, renderPhotoCard, reserveCard, type CardItem, type CardKind } from "./share-card";
+import { CARD_LAYOUT, renderPhotoCard, reserveCard, type CardItem, type CardKind } from "./share-card";
 
 /** `timeoutMs`: quanto quem pediu espera; `deadlineMs`: quanto a montagem pode ocupar uma vaga antes de desistir. */
 export const cardTiming = { timeoutMs: 8_000, deadlineMs: 30_000 };
@@ -40,11 +40,10 @@ async function withDeadline(items: CardItem[]): Promise<{ data: Buffer; kind: Ca
   return made === "late" ? { data: await reserveCard(), kind: "loja" } : made;
 }
 
-/** com fotos → só nomes → a imagem fixa da loja */
+/** com fotos → a imagem fixa da loja */
 async function build(items: CardItem[]): Promise<{ data: Buffer; kind: CardKind }> {
   const warn = (step: string, e: unknown) => console.error(`imagem do link: ${step} falhou`, e instanceof Error ? e.name : "erro");
   try { const data = await renderPhotoCard(items); if (data) return { data: await capped(data), kind: "fotos" }; } catch (e) { warn("fotos", e); }
-  try { return { data: await capped(await renderNamesCard(items)), kind: "nomes" }; } catch (e) { warn("nomes", e); }
   return { data: await reserveCard(), kind: "loja" };
 }
 

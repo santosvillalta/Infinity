@@ -77,8 +77,8 @@ describe("a imagem pronta", () => {
   it("abaixo de 300 KB com 12 produtos", async () => {
     expect((await card.renderPhotoCard(items(12)))!.length).toBeLessThan(300_000);
   });
-  it("as duas reservas (só nomes e imagem fixa) cabem no quadrado do meio", async () => {
-    expect(await sidesAreEmpty(await card.renderNamesCard(items(5, 0)))).toBe(true);
+  it("a imagem fixa (sem foto boa) cabe no quadrado do meio", async () => {
+    expect(await card.renderPhotoCard(items(5, 0))).toBeNull();
     expect(await sidesAreEmpty(await card.renderReserveArt())).toBe(true);
     expect(await sidesAreEmpty(await card.reserveCard())).toBe(true);   // o arquivo guardado no projeto
   });
