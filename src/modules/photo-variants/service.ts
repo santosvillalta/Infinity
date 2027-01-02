@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, realpath, rename, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { photoVariants } from "@config/photo-variants";
-import { isJpegSpec, originalAndCachePaths, originalContentType, safeOriginalRel, type VariantSpec } from "./paths";
+import { originalAndCachePaths, originalContentType, safeOriginalRel, type VariantSpec } from "./paths";
 import { squareFrom } from "./square";
 
 /**

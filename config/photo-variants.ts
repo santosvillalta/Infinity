@@ -1,7 +1,7 @@
 /**
  * Fotos leves (Arq 42b, 20/11/2026). A loja passa a exibir versões WebP reduzidas das fotos de produto (`/fotos/<largura>/<caminho>`), geradas
- * na primeira visita e guardadas em disco. Os ORIGINAIS e os dados (`product_images.url`) NÃO mudam: feed do Google, JSON-LD e sitemap
- * continuam apontando para o original; o Open Graph do PRODUTO usa a imagem de compartilhamento `share` abaixo (Arq 50). Ver docs/03-funcionalidades/FOTOS_LEVES.md.
+ * na primeira visita e guardadas em disco. Os ORIGINAIS e os dados (`product_images.url`) NÃO mudam: o feed do Google continua apontando para o original; o Open Graph do PRODUTO usa
+ * a imagem de compartilhamento `share` abaixo (Arq 50); o JSON-LD e o mapa do site levam, em primeiro, a foto quadrada `square` abaixo (Arq 43), com as originais depois. Ver docs/03-funcionalidades/FOTOS_LEVES.md.
  */
 export const photoVariants = {
   /** INTERRUPTOR: `false` = a loja volta a exibir só os originais (a rota `/fotos` passa a devolver o original, sem converter). */

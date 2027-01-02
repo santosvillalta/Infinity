@@ -190,7 +190,7 @@ describe("metadata de produto e categoria", () => {
   });
   const O1 = "/uploads/products/p9/8d4ef20f-0001.png", O2 = "/uploads/products/p9/8d4ef20f-0002.png";
   const Q1 = "https://infinityled.com.br/fotos/v1/sq/products/p9/8d4ef20f-0001.png";
-  const sem = (ld: unknown) => { const { image: _i, ...resto } = ld as Record<string, unknown>; return JSON.stringify(resto); };
+  const sem = (ld: unknown) => JSON.stringify(Object.fromEntries(Object.entries(ld as Record<string, unknown>).filter(([k]) => k !== "image")));
   const comOferta = { priceCents: 4975, availability: "in_stock" as const };
   it("JSON-LD do produto: a foto QUADRADA vem em primeiro e as originais depois, na mesma ordem de antes (foto quadrada para o Google)", () => {
     const p = product({ images: [{ url: O1, alt: null, isPrimary: true }, { url: O2, alt: null, isPrimary: false }] });

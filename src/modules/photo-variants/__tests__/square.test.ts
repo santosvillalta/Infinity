@@ -1,3 +1,4 @@
+import { crc32 } from "node:zlib";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { photoVariants } from "@config/photo-variants";
@@ -120,6 +121,37 @@ describe("squareFrom: na dúvida fica a ORIGINAL (keep)", { timeout: 30_000 }, (
   it("foto cortada pelo meio (arquivo truncado): falha, nunca imagem pela metade", async () => {
     const boa = await tela(1600, 900, 1000, 400);
     await expect(squareFrom(boa.subarray(0, Math.floor(boa.length / 3)), sharp)).rejects.toThrow();
+  });
+});
+
+/** PNG com um trecho de texto (tEXt) logo depois do cabeçalho, como as fotos geradas por IA trazem o código IPTC no manifesto C2PA/XMP: a regra só procura o código nos bytes. */
+function comTexto(png: Buffer, texto: string): Buffer {
+  const data = Buffer.from(`Comment\0${texto}`, "latin1");
+  const tipo = Buffer.from("tEXt");
+  const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+  const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(Buffer.concat([tipo, data])) >>> 0);
+  const fimIhdr = 8 + 4 + 4 + 13 + 4;                                      // assinatura + (tamanho, tipo, 13 bytes, crc) do IHDR
+  return Buffer.concat([png.subarray(0, fimIhdr), len, tipo, data, crc, png.subarray(fimIhdr)]);
+}
+const xmpDe = async (jpeg: Buffer) => (await sharp(jpeg).metadata()).xmp?.toString("utf8") ?? "";
+
+describe("squareFrom: a marca de imagem gerada por IA (IPTC DigitalSourceType) passa do original para a quadrada", { timeout: 30_000 }, () => {
+  const IPTC = "http://cv.iptc.org/newscodes/digitalsourcetype/";
+  it("original com a marca trainedAlgorithmicMedia (como 18 das 23 fotos do catálogo): a quadrada leva o mesmo código em XMP", async () => {
+    const png = comTexto(await tela(1600, 900, 1000, 400), "c2pa action digitalSourceType trainedAlgorithmicMedia OpenAI");
+    const xmp = await xmpDe(await quadrada(png));
+    expect(xmp).toContain(`Iptc4xmpExt:DigitalSourceType="${IPTC}trainedAlgorithmicMedia"`);
+  });
+  it("outros códigos do IPTC também passam (composição com mídia gerada; composição sintética)", async () => {
+    expect(await xmpDe(await quadrada(comTexto(await tela(1600, 900, 1000, 400), "compositeWithTrainedAlgorithmicMedia")))).toContain(`${IPTC}compositeWithTrainedAlgorithmicMedia`);
+    expect(await xmpDe(await quadrada(comTexto(await tela(1600, 900, 1000, 400), "compositeSynthetic")))).toContain(`${IPTC}compositeSynthetic`);
+  });
+  it("foto comum (sem a marca): a quadrada sai sem XMP, nada inventado", async () => {
+    expect(await xmpDe(await quadrada(await tela(1600, 900, 1000, 400)))).toBe("");
+  });
+  it("a marca NÃO muda a decisão: foto escura com a marca continua sendo keep", async () => {
+    const r = await squareFrom(comTexto(await tela(1600, 900, 1000, 400, { bg: "#101418" }), "trainedAlgorithmicMedia"), sharp);
+    expect(r.kind).toBe("keep");
   });
 });
 

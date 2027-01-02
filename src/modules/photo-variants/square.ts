@@ -18,6 +18,17 @@ type SharpFn = (typeof import("sharp"))["default"];
 export type SquareReason = "pequena" | "transparente" | "fundo-nao-claro" | "sem-produto" | "comprida";
 export type SquareResult = { kind: "square"; data: Buffer } | { kind: "keep"; reason: SquareReason };
 
+/**
+ * Imagem gerada por IA: o Google manda PRESERVAR o metadado IPTC `DigitalSourceType` (Merchant Center, "Metadados de imagens de IA"). As fotos do catálogo geradas por IA trazem o código dentro do
+ * manifesto C2PA/XMP (texto puro nos bytes); a quadrada é um arquivo novo e o sharp descarta metadados, então o código é procurado nos bytes do original e regravado como XMP no JPEG. (O manifesto C2PA
+ * em si não pode ser copiado: ele é assinado sobre os bytes do original e deixaria de valer.) Do mais específico ao mais geral; nenhum código encontrado = nada é gravado.
+ */
+const IPTC_AI_CODES = ["compositeWithTrainedAlgorithmicMedia", "trainedAlgorithmicMedia", "compositeSynthetic", "algorithmicMedia"] as const;
+export function aiSourceType(original: Buffer): string | null {
+  return IPTC_AI_CODES.find((code) => original.includes(code)) ?? null;
+}
+const xmpFor = (code: string) => `<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/" Iptc4xmpExt:DigitalSourceType="http://cv.iptc.org/newscodes/digitalsourcetype/${code}"/></rdf:RDF></x:xmpmeta><?xpacket end="w"?>`;
+
 const keep = (reason: SquareReason): SquareResult => ({ kind: "keep", reason });
 
 export async function squareFrom(original: Buffer, sharp: SharpFn): Promise<SquareResult> {
@@ -84,8 +95,10 @@ export async function squareFrom(original: Buffer, sharp: SharpFn): Promise<Squa
     .extend({ top, bottom: c.size - rh - top, left, right: c.size - rw - left, background: c.background })
     .raw().toBuffer({ resolveWithObject: true });
   let out = Buffer.alloc(0);
+  const ai = aiSourceType(original);
   for (const quality of c.qualities) {
-    out = await sharp(tela, { raw: { width: ti.width, height: ti.height, channels: ti.channels } }).jpeg({ quality, mozjpeg: true, chromaSubsampling: "4:4:4" }).toBuffer();
+    const enc = sharp(tela, { raw: { width: ti.width, height: ti.height, channels: ti.channels } }).jpeg({ quality, mozjpeg: true, chromaSubsampling: "4:4:4" });
+    out = await (ai ? enc.withXmp(xmpFor(ai)) : enc).toBuffer();
     if (out.length <= c.maxBytes) break;
   }
   return { kind: "square", data: out };
