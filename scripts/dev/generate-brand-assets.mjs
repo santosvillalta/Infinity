@@ -21,6 +21,10 @@ import { brandColors, brandTones } from "../../config/brand-visual.ts";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const args = process.argv.slice(2);
 const outArg = args.indexOf("--out");
+if (outArg >= 0 && (!args[outArg + 1] || args[outArg + 1].startsWith("--"))) {   // sem pasta, escreveria na pasta de quem rodou (ou numa chamada "--only=text")
+  console.error("--out precisa de uma pasta (ex.: --out ./saida). Nada foi escrito.");
+  process.exit(2);
+}
 const DEST = outArg >= 0 ? resolve(args[outArg + 1] ?? "") : ROOT;   // onde escrever (a fonte do SVG oficial é sempre a do projeto)
 const ONLY_TEXT = args.includes("--only=text");
 const OUT = join(DEST, "public", "brand");
