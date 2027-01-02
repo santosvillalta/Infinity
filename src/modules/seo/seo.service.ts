@@ -18,6 +18,7 @@ import { getSetting } from "@/modules/settings/settings.service";
 import { storeContact } from "@/modules/settings/store-contact";
 import { isRealText } from "@/lib/text";
 import { SHARE_HEIGHT, SHARE_TYPE, SHARE_WIDTH, shareImageUrl } from "@/modules/photo-variants/share-image";
+import { squareImageUrl } from "@/modules/photo-variants/square-image";
 import type { MaintenancePlan } from "@config/maintenance-plans";
 import { categoryBrandNames, publishedProductTitleSources, sitemapCategories, sitemapGuides, sitemapPortfolio, sitemapProducts, settingsUpdatedAt } from "./seo.public-repo";
 import type { Metadata } from "next";
@@ -360,7 +361,10 @@ const AVAILABILITY: Record<OfferSeo["availability"], string | null> = {
 export type ReviewsSeo = { average: number; count: number; textCount?: number; reviews: { rating: number; body: string; author: string; date: Date }[] } | null;
 
 export function productJsonLd(p: PublicProductForSeo, offer: OfferSeo | null, gtin: string | null, reviews: ReviewsSeo = null): Json {
-  const image = p.images.map((i) => absoluteUrl(i.url));
+  // Foto quadrada para o Google (Arq 43): a da foto PRINCIPAL vai em primeiro; as originais seguem na ordem de sempre. Sem quadrada (CDN/S3, interruptor desligado): só as originais, como antes.
+  const main = p.images.find((i) => i.isPrimary) ?? p.images[0];
+  const square = main ? squareImageUrl(main.url) : undefined;
+  const image = [...(square ? [absoluteUrl(square)] : []), ...p.images.map((i) => absoluteUrl(i.url))];
   const url = productCanonical(p);
   const availability = offer ? AVAILABILITY[offer.availability] : null;
   return compact({
@@ -548,7 +552,9 @@ export function composeSitemap({ products, categories, institutional, portfolio 
     ...guides.map((g) => ({ url: absoluteUrl(`/guias/${g.slug}`), lastModified: g.updatedAt, changeFrequency: "monthly" as const, priority: 0.6 })),
     ...categories.map((c) => ({ url: absoluteUrl(categoryPath(c.slug)), lastModified: c.updatedAt, changeFrequency: "weekly" as const, priority: 0.7 })),
     ...products.map((p) => {
-      const images = (p.images ?? []).map((i) => sitemapImageUrl(i.url)).filter((u): u is string => u !== null);
+      // a foto quadrada do Google (Arq 43) entra primeiro; `images` vem ordenada com a principal na frente (seo.public-repo.ts). Só quem já levava imagem ganha a quadrada.
+      const square = p.images?.length ? squareImageUrl(p.images[0].url) : undefined;
+      const images = [...(square ? [square] : []), ...(p.images ?? []).map((i) => i.url)].map((u) => sitemapImageUrl(u)).filter((u): u is string => u !== null);
       return { url: absoluteUrl(productPath(p.slug)), lastModified: p.updatedAt, changeFrequency: "weekly" as const, priority: 0.9, ...(images.length ? { images } : {}) };
     }),
     ...institutional.map((i) => ({ url: absoluteUrl(`/institucional/${i.slug}`), ...(i.updatedAt ? { lastModified: i.updatedAt } : {}), changeFrequency: "monthly" as const, priority: 0.3 })),
