@@ -17,7 +17,7 @@ quando ela é leve (limite prático ~300 KB); com a foto pesada, a prévia saía
 - A foto inteira cabe na caixa 1200×630 (`fit: contain`) sobre **fundo branco**: o produto nunca é cortado. JPEG (o WebP tem suporte irregular nas prévias do WhatsApp). Qualidade desce em degraus (82→32) até caber em **300.000 bytes**; se nem a mais baixa couber (foto absurda), devolve o original (como hoje) e registra `[fotos] foto de compartilhamento acima do limite`.
 - Cache em disco: `<UPLOAD_DIR>/_variantes/v1/og/products/<id>/<arquivo>.jpg` (regenerável, como as outras variantes).
 - **Sem foto própria** (ou foto fora do armazenamento local, ex.: URL de CDN, ou interruptor `photoVariants.enabled=false`): continua o comportamento anterior (original / `DEFAULT_OG_IMAGE` = `/brand/og-infinity.png`, 33 KB, já abaixo de 300 KB).
-- **NÃO mudam**: feed do Google, JSON-LD (campo `image` continua o original), sitemap, a página, `product_images.url`, os arquivos originais e o upload. Categoria, home e institucionais seguem com `og-infinity.png`.
+- **NÃO mudam**: feed do Google, JSON-LD (campo `image` continuava o original; desde 01/01/2027 ele JSON-LD do produto e as imagens do mapa do site levam, EM PRIMEIRO, a foto quadrada `/fotos/v1/sq/…` (as originais seguem depois): ver [`FOTO_QUADRADA_NO_GOOGLE.md`](FOTO_QUADRADA_NO_GOOGLE.md). Feed do Google e `og:image` não mudaram.), sitemap, a página, `product_images.url`, os arquivos originais e o upload. Categoria, home e institucionais seguem com `og-infinity.png`.
 - Sem migration, sem banco, sem variável de ambiente nova.
 
 ## Análise de impacto

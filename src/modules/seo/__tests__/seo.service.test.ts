@@ -188,14 +188,47 @@ describe("metadata de produto e categoria", () => {
     expect(sem.openGraph).toMatchObject({ images: [{ url: "https://infinityled.com.br/brand/og-infinity.png" }] });
     expect(sem.twitter).toMatchObject({ images: ["https://infinityled.com.br/brand/og-infinity.png"] });
   });
-  it("JSON-LD e sitemap do produto continuam com a foto ORIGINAL (a imagem leve é só da prévia)", async () => {
-    const p = product({ images: [{ url: "/uploads/products/p9/8d4ef20f-0001.png", alt: null, isPrimary: true }] });
+  const O1 = "/uploads/products/p9/8d4ef20f-0001.png", O2 = "/uploads/products/p9/8d4ef20f-0002.png";
+  const Q1 = "https://infinityled.com.br/fotos/v1/sq/products/p9/8d4ef20f-0001.png";
+  const sem = (ld: unknown) => JSON.stringify(Object.fromEntries(Object.entries(ld as Record<string, unknown>).filter(([k]) => k !== "image")));
+  const comOferta = { priceCents: 4975, availability: "in_stock" as const };
+  it("JSON-LD do produto: a foto QUADRADA vem em primeiro e as originais depois, na mesma ordem de antes (foto quadrada para o Google)", () => {
+    const p = product({ images: [{ url: O1, alt: null, isPrimary: true }, { url: O2, alt: null, isPrimary: false }] });
     const ld = Seo.productJsonLd(p, null, null) as { image?: string[] };
-    expect(ld.image).toEqual(["https://infinityled.com.br/uploads/products/p9/8d4ef20f-0001.png"]);
-    expect(JSON.stringify(ld)).not.toContain("/fotos/");
-    h.products = [{ slug: "pixel-p39", updatedAt: new Date("2026-10-02T00:00:00Z"), images: [{ url: "/uploads/products/p9/8d4ef20f-0001.png" }] }];
-    const e = (await Seo.buildSitemap()).find((u) => u.url.endsWith("/p/pixel-p39"))!;
-    expect(e.images).toEqual(["https://infinityled.com.br/uploads/products/p9/8d4ef20f-0001.png"]);
+    expect(ld.image).toEqual([Q1, "https://infinityled.com.br" + O1, "https://infinityled.com.br" + O2]);
+  });
+  it("a quadrada é a da foto PRINCIPAL, mesmo quando a principal não é a primeira da lista", () => {
+    const p = product({ images: [{ url: O2, alt: null, isPrimary: false }, { url: O1, alt: null, isPrimary: true }] });
+    const ld = Seo.productJsonLd(p, null, null) as { image?: string[] };
+    expect(ld.image).toEqual([Q1, "https://infinityled.com.br" + O2, "https://infinityled.com.br" + O1]);
+  });
+  it("nada mais do JSON-LD muda: sem o campo image, o texto é idêntico byte a byte ao de antes (nome, preço, oferta, marca, avaliação)", () => {
+    const p = product({ images: [{ url: O1, alt: null, isPrimary: true }], brand: { name: "NovaStar" }, category: { name: "Placas", slug: "placas" } as never, shortDescription: "Texto." });
+    const rev = { average: 4.5, count: 2, textCount: 1, reviews: [{ rating: 5, body: "Bom", author: "Ana", date: new Date("2026-10-01T00:00:00Z") }] };
+    const depois = Seo.productJsonLd(p, comOferta, "7891234567895", rev);
+    const antes = Seo.productJsonLd(product({ ...p, images: [{ url: "https://cdn.exemplo.com/a.png", alt: null, isPrimary: true }] }), comOferta, "7891234567895", rev);   // foto fora do armazenamento local = sem quadrada = o caminho de antes
+    expect(sem(depois)).toBe(sem(antes));
+    expect(Object.keys(depois as object)).toEqual(Object.keys(antes as object));
+  });
+  it("foto fora do armazenamento local (CDN/S3) ou produto sem foto: só as originais, como antes", () => {
+    const cdn = Seo.productJsonLd(product({ images: [{ url: "https://cdn.exemplo.com/p/a.png", alt: null, isPrimary: true }] }), null, null) as { image?: string[] };
+    expect(cdn.image).toEqual(["https://cdn.exemplo.com/p/a.png"]);
+    expect(Seo.productJsonLd(product(), null, null)).not.toHaveProperty("image");
+  });
+  it("a prévia do WhatsApp (og:image) e o sitemap de imagens seguem cada um o seu desenho: og continua /fotos/v1/og, sem a quadrada", async () => {
+    const m = await Seo.productMetadata(product({ images: [{ url: O1, alt: null, isPrimary: true }] }));
+    expect(JSON.stringify(m.openGraph)).toContain("/fotos/v1/og/products/p9/8d4ef20f-0001.png");
+    expect(JSON.stringify(m.openGraph)).not.toContain("/fotos/v1/sq/");
+    expect(JSON.stringify(m.twitter)).not.toContain("/fotos/v1/sq/");
+  });
+  it("mapa do site: a quadrada entra PRIMEIRO, as fotos que já estavam ficam depois na mesma ordem (só produtos com foto do armazenamento local)", async () => {
+    h.products = [{ slug: "pixel-p39", updatedAt: new Date("2026-10-02T00:00:00Z"), images: [{ url: O1 }, { url: O2 }] },
+      { slug: "na-cdn", updatedAt: new Date("2026-10-02T00:00:00Z"), images: [{ url: "https://cdn.exemplo.com/p/a.png" }] },
+      { slug: "sem-foto", updatedAt: new Date("2026-10-02T00:00:00Z"), images: [] }];
+    const map = await Seo.buildSitemap();
+    expect(map.find((u) => u.url.endsWith("/p/pixel-p39"))!.images).toEqual([Q1, "https://infinityled.com.br" + O1, "https://infinityled.com.br" + O2]);
+    expect(map.find((u) => u.url.endsWith("/p/na-cdn"))!.images).toEqual(["https://cdn.exemplo.com/p/a.png"]);
+    expect(map.find((u) => u.url.endsWith("/p/sem-foto"))).not.toHaveProperty("images");   // só leva imagens quem já levava
   });
   it("categoria sem descrição ganha frase com o nome real", async () => {
     const m = await Seo.categoryMetadata({ name: "Fontes", slug: "fontes", description: null, seoTitle: null, seoDescription: null });

@@ -14,6 +14,7 @@ import { currentCustomer } from "@/lib/customer-session";
 import { publicFreeShippingPolicy } from "@/modules/shipping/shipping.service";
 import { currentPricePartner } from "@/components/store/partner/current-partner";
 import { publicProductVideos } from "@/modules/product-videos/product-videos.public-repo";
+import { warmSquareImage } from "@/modules/photo-variants/square-warm";
 
 /** Preço, estoque e disponibilidade mudam a cada visita: página sempre montada na hora (o layout da loja já lê cookies; B-2 da revisão do #166). */
 export const dynamic = "force-dynamic";
@@ -51,6 +52,9 @@ export default async function ProductPage({ params, searchParams }: Props) {
     notFound();
   }
   const defaultOffer = view.offers.find((o) => o.isDefault) ?? view.offers[0];
+  // Foto quadrada do Google (Arq 43): pede a da foto principal em segundo plano, SEM esperar — quando o robô vier buscar a imagem (depois de ler esta página) ela já está pronta
+  const seoImages = (seo as unknown as PublicProductForSeo).images;
+  void warmSquareImage((seoImages.find((i) => i.isPrimary) ?? seoImages[0])?.url);
   const crumbs = [{ name: "Início", path: "/" }, { name: "Produtos", path: "/c" }, ...(view.category ? [{ name: view.category.name, path: `/c/${view.category.slug}` }] : []), { name: view.name, path: `/p/${view.slug}` }];
   return (<>
     <TrackEvent type="product_view" productId={seo.id} offerId={defaultOffer?.id} />

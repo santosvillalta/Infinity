@@ -3,6 +3,7 @@ import { mkdir, readFile, realpath, rename, stat, unlink, writeFile } from "node
 import path from "node:path";
 import { photoVariants } from "@config/photo-variants";
 import { originalAndCachePaths, originalContentType, safeOriginalRel, type VariantSpec } from "./paths";
+import { squareFrom } from "./square";
 
 /**
  * Variantes leves das fotos de produto (Arq 42b). Dado o caminho de um ORIGINAL e uma largura da lista fixa, devolve o WebP reduzido (gerado na
@@ -29,7 +30,7 @@ export function loadSharp(importer: () => Promise<{ default: SharpFn }> = () => 
 export function resetSharpLoadForTests() { sharpLoad = null; }
 
 export type VariantResult =
-  | { kind: "variant"; data: Buffer; contentType: "image/webp" | "image/jpeg" }   // jpeg = imagem de compartilhamento (`og`, Arq 50)
+  | { kind: "variant"; data: Buffer; contentType: "image/webp" | "image/jpeg" }   // jpeg = imagem de compartilhamento (`og`, Arq 50) ou foto quadrada (`sq`, Arq 43)
   | { kind: "original"; data: Buffer; contentType: string }   // fallback: conversão falhou/estourou o tempo/arquivo grande demais ou a variante não é possível
   | { kind: "notfound" };
 
@@ -64,6 +65,8 @@ export type VariantDeps = {
   convert?: (original: Buffer, width: number) => Promise<Buffer>;
   /** troca a conversão da imagem de compartilhamento (`og`); o padrão usa o sharp */
   convertShare?: (original: Buffer) => Promise<Buffer>;
+  /** troca a conversão da foto quadrada (`sq`, Arq 43); `null` = "esta foto fica como está" (decisão, não erro). O padrão usa o sharp */
+  convertSquare?: (original: Buffer) => Promise<Buffer | null>;
 };
 
 async function sharpConvert(original: Buffer, width: number): Promise<Buffer> {
@@ -97,6 +100,14 @@ async function sharpShare(original: Buffer): Promise<Buffer> {
   return out;
 }
 
+/** Foto quadrada para o Google (Arq 43): o desenho e os critérios estão em `square.ts`; `null` = fica a original. */
+async function sharpSquare(original: Buffer): Promise<Buffer | null> {
+  const sharp = await loadSharp();
+  if (!sharp) throw new Error("sharp indisponível");
+  const r = await squareFrom(original, sharp);
+  return r.kind === "square" ? r.data : null;
+}
+
 /** Resolve o original de verdade (sem symlink para fora) — null se não existir, não for arquivo comum ou escapar da pasta de uploads. */
 async function realOriginal(root: string, file: string): Promise<{ real: string; size: number; mtimeMs: number } | null> {
   try {
@@ -113,7 +124,11 @@ export function createVariantService(deps: VariantDeps) {
   const timeoutMs = deps.timeoutMs ?? photoVariants.timeoutMs;
   const convert = deps.convert ?? sharpConvert;
   const convertShare = deps.convertShare ?? sharpShare;
+  const convertSquare = deps.convertSquare ?? sharpSquare;
   const inflight = new Map<string, Promise<Buffer | null>>();
+  /** Fotos que a quadrada decidiu deixar como estão (fundo escuro, transparente…): a decisão não muda enquanto o arquivo for o mesmo, então não se analisa de novo a cada visita. Limitada. */
+  const keepAsIs = new Set<string>();
+  const KEEP_MAX = 2000;
 
   async function readCache(cache: string, originalMtimeMs: number): Promise<Buffer | null> {
     try {
@@ -124,7 +139,7 @@ export function createVariantService(deps: VariantDeps) {
   }
 
   /** Converte e grava no cache (temporário + rename). null = não foi possível (o chamador responde o original). */
-  async function build(real: string, cache: string, spec: VariantSpec, key: string): Promise<Buffer | null> {
+  async function build(real: string, cache: string, spec: VariantSpec, key: string, keepKey: string): Promise<Buffer | null> {
     const existing = inflight.get(key);
     if (existing) return existing;                                       // pedidos iguais ao mesmo tempo dividem uma conversão
     const job = (async () => {
@@ -134,10 +149,18 @@ export function createVariantService(deps: VariantDeps) {
       try {
         const work = limiter.run(async () => {
           const original = await readFile(real);
-          const data = spec === photoVariants.share.token ? await convertShare(original) : await convert(original, spec);
+          let data: Buffer | null;
+          if (spec === photoVariants.square.token) {
+            data = await convertSquare(original);
+            if (data === null) { if (keepAsIs.size >= KEEP_MAX) keepAsIs.clear(); keepAsIs.add(keepKey); return null; }   // decisão, não erro: fica a original, sem gravar
+          } else data = spec === photoVariants.share.token ? await convertShare(original) : await convert(original, spec);
           if (data.length === 0) return null;
           if (spec === photoVariants.share.token && data.length > photoVariants.share.maxBytes) {   // nunca grava nem serve imagem de compartilhamento pesada: o WhatsApp a ignoraria de qualquer jeito
             console.error("[fotos] foto de compartilhamento acima do limite — respondendo o original");
+            return null;
+          }
+          if (spec === photoVariants.square.token && data.length > photoVariants.square.maxBytes) {   // idem para a quadrada do Google
+            console.error("[fotos] foto quadrada acima do limite — respondendo o original");
             return null;
           }
           await mkdir(path.dirname(cache), { recursive: true });
@@ -160,7 +183,7 @@ export function createVariantService(deps: VariantDeps) {
   return {
     /** `parts` = segmentos do caminho depois de `/fotos/<versão>/<largura>/`; `spec` = largura JÁ validada pela lista, ou `"og"` (imagem de compartilhamento, JPEG). */
     async serve(parts: string[], spec: VariantSpec): Promise<VariantResult> {
-      const type = spec === photoVariants.share.token ? photoVariants.share.type : "image/webp" as const;
+      const type = spec === photoVariants.share.token ? photoVariants.share.type : spec === photoVariants.square.token ? photoVariants.square.type : "image/webp" as const;
       const rel = safeOriginalRel(parts);
       if (!rel) return { kind: "notfound" };
       const paths = originalAndCachePaths(deps.root, rel, spec);
@@ -176,7 +199,9 @@ export function createVariantService(deps: VariantDeps) {
 
       const cached = await readCache(paths.cache, orig.mtimeMs);
       if (cached) return { kind: "variant", data: cached, contentType: type };
-      const made = await build(orig.real, paths.cache, spec, `${spec}:${rel}`);
+      const keepKey = `${rel}:${orig.mtimeMs}`;
+      if (spec === photoVariants.square.token && keepAsIs.has(keepKey)) return original();
+      const made = await build(orig.real, paths.cache, spec, `${spec}:${rel}`, keepKey);
       return made ? { kind: "variant", data: made, contentType: type } : original();
     },
     /** Interruptor desligado (`photoVariants.enabled = false`): devolve o ORIGINAL pelo mesmo caminho validado, sem converter nem tocar no cache. */

@@ -1,0 +1,20 @@
+Foto quadrada para o Google (Arq 43, 01/01/2027). Provas de correção. Nenhuma carga no site no ar: as 23 fotos foram lidas uma vez, com pausa, e a folha fica fora do repositório.
+
+VERMELHO (testes escritos antes do código):
+- square.test, square-service.test, square-image.test: 3 arquivos que nem carregavam (módulos inexistentes)
+- seo.service.test: 3 testes falhavam (quadrada em primeiro no JSON-LD, quadrada da foto PRINCIPAL, mapa do site)
+- marca de imagem gerada por IA (IPTC): 2 testes falham quando o código que grava o XMP é desligado (mutação temporária, depois restaurado)
+- achado pelo teste: um produto 1000x300 (3,3 para 1) é "comprida" pela própria regra; as medidas do teste foram corrigidas, não a regra
+
+VERDE:
+- photo-variants (regra do desenho, serviço, rota /fotos/v1/sq, endereço, esquentador, varredura do mapa, og/larguras inalteradas): todos passam
+- JSON-LD: nada muda além do campo image (texto idêntico byte a byte sem ele), quadrada em primeiro, originais depois na mesma ordem
+- mapa do site: a quadrada entra primeiro; só quem já levava imagens; foto de CDN/S3 sem quadrada
+- teste estático (photo-srcset.test): quadrada só no JSON-LD e no mapa; og:image, feed, tela e json-ld.tsx intocados; esquentar só na página do produto e no mapa
+- parte sem banco inteira: 288 arquivos, 3.203 passaram na 1ª rodada + 1 teste estático meu com âncora errada, corrigido e repassado (o lote vizinho fechou 18 arquivos, 313 testes, 0 falhas); tsc e eslint limpos
+- banco (tests/db): seo, product-page, product-reviews, product-videos, admin-ops, guides passam
+
+NÃO coberto / ambiente:
+- tests/db/portfolio-kinds-poster "teto total do espaço" (capa do portfólio) estoura o tempo neste PC; o teste não lê nenhum arquivo tocado aqui (nem photo-variants, nem seo.service)
+- a primeira visita real do Googlebot só se vê depois do deploy (sem garantia nem prazo: o Google decide quando relê)
+- medição no PC de desenvolvimento com as 23 fotos reais: cerca de meio segundo por foto; 23 pedidos juntos sem preparo = 14 prontas e 9 recuam para a original depois de 8 s (por isso a varredura do mapa e o esquentador da página)
