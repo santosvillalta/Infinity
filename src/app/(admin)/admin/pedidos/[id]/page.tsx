@@ -19,7 +19,7 @@ import { activeRequestsForOrder } from "@/modules/after-sales/after-sales.servic
 import { STATUS_PUBLIC, TYPE_LABEL } from "@config/after-sales";
 import { pickupPanelForOrder } from "@/modules/pickup-express";
 import { PickupHandoffPanel } from "@/components/admin/pickup-handoff-panel";
-import { collectPickupAction, resetPickupCodeAction, markPickupReadyAction, changeStatusAction, shipmentAction, cancelAction, refundAction, noteAction, verifyPaymentCreationAction, allocateExceptionStockAction, acknowledgeExceptionAction, verifyExceptionAction, verifyCheckoutSessionAction } from "../actions";
+import { labelPriceAction, collectPickupAction, resetPickupCodeAction, markPickupReadyAction, changeStatusAction, shipmentAction, cancelAction, refundAction, noteAction, verifyPaymentCreationAction, allocateExceptionStockAction, acknowledgeExceptionAction, verifyExceptionAction, verifyCheckoutSessionAction } from "../actions";
 import { getCheckoutProAdminView } from "@/modules/payments/checkout-charges.service";
 import { CHECKOUT_SESSION_STATE_LABEL, CHECKOUT_CHARGE_DISPUTE_ACTION, CHECKOUT_CHARGE_VERDICT_LABEL, HELD_CHARGE_CANCEL, VERIFY_SESSION_BUTTON, checkoutSessionAction, sessionNeedsChargeAction } from "@config/checkout-pro";
 import { refundCodeLabel } from "@config/returns";
@@ -29,6 +29,9 @@ import { stepUpView } from "@/modules/auth/step-up";
 import { ShipmentLabelPanel } from "@/components/admin/shipment-label-panel";
 import { buildLabelData, isStorePickupOrder } from "@/modules/orders/shipment-label-data";
 import { orderLabelVolumes } from "@/modules/orders/shipment-label.service";
+import { canPrepareShipment } from "@/modules/orders/shipment-prep";
+import { suggestBox } from "@/modules/shipping/label-price";
+import { LabelPricePanel } from "@/components/admin/label-price-panel";
 import { ImpactPanel } from "@/components/admin/impact-panel";
 import type { AdminActionKey } from "@config/admin-actions";
 import { orderStatusLabels, paymentStatusLabels, paymentMethodLabels, shipmentStatusLabels, labelFor, orderHistoryLabel } from "@config/labels";
@@ -82,9 +85,12 @@ export default async function OrderDetailPage({ params, searchParams }: { params
   const money = await orderMoneyAttention(user, o.id);
   const pickup = await pickupPanelForOrder(user, o.id);   // retirada expressa: a entrega é só pelo código (a expedição e os botões de envio não valem)
   // R-237 P1 (COPIAR_DADOS_ENVIO.md): quadro "Dados para a etiqueta do Melhor Envio" — as mesmas travas do formulário de expedição; só leitura (a cópia é no navegador, nada vai ao servidor)
-  const labelData = !pickup && !isStorePickupOrder(o.shippingSelected) && canWrite && !hold && !stockBlocked && canSaveShipment ? buildLabelData({
+  // R-237: os dois quadros (preço e dados da etiqueta) aparecem na mesma condição; a consulta de preço confere de novo no servidor
+  const volumes = canWrite && canPrepareShipment({ status: o.status, pickup: !!pickup || isStorePickupOrder(o.shippingSelected), cancelRequested: hold, stockBlocked })
+    ? await orderLabelVolumes(user, o.id) : null;
+  const labelData = volumes ? buildLabelData({
     customer: c, address: addr, service: ship?.displayName ?? null, shippingCents: o.shippingCents,
-    items: await orderLabelVolumes(user, o.id).then((vol) => o.items.map((i) => ({ productId: i.productId, name: i.nameSnapshot, offerLabel: i.offerLabelSnapshot, quantity: i.quantity, totalCents: i.totalCents, volume: vol[i.id] ?? null }))),
+    items: o.items.map((i) => ({ productId: i.productId, name: i.nameSnapshot, offerLabel: i.offerLabelSnapshot, quantity: i.quantity, totalCents: i.totalCents, volume: volumes[i.id] ?? null })),
   }) : null;
   const generalStep = orderNextStep({ status: o.status, hasShipment: !!shipment, tracking: shipment?.trackingCode ?? null, paymentUnconfirmed: unconfirmed,
     openExceptions: openExceptions.length, cancelHold: hold, ...money });
@@ -223,6 +229,9 @@ export default async function OrderDetailPage({ params, searchParams }: { params
       {shipment?.trackingError && <Alert kind="warn">{TRACKING_ERROR_LABEL[shipment.trackingError as TrackingErrorCode] ?? "Falha na última atualização do rastreio."} O cliente continua vendo o último estado válido.</Alert>}
       {events.length > 0 && <ol className="mb-3 space-y-1 text-sm" aria-label="Eventos de rastreio">{events.map((e, i) => <li key={i}><span className="opacity-60">{fmtD(e.occurredAt)}</span> — {TRACKING_EVENT_LABEL[e.status as TrackingEventStatus] ?? e.status}{e.location ? ` · ${e.location}` : ""}</li>)}</ol>}
       {canWrite && shipment?.trackingProvider && shipment.trackingCode && <form action={refreshTrackingAction} className="mb-3 grid gap-2"><input type="hidden" name="kind" value="shipment" /><input type="hidden" name="id" value={shipment.id} /><input type="hidden" name="back" value={`/admin/pedidos/${o.id}`} /><ImpactPanel action="tracking.refresh" /><button className={`${btnGhost} justify-self-start`}>Atualizar rastreio</button></form>}
+      {volumes && <LabelPricePanel orderId={o.id} quote={labelPriceAction}
+        suggestion={suggestBox(o.items.map((i) => ({ quantity: i.quantity, volume: volumes[i.id] ?? null })))}
+        missing={[...new Set(o.items.filter((i) => !volumes[i.id]).map((i) => i.nameSnapshot))]} />}
       {labelData && <ShipmentLabelPanel data={labelData} />}
       {canWrite && hold && <Alert kind="warn">{SHIPPING_HOLD_MESSAGE}</Alert>}
       {canWrite && stockBlocked && <Alert kind="warn">{STOCK_EXCEPTION_BLOCK}</Alert>}
