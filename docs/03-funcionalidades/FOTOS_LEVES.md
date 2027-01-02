@@ -5,8 +5,8 @@
 Pedido do dono, 20/11/2026: "sim, pode otimizar as fotos". Motivo: as fotos reais dos produtos são PNG de 1,4 a 2,8 MB servidos inteiros; no celular 390 o site no ar
 baixava **4,9 MB de imagens na 1ª tela da home, 25,2 MB no catálogo e 3,5 MB na página de um produto** (`coordenacao\portfolio\2026-11-20-fotos-leves\antes\`).
 Decisões (coordenação, 20/11): Opção C; `sharp` 0.35.4 como dependência direta (mesma versão que já estava no lockfile via Next); só WebP; OG, JSON-LD, feed e sitemap
-continuam no original. **Sem migration, sem mudar dado cadastrado, sem tocar no upload.**
-**Exceção (Arq 50, 19/12/2026):** o Open Graph/Twitter do **produto** (prévia do WhatsApp) passou a usar o tamanho `og` desta mesma rota (JPEG 1200×630, ≤ 300 KB): ver [`FOTO_NO_COMPARTILHAMENTO.md`](FOTO_NO_COMPARTILHAMENTO.md). JSON-LD, feed e sitemap continuam no original.
+continuam no original (**mudou em 01/01/2027**: Desde 01/01/2027 (Arq 43, pedido do dono) o JSON-LD do produto e as imagens do mapa do site levam, EM PRIMEIRO, a foto quadrada `/fotos/v1/sq/…` (as originais seguem depois): ver [`FOTO_QUADRADA_NO_GOOGLE.md`](FOTO_QUADRADA_NO_GOOGLE.md). Feed do Google e `og:image` não mudaram.). **Sem migration, sem mudar dado cadastrado, sem tocar no upload.**
+**Exceção (Arq 50, 19/12/2026):** o Open Graph/Twitter do **produto** (prévia do WhatsApp) passou a usar o tamanho `og` desta mesma rota (JPEG 1200×630, ≤ 300 KB): ver [`FOTO_NO_COMPARTILHAMENTO.md`](FOTO_NO_COMPARTILHAMENTO.md). Feed continua no original; JSON-LD e mapa do site (01/01/2027) levam a foto quadrada em primeiro: [`FOTO_QUADRADA_NO_GOOGLE.md`](FOTO_QUADRADA_NO_GOOGLE.md).
 
 ## Como funciona
 - Nova rota pública `GET /fotos/<versão>/<largura>/products/<produtoId>/<arquivo>` (ex.: `/fotos/v1/480/products/…`) (`src/app/fotos/[v]/[w]/[...path]/route.ts`). Na 1ª visita converte o ORIGINAL para WebP na largura pedida
@@ -15,7 +15,7 @@ continuam no original. **Sem migration, sem mudar dado cadastrado, sem tocar no 
   ampliar (1280 só enquanto NÃO está aproximado; ao aproximar volta o ORIGINAL, para não perder o detalhe das marcações — r239 M2), miniaturas e sugestões da busca (320). O `src` continua sendo o ORIGINAL: se a variante falhar, o `SafeImg` tenta o original antes de mostrar a ilustração.
 - Larguras fixas em `config/photo-variants.ts`: 320, 480, 640, 960, 1280 (qualquer outra = 404). **Versão na URL** (`v1`, r239 B2): ao mudar `quality`, as larguras, as opções ou a versão do sharp, suba `photoVariants.version` (v2): as URLs novas furam o cache de 1 ano do navegador e do Cloudflare e a pasta antiga pode ser apagada. Versão diferente da atual = 404. Não use query string (o robots bloqueia `/*?*`). **Interruptor `photoVariants.enabled`** (mesmo arquivo): `false` = a loja volta a exibir só os originais
   (o `srcset` some e a rota passa a devolver o original, sem converter).
-- Os originais e `product_images.url` NUNCA mudam. Feed do Google (`merchant-feed.ts`), JSON-LD (`seo.service.ts`) e sitemap leem o original (teste estático em `photo-srcset.test.ts` garante que não
+- Os originais e `product_images.url` NUNCA mudam. Feed do Google (`merchant-feed.ts`) lê o original; JSON-LD e sitemap (`seo.service.ts`) leem o original e, desde 01/01/2027, põem a quadrada `sq` em primeiro (teste estático em `photo-srcset.test.ts` garante que não
   importam as variantes; o `seo.service.ts` só pode usar `share-image` e só no `productMetadata`). Importante enquanto o Merchant está em nova análise ("Deturpação", até cerca de 25/11).
 
 ## Segurança (rota pública que lê do disco)

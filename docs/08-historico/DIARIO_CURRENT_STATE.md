@@ -422,3 +422,11 @@ Entrou em PR: `/admin/clientes/[id]`, só leitura e só da Administração, aber
 O dono não gostou da prévia no WhatsApp (30/12): o celular corta o quadrado do meio e reduz a cerca de 110 px. Escolhido o desenho B. Só
 fotos no quadrado do meio (1 a 4, ou três e "+N"), borda branca aparada, reservas que cabem no quadrado, imagem fixa regerada e links
 antigos refeitos com endereço novo (versão `v2-`). Sem migration. Testes antes e depois em `docs/evidence/r232-imagem-b/`.
+
+## 01/01/2027 — Foto quadrada do produto para o Google (Arq 43)
+
+O dono viu a miniatura do Kit manutenção P3.9 cortada no Google (o Google mostra em quadrado e corta o meio) e disse "sim" a gerar a foto quadrada sozinha.
+Em PR (rascunho), sem migration: tamanho novo `sq` na rota `/fotos` (JPEG 1200×1200, produto inteiro, borda branca aparada, margem de 5 %), em primeiro no JSON-LD do
+produto e nas imagens do mapa do site, com as originais depois. Fundo escuro, transparente, minúscula, comprida demais ou em branco: fica a original. Feed do Google,
+`og:image` e prévia do WhatsApp não mudam. A loja esquenta as quadradas quando o robô lê a página ou o mapa. Interruptor `photoVariants.square.enabled`. Ver
+`docs/03-funcionalidades/FOTO_QUADRADA_NO_GOOGLE.md` e `docs/evidence/foto-quadrada-google/`.
