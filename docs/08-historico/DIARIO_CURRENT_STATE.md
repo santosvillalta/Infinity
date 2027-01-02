@@ -422,3 +422,7 @@ Entrou em PR: `/admin/clientes/[id]`, só leitura e só da Administração, aber
 O dono não gostou da prévia no WhatsApp (30/12): o celular corta o quadrado do meio e reduz a cerca de 110 px. Escolhido o desenho B. Só
 fotos no quadrado do meio (1 a 4, ou três e "+N"), borda branca aparada, reservas que cabem no quadrado, imagem fixa regerada e links
 antigos refeitos com endereço novo (versão `v2-`). Sem migration. Testes antes e depois em `docs/evidence/r232-imagem-b/`.
+
+## 01/01/2027 — Lista de Clientes rápida (Arq 43)
+
+A tela Clientes lia a view de vendas do Financeiro 5 vezes por abertura e somava a loja inteira para mostrar 20 pessoas; com muitos pedidos ficava lenta e, numa loja enorme, não abria. Agora a página é escolhida primeiro e a compra é somada só para os clientes dela (como a ficha), a loja inteira só entra quando a ordem/filtro dependem de compra (uma leitura), e os números do topo ficam guardados por pouco tempo em memória (renovação em segundo plano; `CUSTOMERS_OVERVIEW_CACHE_MS=0` desliga). Mesmos números e ordem (prova com a consulta antiga congelada). Defeito achado e corrigido: a cidade da lista usava pedido feito sem entrar na conta. Sem migration. Análise em `docs/03-funcionalidades/LISTA_CLIENTES_RAPIDA.md`; medições na pasta da coordenação (não no repositório público). Junto: `--out` sem pasta no gerador da marca para com aviso (r312 O1).
